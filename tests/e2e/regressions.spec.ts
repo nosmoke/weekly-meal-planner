@@ -4,6 +4,7 @@ import {
   DANA,
   goTo,
   GUY,
+  invite,
   planToday,
   resetEmulators,
   signIn,
@@ -51,11 +52,8 @@ test(
     // נמצא בפיתוח של 0.5.0: משתמש בלי אף לוח קיבל מסך ריק בקישור הצטרפות
     await signInToWeek(page, GUY.email, GUY.name)
     await allowUser(DANA.email)
-    await goTo(page, '#/settings')
+    const link = await invite(page, DANA.email)
     const card = page.locator('section.sharing')
-    await card.getByLabel('כתובת Gmail').fill(DANA.email)
-    await card.getByRole('button', { name: 'יצירת הזמנה' }).click()
-    const link = await card.getByRole('textbox', { name: 'קישור הצטרפות' }).inputValue()
 
     const dana = await (await browser.newContext()).newPage()
     await signIn(dana, DANA.email, DANA.name, link.split('/weekly-meal-planner/')[1])
@@ -67,8 +65,7 @@ test(
     await me.getByRole('button', { name: 'כן, לעזוב' }).click()
     await expect(card.locator('li', { hasText: 'Dana' })).toHaveCount(0)
 
-    await card.getByLabel('כתובת Gmail').fill(DANA.email)
-    await card.getByRole('button', { name: 'יצירת הזמנה' }).click()
+    await invite(page, DANA.email)
     await dana.goto(link)
     await expect(dana.getByRole('button', { name: 'הצטרפות', exact: true })).toBeVisible()
   },

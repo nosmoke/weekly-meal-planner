@@ -4,6 +4,7 @@ import {
   DANA,
   goTo,
   GUY,
+  invite,
   planToday,
   resetEmulators,
   signIn,
@@ -22,18 +23,6 @@ async function newDevice(browser: Browser): Promise<Page> {
 
 function sharingCard(page: Page) {
   return page.locator('section.sharing')
-}
-
-/** הבעלים מזמין מייל בתפקיד, ומחזיר את קישור ההצטרפות. */
-async function invite(page: Page, email: string, role: 'עורך' | 'צופה'): Promise<string> {
-  await goTo(page, '#/settings')
-  const card = sharingCard(page)
-  await card.getByLabel('כתובת Gmail').fill(email)
-  await card.getByLabel('תפקיד', { exact: true }).selectOption({ label: role })
-  await card.getByRole('button', { name: 'יצירת הזמנה' }).click()
-  const link = card.getByRole('textbox', { name: 'קישור הצטרפות' })
-  await expect(link).toBeVisible()
-  return link.inputValue()
 }
 
 async function joinViaLink(page: Page, link: string) {

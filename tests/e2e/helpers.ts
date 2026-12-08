@@ -85,3 +85,21 @@ export async function createPlanner(page: Page, name: string, withSeed: boolean)
   )
   await expect(page.locator('.days')).toBeVisible()
 }
+
+/**
+ * הבעלים מזמין מייל בתפקיד, מחכה שההזמנה נשמרה (מופיעה ב"הזמנות שממתינות"),
+ * ומחזיר את קישור ההצטרפות.
+ */
+export async function invite(
+  page: Page,
+  email: string,
+  role: 'עורך' | 'צופה' = 'עורך',
+): Promise<string> {
+  await goTo(page, '#/settings')
+  const card = page.locator('section.sharing')
+  await card.getByLabel('כתובת Gmail').fill(email)
+  await card.getByLabel('תפקיד', { exact: true }).selectOption({ label: role })
+  await card.getByRole('button', { name: 'יצירת הזמנה' }).click()
+  await expect(card.locator('.invites li', { hasText: email.toLowerCase() })).toBeVisible()
+  return card.getByRole('textbox', { name: 'קישור הצטרפות' }).first().inputValue()
+}
