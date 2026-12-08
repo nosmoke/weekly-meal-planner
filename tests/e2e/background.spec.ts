@@ -1,5 +1,14 @@
 import { expect, test, type Page } from '@playwright/test'
-import { GUY, goTo, resetEmulators, serverField, signIn, signInToWeek, uidOf } from './helpers'
+import {
+  GUY,
+  goTo,
+  resetEmulators,
+  serverField,
+  signIn,
+  signInToWeek,
+  uidOf,
+  openMenu,
+} from './helpers'
 
 // v0.8.0: רקעים לבחירה, לפי כיוון המסך והתצוגה
 
@@ -27,6 +36,7 @@ test(
     await expect.poll(() => requested).toEqual(['vegetables/portrait-light.webp'])
 
     // בתצוגה כהה נטענת הגרסה הכהה
+    await openMenu(page)
     await page.getByRole('radio', { name: 'כהה' }).click()
     await expect.poll(() => requested).toContain('vegetables/portrait-dark.webp')
 
@@ -45,16 +55,17 @@ test(
     await goTo(page, '#/settings')
     await page.getByText('ללא רקע').click()
     await expect(html(page)).not.toHaveAttribute('data-background')
+    // מחכים שהבחירה תגיע לשרת. רענון מיידי עלול לקטוע כתיבה שעוד לא נשמרה במטמון
+    const uid = await uidOf(GUY.email)
+    await expect
+      .poll(() => serverField(`users/${uid}`, ['preferences', 'background']))
+      .toEqual({ stringValue: 'none' })
 
     await page.reload()
     await expect(page.locator('.days, .card').first()).toBeVisible()
     await expect(html(page)).not.toHaveAttribute('data-background')
 
-    // מכשיר אחר: הבחירה מגיעה מהפרופיל, אחרי שהגיעה לשרת
-    const uid = await uidOf(GUY.email)
-    await expect
-      .poll(() => serverField(`users/${uid}`, ['preferences', 'background']))
-      .toEqual({ stringValue: 'none' })
+    // מכשיר אחר: הבחירה מגיעה מהפרופיל
     const other = await browser.newPage()
     await signIn(other, GUY.email, GUY.name)
     await expect(other.locator('.days')).toBeVisible()

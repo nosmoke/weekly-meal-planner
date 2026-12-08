@@ -350,7 +350,7 @@ function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
 - **אין רשימה כללית**: אי אפשר לשלוף את כל הלוחות או את כל ההזמנות. רק שאילתות שמסוננות לפי חברות, וכללי האבטחה אוכפים את זה.
 - **מייל מאומת בלבד**: כל פעולה שנשענת על כתובת מייל (הזמנות) דורשת `email_verified == true`. בחשבונות Google זה תמיד מתקיים.
 - **בדיקות אוטומטיות**: לכל כלל יש בדיקות חיוביות ושליליות מול ה-Emulator (למשל: צופה לא יכול לכתוב, עורך לא יכול לשנות חברים, זר לא יכול לקרוא), והן רצות ב-CI על כל PR. PR שמשנה כללים לא נכנס בלי בדיקות.
-- **App Check**: Firebase App Check עם reCAPTCHA Enterprise (`ReCaptchaEnterpriseProvider`), כדי שרק האתר שלנו יוכל לפנות ל-Firestore עם ה-config הזה. הקוד קיים מ-`v1.0.0` ופועל רק כש-`appCheckSiteKey` ב-`src/firebase/config.ts` לא ריק, ואף פעם לא מול האמולטור. ההפעלה (`v1.0.1`):
+- **App Check**: Firebase App Check עם reCAPTCHA Enterprise (`ReCaptchaEnterpriseProvider`), כדי שרק האתר שלנו יוכל לפנות ל-Firestore עם ה-config הזה. הקוד קיים מ-`v1.0.0` ופועל רק כש-`appCheckSiteKey` ב-`src/firebase/config.ts` לא ריק, ואף פעם לא מול האמולטור. הופעל ב-`v1.0.1`. השלבים:
   1. ב-Google Cloud Console → reCAPTCHA: יוצרים מפתח מסוג Website לדומיין `nosmoke.github.io`.
   2. ב-Firebase Console → App Check: רושמים את אפליקציית ה-Web עם המפתח הזה.
   3. מכניסים את המפתח ל-`appCheckSiteKey` ומשחררים גרסה.
@@ -386,6 +386,8 @@ function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
 - **ביצועים ונגישות**: עם `prefers-reduced-data` או "ללא רקע" לא נטענת תמונה. הרקע דקורטיבי בלבד ואינו נושא מידע.
 
 ## 8. מסכים
+
+**ניווט**: הכותרת מציגה רק את שם האפליקציה והלוח הנוכחי, עם כפתור שלושה קווים. תפריט הצד (מימין, `SideMenu`) כולל את בחירת הלוח, המסכים, התצוגה הבהירה או הכהה והתנתקות. במסך צר (מתחת ל-64rem) הוא מגירה שנפתחת מעל התוכן ונסגרת במעבר מסך, ב-Esc או בלחיצה על הרקע. במסך רחב הוא קבוע בצד, וכפתור שלושת הקווים מקפל אותו (הבחירה נשמרת ב-`localStorage`).
 
 | מסך | תיאור |
 |-----|-------|

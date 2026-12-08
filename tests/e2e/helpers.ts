@@ -80,9 +80,7 @@ export async function createPlanner(page: Page, name: string, withSeed: boolean)
   await page.getByPlaceholder('למשל: הבית שלנו').fill(name)
   await page.getByLabel('להתחיל עם המאגר הבסיסי של מאכלים').setChecked(withSeed)
   await page.getByRole('button', { name: 'יצירה' }).click()
-  await expect(page.getByRole('combobox', { name: 'לוח' }).locator('option:checked')).toHaveText(
-    name,
-  )
+  await expect(page.locator('.app-title-planner')).toHaveText(` · ${name}`)
   await expect(page.locator('.days')).toBeVisible()
 }
 
@@ -135,4 +133,11 @@ export async function uidOf(email: string): Promise<string | undefined> {
   )
   const data = (await r.json()) as { userInfo?: { email: string; localId: string }[] }
   return data.userInfo?.find((u) => u.email === email)?.localId
+}
+
+/** פותח את תפריט הצד, אם הוא סגור (בטלפון הוא מגירה). */
+export async function openMenu(page: Page): Promise<void> {
+  const toggle = page.getByRole('button', { name: 'תפריט', exact: true })
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
+  await expect(page.locator('.side-menu.open')).toBeVisible()
 }
