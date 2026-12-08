@@ -11,6 +11,7 @@ import { NoAccessScreen } from './components/NoAccessScreen'
 import { PlannersScreen } from './components/PlannersScreen'
 import { ProfileSettings } from './components/ProfileSettings'
 import { BackgroundSettings } from './components/BackgroundSettings'
+import { InstallCard } from './components/InstallCard'
 import { SessionErrorScreen } from './components/SessionErrorScreen'
 import { SettingsScreen } from './components/SettingsScreen'
 import { SharingSettings } from './components/SharingSettings'
@@ -182,6 +183,7 @@ function SignedInApp({ user, theme, background, signOut }: SignedInProps) {
         )}
         {session.status === 'ready' && route === 'settings' && (
           <div className="stack">
+            <InstallCard />
             <SettingsScreen
               key={session.planner.id}
               planner={session.planner}

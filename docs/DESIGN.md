@@ -60,6 +60,7 @@
 | עיצוב | CSS רגיל עם CSS variables ו-logical properties | תמיכה טבעית ב-RTL בלי תלות כבדה |
 | Firebase | Firebase JS SDK (modular), גרסה אחרונה שננעלת ב-`package.json` | Tree-shaking, גודל קטן |
 | בדיקות | Vitest ללוגיקה, Firebase Emulator עם `@firebase/rules-unit-testing` לכללי האבטחה, ו-Playwright לבדיקות מקצה לקצה מול ה-Emulators (§12) | כללי האבטחה הם החלק הקריטי ביותר, וכל פיצ'ר ובאג שתוקן נבדקים בכל גרסה |
+| PWA | `vite-plugin-pwa` (Workbox, `generateSW`, עדכון אוטומטי) | התקנה למסך הבית. מעטפת האפליקציה נשמרת מראש ועולה גם בלי רשת, והנתונים זמינים בלי רשת מהמטמון של Firestore. הרקעים והגופן נשמרים רק כשהם נטענים. `privacy.html` לא מוחלף ב-`index.html`. כרטיס "התקנה למסך הבית" בהגדרות מופיע כשהדפדפן מציע התקנה, ובאייפון מסביר איך להוסיף דרך "שיתוף" |
 | CI/CD | GitHub Actions: build ובדיקות בכל PR, ופריסה ל-Pages רק כשמפרסמים גרסה (§10) | כל מה שרץ באתר הוא גרסה מתועדת |
 
 ### הגדרות Firebase בקוד

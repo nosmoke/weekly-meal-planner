@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
   version: string
@@ -10,7 +11,62 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 // https://vite.dev/config/
 export default defineConfig(({ command }) => ({
   base: '/weekly-meal-planner/',
-  plugins: [react()],
+  plugins: [
+    react(),
+    // PWA (DESIGN §3): התקנה למסך הבית, ומעטפת האפליקציה זמינה גם בלי רשת.
+    // הנתונים עצמם זמינים בלי רשת דרך המטמון של Firestore.
+    VitePWA({
+      registerType: 'autoUpdate',
+      injectRegister: 'script-defer',
+      includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
+      manifest: {
+        name: 'מתכנן ארוחות שבועי',
+        short_name: 'ארוחות',
+        description: 'בונים תפריט לשבוע ממאגר מאכלים, שומרים היסטוריה ומשתפים עם בני הבית.',
+        lang: 'he',
+        dir: 'rtl',
+        start_url: '/weekly-meal-planner/',
+        scope: '/weekly-meal-planner/',
+        display: 'standalone',
+        background_color: '#f7f5f0',
+        theme_color: '#2f7d4f',
+        icons: [
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          {
+            src: 'icons/icon-maskable-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
+      },
+      workbox: {
+        // הרקעים לא נטענים מראש: רק התמונה שבשימוש נשמרת, כשהיא נטענת
+        globPatterns: ['**/*.{js,css,html,svg}', 'icons/*.png'],
+        navigateFallback: 'index.html',
+        // מדיניות הפרטיות היא דף נפרד, שחייב להיפתח כמו שהוא
+        navigateFallbackDenylist: [/privacy\.html$/],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.includes('/backgrounds/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'backgrounds',
+              expiration: { maxEntries: 16 },
+            },
+          },
+          {
+            urlPattern: ({ url }) =>
+              url.origin === 'https://fonts.googleapis.com' ||
+              url.origin === 'https://fonts.gstatic.com',
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'fonts', expiration: { maxEntries: 16 } },
+          },
+        ],
+      },
+    }),
+  ],
   build: {
     // Firestore לבדו שוקל כ-250kB (gzip). פיצול חבילות יבוצע בליטוש של v1.0.0.
     chunkSizeWarningLimit: 1000,
