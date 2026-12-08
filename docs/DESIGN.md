@@ -21,6 +21,7 @@
 | R7 | שיתוף חשבון תפריטים בהרשאת צפייה או עריכה | §4.2, §6 |
 | R8 | בחירת היום שבו מתחיל השבוע | §4.2, §4.4 |
 | R9 | קוד מנוהל ב-GitHub, האתר רץ על GitHub Pages | §3, §9 |
+| R11 | בחירה בין תצוגה בהירה לכהה | §7 |
 | R10 | כל גרסה מופצת עם מספר גרסה, טאג ו-release notes, וקישור אליהם בתחתית העמוד עם קרדיט | §10 |
 
 ### מחוץ להיקף (בגרסה הראשונה)
@@ -86,6 +87,9 @@ allowedUsers/{email}
   email: string,
   photoURL?: string,
   defaultPlannerId: string,   // הלוח שנפתח בכניסה (האחרון שהיה פתוח)
+  preferences: {
+    theme: 'system' | 'light' | 'dark',   // ברירת מחדל: 'system'
+  },
   createdAt: Timestamp,
 }
 ```
@@ -319,6 +323,7 @@ function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
 - תאריכים ושמות ימים עם `Intl.DateTimeFormat('he-IL')`.
 - כל המחרוזות בקובץ אחד (`src/i18n/he.ts`), כדי שיהיה קל להוסיף שפה בעתיד, בלי ספריית i18n בשלב זה.
 - גופן מערכת עם תמיכה טובה בעברית (למשל Rubik או Assistant מ-Google Fonts).
+- **תצוגה בהירה וכהה**: כל הצבעים מוגדרים כ-CSS variables בשתי ערכות, שנבחרות לפי `data-theme` על אלמנט ה-`html`. המשתמש בוחר בין "בהיר", "כהה" ו"לפי המכשיר" (ברירת מחדל, לפי `prefers-color-scheme`). הבחירה היא אישית ולא של הלוח, ולכן היא נשמרת ב-`users/{uid}.preferences`, וגם ב-`localStorage`. כך היא חלה מיד בטעינת הדף, בלי הבהוב, וגם במסך הכניסה.
 - עיצוב Mobile-first: רוב השימוש צפוי מהטלפון.
 
 ## 8. מסכים
