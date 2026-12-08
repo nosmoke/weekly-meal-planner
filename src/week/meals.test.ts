@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FoodWithId } from '../data/foods'
 import type { Day } from '../data/types'
-import { planWeekCopy, suggestFoods, visibleMealTypes } from './meals'
+import { planWeekCopy, suggestFoods, visibleMealTypes, withCurrentFood } from './meals'
 
 const food = (id: string, name: string, extra: Partial<FoodWithId> = {}) =>
   ({ id, name, categories: ['protein'], mealTypes: ['dinner'], ...extra }) as FoodWithId
@@ -39,5 +39,24 @@ describe('planWeekCopy', () => {
     expect(copies).toHaveLength(7)
     expect(copies[0]).toEqual({ meals: {}, to: '2026-12-13' })
     expect(copies[1]).toEqual({ meals: { lunch }, to: '2026-12-14' })
+  })
+})
+
+describe('withCurrentFood', () => {
+  it('uses the current catalog name and keeps the stored copy otherwise', () => {
+    const foods = [food('1', 'חזה עוף בגריל', { categories: ['protein'] })]
+    const items = withCurrentFood(
+      [
+        { foodId: '1', name: 'חזה עוף', categories: ['other'], servings: 2 },
+        { foodId: 'gone', name: 'מאכל שנמחק', categories: ['vegetable'] },
+        { name: 'סלט של אמא', categories: ['other'] },
+      ],
+      foods,
+    )
+    expect(items).toEqual([
+      { foodId: '1', name: 'חזה עוף בגריל', categories: ['protein'], servings: 2 },
+      { foodId: 'gone', name: 'מאכל שנמחק', categories: ['vegetable'] },
+      { name: 'סלט של אמא', categories: ['other'] },
+    ])
   })
 })

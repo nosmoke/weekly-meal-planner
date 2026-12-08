@@ -179,7 +179,7 @@ type MealType = 'breakfast' | 'morningSnack' | 'lunch' | 'afternoonSnack' | 'din
 type MealEntry = {
   items: Array<{
     foodId?: string,         // ריק עבור פריט חופשי שאינו במאגר
-    name: string,            // עותק של השם, כדי שההיסטוריה תישמר גם אם המאכל ישתנה
+    name: string,            // עותק של השם. מוצג רק אם המאכל כבר לא במאגר; אחרת מוצג השם העדכני מהמאגר
     categories: Category[],
     servings?: number,       // מספר מנות מהפריט הזה. ריק = כמספר הסועדים
   }>,

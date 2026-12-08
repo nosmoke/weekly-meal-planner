@@ -5,7 +5,7 @@ import type { Day, MealType, PlannerWithId, Role } from '../data/types'
 import { he } from '../i18n/he'
 import { addDays, startOfWeek, today, weekDates, type ISODate } from '../week/dates'
 import { formatDayMonth, weekdayName } from '../week/format'
-import { visibleMealTypes, weeksBetween } from '../week/meals'
+import { visibleMealTypes, weeksBetween, withCurrentFood } from '../week/meals'
 import { CopyDialog } from './CopyDialog'
 import { MealEditor } from './MealEditor'
 
@@ -137,7 +137,7 @@ export function WeekScreen({ uid, planner, role }: Props) {
                         <span className="meal-type">{he.mealTypes[mealType]}</span>
                         <span className="meal-content">
                           {entry && entry.items.length > 0 ? (
-                            entry.items
+                            withCurrentFood(entry.items, foods)
                               .map((i) => (i.servings ? `${i.name} (${i.servings})` : i.name))
                               .join(' · ')
                           ) : !entry?.note ? (
