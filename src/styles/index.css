@@ -270,6 +270,9 @@ code {
 }
 
 .modal[open] {
+  /* התוכן ממלא את תיבת התוכן של החלונית (בלי המסגרת), כך שרק גוף החלונית נגלל */
+  display: flex;
+  flex-direction: column;
   animation: modal-in 0.18s ease-out;
 }
 
@@ -288,7 +291,8 @@ code {
 .modal-inner {
   display: flex;
   flex-direction: column;
-  max-height: inherit;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .modal-header,
@@ -310,6 +314,7 @@ code {
 }
 
 .modal-body {
+  min-height: 0;
   overflow-y: auto;
   padding-inline: 1.25rem;
   padding-block: 0.5rem 1rem;

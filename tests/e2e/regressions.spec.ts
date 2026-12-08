@@ -102,3 +102,33 @@ test(
     await expect(todayMeal(page, 'ערב')).not.toContainText('הוספה')
   },
 )
+
+test(
+  'bug: a long dialog has a single scrollbar, in its body only',
+  { tag: ['@bug', '@v0.7.1'] },
+  async ({ page }) => {
+    // המסגרת של החלונית הוסיפה 2px מעבר לגובה המרבי, ולכן גם החלונית עצמה נגללה
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort())
+    await page.goto('')
+    const footer = page.locator('.app-footer')
+    for (const open of [
+      () => footer.getByRole('link', { name: 'מדיניות פרטיות' }).click(),
+      () => footer.getByRole('button', { name: /גרסה/ }).click(),
+    ]) {
+      await open()
+      const dialog = page.locator('dialog[open]')
+      await expect(dialog).toBeVisible()
+      const sizes = await dialog.evaluate((d) => {
+        const body = d.querySelector('.modal-body')!
+        return {
+          dialog: d.scrollHeight - d.clientHeight,
+          body: body.scrollHeight - body.clientHeight,
+        }
+      })
+      expect(sizes.dialog).toBe(0)
+      expect(sizes.body).toBeGreaterThan(0)
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
+    }
+  },
+)
