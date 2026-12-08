@@ -105,7 +105,7 @@ test(
 
 test(
   'bug: a long dialog has a single scrollbar, in its body only',
-  { tag: ['@bug', '@v0.6.2'] },
+  { tag: ['@bug', '@v0.7.1'] },
   async ({ page }) => {
     // המסגרת של החלונית הוסיפה 2px מעבר לגובה המרבי, ולכן גם החלונית עצמה נגללה
     await page.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort())

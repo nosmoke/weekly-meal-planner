@@ -66,3 +66,11 @@ export function withCurrentFood(items: MealItem[], foods: FoodWithId[]): MealIte
     return food ? { ...item, name: food.name, categories: food.categories } : item
   })
 }
+
+/** ימים שנמחקו בניקוי, עם הארוחות שלהם, בצורה ש-copyDays מקבל לשחזור. */
+export type ClearedDays = { meals: Day['meals']; to: ISODate }[]
+
+/** מספר הארוחות המתוכננות בימים. */
+export function mealCount(days: ClearedDays): number {
+  return days.reduce((sum, d) => sum + Object.keys(d.meals).length, 0)
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FoodWithId } from '../data/foods'
 import type { Day } from '../data/types'
-import { planWeekCopy, suggestFoods, visibleMealTypes, withCurrentFood } from './meals'
+import { mealCount, planWeekCopy, suggestFoods, visibleMealTypes, withCurrentFood } from './meals'
 
 const food = (id: string, name: string, extra: Partial<FoodWithId> = {}) =>
   ({ id, name, categories: ['protein'], mealTypes: ['dinner'], ...extra }) as FoodWithId
@@ -58,5 +58,18 @@ describe('withCurrentFood', () => {
       { foodId: 'gone', name: 'מאכל שנמחק', categories: ['vegetable'] },
       { name: 'סלט של אמא', categories: ['other'] },
     ])
+  })
+})
+
+describe('mealCount', () => {
+  it('counts planned meals across days', () => {
+    const entry = { items: [], diners: 2, source: 'manual' as const }
+    expect(
+      mealCount([
+        { to: '2026-12-06', meals: { breakfast: entry, dinner: entry } },
+        { to: '2026-12-07', meals: { lunch: entry } },
+      ]),
+    ).toBe(3)
+    expect(mealCount([])).toBe(0)
   })
 })
