@@ -13,6 +13,7 @@ import { he } from '../i18n/he'
 import { DEFAULT_MEAL_TEMPLATES, MAX_SLOTS, templateFor } from '../recommend/recommend'
 import { visibleMealTypes } from '../week/meals'
 import { ChipGroup } from './ChipGroup'
+import { SettingsCard } from './SettingsCard'
 
 type Props = {
   planner: PlannerWithId
@@ -71,15 +72,14 @@ export function MealTemplatesSettings({ planner, role }: Props) {
   const categoryOptions = CATEGORIES.map((c) => ({ value: c, label: he.categories[c] }))
 
   return (
-    <section className="card templates">
-      <h2>{he.templates.title}</h2>
+    <SettingsCard id="templates" title={he.templates.title} className="templates">
       <p className="muted">{he.templates.intro}</p>
       {mealTypes.map((mealType) => {
         const slots = templates[mealType]
         const isDefault = sameSlots(slots, DEFAULT_MEAL_TEMPLATES[mealType])
         return (
           <div key={mealType} className="template-meal" data-meal={mealType}>
-            <h3>{he.mealTypes[mealType]}</h3>
+            <h4>{he.mealTypes[mealType]}</h4>
             {slots.length === 0 && <p className="muted small">{he.templates.empty}</p>}
             {slots.map((slot, index) => (
               <div key={index} className="template-slot">
@@ -157,6 +157,6 @@ export function MealTemplatesSettings({ planner, role }: Props) {
           )}
         </div>
       )}
-    </section>
+    </SettingsCard>
   )
 }

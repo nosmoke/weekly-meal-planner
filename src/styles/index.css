@@ -132,6 +132,58 @@ button {
   margin-block-start: 0;
 }
 
+/* הגדרות: קבוצה ללוח וקבוצה אישית, וכל כרטיס מתקפל */
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.settings-group + .settings-group {
+  margin-block-start: 1.5rem;
+}
+
+.settings-group > h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.settings-group > p {
+  margin: 0;
+}
+
+.settings-card-title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.settings-card-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.settings-card-chevron {
+  color: var(--color-text-muted);
+  transition: transform 0.15s;
+}
+
+.settings-card-toggle[aria-expanded='false'] .settings-card-chevron {
+  transform: rotate(90deg);
+}
+
+.settings-card > div:not([hidden]) {
+  margin-block-start: 1rem;
+}
+
 .sign-in {
   text-align: center;
   margin-block-start: 2rem;
@@ -470,8 +522,29 @@ code {
   overflow-y: auto;
 }
 
-.side-menu.docked.closed {
-  display: none;
+.side-menu.docked.rail {
+  flex-basis: 4rem;
+  padding-inline: 0.5rem;
+  align-items: center;
+}
+
+.side-menu.rail .app-nav-links a {
+  padding-inline: 0.5rem;
+  text-align: center;
+}
+
+.side-menu.rail .side-menu-footer {
+  align-items: center;
+}
+
+.nav-icon {
+  display: inline-block;
+  width: 1.5rem;
+  text-align: center;
+}
+
+.nav-label {
+  margin-inline-start: 0.5rem;
 }
 
 .side-menu.drawer {
@@ -1369,4 +1442,33 @@ button.meal-row:hover {
 
 .guide li + li {
   margin-block-start: 0.25rem;
+}
+
+.block {
+  display: block;
+}
+
+.checkbox:has(.block) {
+  align-items: flex-start;
+}
+
+.checkbox:has(.block) input {
+  margin-block-start: 0.2rem;
+}
+
+/* אזהרה ושאריות בעורך הארוחה */
+.warning {
+  margin-block: 0.5rem 0;
+  padding-block: 0.375rem;
+  padding-inline: 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-error);
+  color: var(--color-error);
+  font-size: 0.875rem;
+}
+
+ul.chip-row {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }

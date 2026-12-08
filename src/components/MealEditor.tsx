@@ -6,6 +6,7 @@ import {
   type MealEntry,
   type MealItem,
   type MealTemplates,
+  type Day,
   type MealType,
 } from '../data/types'
 import { he } from '../i18n/he'
@@ -16,6 +17,8 @@ import { formatDayTitle } from '../week/format'
 import { suggestFoods, withCurrentFood } from '../week/meals'
 import { Modal } from './Modal'
 import { writeOrQueue } from '../net/offline'
+import { leftoverItem, leftoversFor } from '../week/leftovers'
+import { weekdayName } from '../week/format'
 
 type Props = {
   plannerId: string
@@ -27,6 +30,8 @@ type Props = {
   defaultDiners: number
   templates?: MealTemplates
   kosherSeparation: boolean
+  /** הימים הטעונים סביב התאריך, לחישוב שאריות (DESIGN §5.4) */
+  days: Day[]
   onClose: () => void
 }
 
@@ -43,6 +48,7 @@ export function MealEditor({
   defaultDiners,
   templates,
   kosherSeparation,
+  days,
   onClose,
 }: Props) {
   const [items, setItems] = useState<MealItem[]>(() => withCurrentFood(entry?.items ?? [], foods))
@@ -63,6 +69,16 @@ export function MealEditor({
     const usedIds = items.flatMap((i) => (i.foodId ? [i.foodId] : []))
     return suggestFoods(foods, mealType, search, usedIds, 6)
   }, [foods, mealType, search, items])
+  const leftovers = useMemo(
+    () => leftoversFor({ date, mealType }, days, foods, items),
+    [date, mealType, days, foods, items],
+  )
+  const kosherClash = useMemo(() => {
+    if (!kosherSeparation) return false
+    const byId = new Map(foods.map((f) => [f.id, f]))
+    const kinds = new Set(items.map((i) => (i.foodId ? byId.get(i.foodId)?.kosherType : undefined)))
+    return kinds.has('meat') && kinds.has('dairy')
+  }, [kosherSeparation, foods, items])
   const trimmedSearch = search.trim().replace(/\s+/g, ' ')
   const exactMatch = suggestions.some((f) => f.name === trimmedSearch)
 
@@ -130,6 +146,8 @@ export function MealEditor({
         kosherSeparation,
         rng: Math.random,
         locked: keep,
+        leftovers: leftoversFor({ date, mealType }, days, foods, keep),
+        diners: dinersValid ? dinersNumber : defaultDiners,
       })
       setItems(next)
       setNoMatch(next.length === keep.length)
@@ -234,6 +252,9 @@ export function MealEditor({
                     <span className="meal-item-name">
                       {item.name}
                       {!item.foodId && <span className="tag">{he.mealEditor.freeItem}</span>}
+                      {item.leftoverFrom && (
+                        <span className="tag">{he.mealEditor.leftoverTag}</span>
+                      )}
                     </span>
                     <label className="servings">
                       <span className="visually-hidden">{he.mealEditor.servings}</span>
@@ -273,7 +294,33 @@ export function MealEditor({
               </ul>
             )}
             <p className="muted small">{he.mealEditor.servingsHint}</p>
+            {kosherClash && (
+              <p className="warning" role="status">
+                {he.mealEditor.kosherClash}
+              </p>
+            )}
           </div>
+
+          {leftovers.length > 0 && (
+            <div className="field leftovers">
+              <span>{he.mealEditor.leftoversTitle}</span>
+              <ul className="chip-row">
+                {leftovers.map((l) => (
+                  <li key={`${l.foodId}@${l.from}`}>
+                    <button
+                      type="button"
+                      className="chip"
+                      onClick={() =>
+                        addItem(leftoverItem(l, dinersValid ? dinersNumber : defaultDiners))
+                      }
+                    >
+                      + {he.mealEditor.leftoverOption(l.name, weekdayName(l.from), l.servings)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className="field combobox">
             <input

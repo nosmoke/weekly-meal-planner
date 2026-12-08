@@ -58,6 +58,12 @@ export const he = {
     noPlanner: 'אין לך כרגע אף לוח. צרו לוח חדש כדי להתחיל.',
     roles: { owner: 'בעלים', editor: 'עורך', viewer: 'צופה' },
   },
+  settingsGroups: {
+    board: (name: string) => `הלוח "${name}"`,
+    boardHint: 'ההגדרות כאן חלות על כל מי שמשתמש בלוח הזה.',
+    personal: 'אישי',
+    personalHint: 'ההגדרות כאן שלך בלבד, והן חלות בכל הלוחות.',
+  },
   settings: {
     title: 'הגדרות הלוח',
     name: 'שם הלוח',
@@ -71,6 +77,10 @@ export const he = {
     viewerNotice: 'יש לך הרשאת צפייה בלבד בלוח הזה.',
     invalidName: (max: number) => `שם הלוח צריך להכיל בין 1 ל-${max} תווים.`,
     invalidDiners: (min: number, max: number) => `מספר הסועדים צריך להיות בין ${min} ל-${max}.`,
+    snacks: 'ארוחות ביניים',
+    snacksHint: 'מוסיף לכל יום ביניים של בוקר וביניים של אחר הצהריים.',
+    kosher: 'הפרדת בשרי וחלבי',
+    kosherHint: 'ההמלצות לא ישלבו בשרי וחלבי באותה ארוחה, ועורך הארוחה יזהיר כשזה קורה.',
   },
   categories: {
     protein: 'חלבון',
@@ -129,6 +139,13 @@ export const he = {
     duplicateName: 'כבר יש מאכל בשם הזה.',
     pickCategory: 'בחרו לפחות קטגוריה אחת.',
     pickMeal: 'בחרו לפחות ארוחה אחת.',
+    kosher: 'כשרות',
+    kosherTypes: { parve: 'פרווה', meat: 'בשרי', dairy: 'חלבי' },
+    kosherUnset: 'לא צוין',
+    yieldServings: 'כמה מנות יוצאות מהכנה אחת',
+    yieldHint:
+      'אם יוצא יותר ממה שאוכלים בארוחה, השאר יוצע כשאריות ליומיים הבאים. ריק = בדיוק לארוחה.',
+    invalidYield: 'מספר בין 1 ל-50, או ריק.',
   },
   foodImport: {
     fileTitle: 'ייבוא מאגר מקובץ',
@@ -248,6 +265,7 @@ export const he = {
     clearWeek: 'ניקוי השבוע',
     clearDay: 'ניקוי היום',
     dinersBadge: (n: number) => `${n} סועדים`,
+    leftover: 'שאריות',
     error: 'לא הצלחנו לטעון את התפריט. נסו לרענן.',
     viewerNotice: 'יש לך הרשאת צפייה בלבד בלוח הזה.',
     relative: (weeks: number) =>
@@ -268,6 +286,11 @@ export const he = {
     search: 'חיפוש במאגר או שם חופשי',
     addFree: (name: string) => `הוספת "${name}" כפריט חופשי`,
     freeItem: 'פריט חופשי',
+    leftoverTag: 'שאריות',
+    leftoversTitle: 'שאריות שאפשר לאכול',
+    leftoverOption: (name: string, day: string, servings: number) =>
+      `${name} · מ${day}, ${servings === 1 ? 'מנה אחת' : `${servings} מנות`}`,
+    kosherClash: 'יש בארוחה גם בשרי וגם חלבי.',
     remove: (name: string) => `הסרת ${name}`,
     servings: 'מנות',
     servingsHint: 'ריק = כמספר הסועדים',

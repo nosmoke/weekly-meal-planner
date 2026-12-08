@@ -33,7 +33,7 @@ test(
   async ({ page }) => {
     await signInToWeek(page, GUY.email, GUY.name)
     await goTo(page, '#/settings')
-    const card = page.locator('section', {
+    const card = page.locator('.settings-card', {
       has: page.getByRole('heading', { name: 'הגדרות הלוח' }),
     })
     await card.getByLabel('שם הלוח').fill('הבית שלנו')
@@ -53,7 +53,9 @@ test(
 test('validates planner settings', { tag: '@v0.2.0' }, async ({ page }) => {
   await signInToWeek(page, GUY.email, GUY.name)
   await goTo(page, '#/settings')
-  const card = page.locator('section', { has: page.getByRole('heading', { name: 'הגדרות הלוח' }) })
+  const card = page.locator('.settings-card', {
+    has: page.getByRole('heading', { name: 'הגדרות הלוח' }),
+  })
   await card.getByLabel('שם הלוח').fill('')
   await expect(card.getByText(/שם הלוח צריך להכיל/)).toBeVisible()
   await card.getByLabel('שם הלוח').fill('בית')

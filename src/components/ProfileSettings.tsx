@@ -3,6 +3,7 @@ import { updateMyMemberInfo } from '../data/sharing'
 import type { PlannerWithId, UserProfile } from '../data/types'
 import { saveDisplayName } from '../data/users'
 import { he } from '../i18n/he'
+import { SettingsCard } from './SettingsCard'
 
 type Props = {
   user: { uid: string; email: string }
@@ -35,8 +36,7 @@ export function ProfileSettings({ user, profile, planners }: Props) {
   }
 
   return (
-    <section className="card">
-      <h2>{he.profile.title}</h2>
+    <SettingsCard id="profile" title={he.profile.title}>
       <form className="form" onSubmit={handleSubmit}>
         <fieldset disabled={status === 'saving'}>
           <label className="field">
@@ -68,6 +68,6 @@ export function ProfileSettings({ user, profile, planners }: Props) {
           </div>
         </fieldset>
       </form>
-    </section>
+    </SettingsCard>
   )
 }

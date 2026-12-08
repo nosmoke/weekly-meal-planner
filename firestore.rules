@@ -161,7 +161,7 @@ service cloud.firestore {
     // ---------- מאכלים (DESIGN §4.3) ----------
 
     function validFood(f) {
-      return f.keys().hasOnly(['name', 'categories', 'mealTypes', 'kosherType', 'tags', 'favorite', 'archived', 'prep', 'external', 'createdAt', 'updatedAt', 'updatedBy'])
+      return f.keys().hasOnly(['name', 'categories', 'mealTypes', 'kosherType', 'tags', 'favorite', 'archived', 'yieldServings', 'prep', 'external', 'createdAt', 'updatedAt', 'updatedBy'])
         && f.keys().hasAll(['name', 'categories', 'mealTypes', 'createdAt', 'updatedAt', 'updatedBy'])
         && isShortString(f.name, 100)
         && f.categories is list && f.categories.size() >= 1 && f.categories.size() <= 7
@@ -172,6 +172,7 @@ service cloud.firestore {
         && (!('tags' in f) || (f.tags is list && f.tags.size() <= 20))
         && (!('favorite' in f) || f.favorite is bool)
         && (!('archived' in f) || f.archived is bool)
+        && (!('yieldServings' in f) || isIntBetween(f.yieldServings, 1, 50))
         && (!('prep' in f) || f.prep is map)
         && (!('external' in f) || f.external is map)
         && f.updatedBy == request.auth.uid

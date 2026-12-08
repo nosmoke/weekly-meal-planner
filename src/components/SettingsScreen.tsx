@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { updatePlanner } from '../data/planners'
 import { LIMITS, type PlannerWithId, type Role, type WeekDay } from '../data/types'
 import { he } from '../i18n/he'
+import { SettingsCard } from './SettingsCard'
 
 type Props = {
   planner: PlannerWithId
@@ -15,6 +16,8 @@ export function SettingsScreen({ planner, role }: Props) {
   const [name, setName] = useState(planner.name)
   const [weekStartDay, setWeekStartDay] = useState<WeekDay>(planner.settings.weekStartDay)
   const [diners, setDiners] = useState(String(planner.settings.defaultDiners))
+  const [snacksEnabled, setSnacksEnabled] = useState(planner.settings.snacksEnabled)
+  const [kosherSeparation, setKosherSeparation] = useState(planner.settings.kosherSeparation)
   const [status, setStatus] = useState<Status>('idle')
 
   const trimmed = name.trim()
@@ -32,7 +35,13 @@ export function SettingsScreen({ planner, role }: Props) {
     try {
       await updatePlanner(planner.id, {
         name: trimmed,
-        settings: { ...planner.settings, weekStartDay, defaultDiners: dinersNumber },
+        settings: {
+          ...planner.settings,
+          weekStartDay,
+          defaultDiners: dinersNumber,
+          snacksEnabled,
+          kosherSeparation,
+        },
       })
       setStatus('saved')
     } catch (error) {
@@ -42,8 +51,7 @@ export function SettingsScreen({ planner, role }: Props) {
   }
 
   return (
-    <section className="card">
-      <h2>{he.settings.title}</h2>
+    <SettingsCard id="board" title={he.settings.title}>
       {readOnly && <p className="notice-inline">{he.settings.viewerNotice}</p>}
       <form className="form" onSubmit={handleSubmit}>
         <fieldset disabled={readOnly || status === 'saving'}>
@@ -103,6 +111,36 @@ export function SettingsScreen({ planner, role }: Props) {
             )}
           </label>
 
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              checked={snacksEnabled}
+              onChange={(e) => {
+                setSnacksEnabled(e.target.checked)
+                setStatus('idle')
+              }}
+            />
+            <span>
+              {he.settings.snacks}
+              <small className="muted block">{he.settings.snacksHint}</small>
+            </span>
+          </label>
+
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              checked={kosherSeparation}
+              onChange={(e) => {
+                setKosherSeparation(e.target.checked)
+                setStatus('idle')
+              }}
+            />
+            <span>
+              {he.settings.kosher}
+              <small className="muted block">{he.settings.kosherHint}</small>
+            </span>
+          </label>
+
           {!readOnly && (
             <div className="form-actions">
               <button
@@ -122,6 +160,6 @@ export function SettingsScreen({ planner, role }: Props) {
           )}
         </fieldset>
       </form>
-    </section>
+    </SettingsCard>
   )
 }

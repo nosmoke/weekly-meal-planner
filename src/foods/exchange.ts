@@ -5,7 +5,12 @@ import { CATEGORIES, MEAL_TYPES, type Category, type Food, type MealType } from 
 
 /** השדות של מאכל שעוברים בין לוחות, בלי מזהים ושדות מערכת. */
 export type FoodFields = Pick<Food, 'name' | 'categories' | 'mealTypes'> &
-  Partial<Pick<Food, 'kosherType' | 'tags' | 'favorite' | 'archived' | 'prep' | 'external'>>
+  Partial<
+    Pick<
+      Food,
+      'kosherType' | 'tags' | 'favorite' | 'archived' | 'yieldServings' | 'prep' | 'external'
+    >
+  >
 
 export type SeedFood = FoodFields
 
@@ -28,6 +33,7 @@ const FIELD_KEYS = [
   'tags',
   'favorite',
   'archived',
+  'yieldServings',
   'prep',
   'external',
 ] as const
@@ -82,6 +88,14 @@ export function sanitizeFood(raw: unknown): FoodFields | undefined {
   }
   if (typeof raw.favorite === 'boolean') food.favorite = raw.favorite
   if (typeof raw.archived === 'boolean') food.archived = raw.archived
+  if (
+    typeof raw.yieldServings === 'number' &&
+    Number.isInteger(raw.yieldServings) &&
+    raw.yieldServings >= 1 &&
+    raw.yieldServings <= 50
+  ) {
+    food.yieldServings = raw.yieldServings
+  }
   if (isPlainObject(raw.prep)) food.prep = raw.prep as FoodFields['prep']
   if (isPlainObject(raw.external)) food.external = raw.external as FoodFields['external']
   return food

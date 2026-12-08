@@ -7,8 +7,9 @@ import { ThemeToggle } from './ThemeToggle'
 
 type Props = {
   id: string
-  /** מסך רחב: התפריט קבוע בצד. מסך צר: מגירה שנפתחת מעל התוכן. */
+  /** מסך רחב: התפריט קבוע בצד. מסך צר (טלפון): מגירה שנפתחת מעל התוכן. */
   docked: boolean
+  /** מגירה: פתוחה או סגורה. תפריט קבוע: מלא, או פס צר של אייקונים */
   open: boolean
   onClose: () => void
   route: Route
@@ -20,6 +21,13 @@ type Props = {
 }
 
 const NAV = ['home', 'foods', 'planners', 'settings'] as const satisfies readonly Route[]
+
+const ICONS: Record<(typeof NAV)[number], string> = {
+  home: '📅',
+  foods: '🥕',
+  planners: '📋',
+  settings: '⚙️',
+}
 
 /** תפריט הצד (DESIGN §8): ניווט, בחירת לוח, תצוגה והתנתקות. */
 export function SideMenu(props: Props) {
@@ -48,6 +56,8 @@ export function SideMenu(props: Props) {
   const closeIfDrawer = () => {
     if (drawer) onClose()
   }
+  // פס האייקונים: תפריט קבוע ומקופל
+  const rail = docked && !open
 
   return (
     <>
@@ -55,11 +65,16 @@ export function SideMenu(props: Props) {
       <aside
         id={id}
         ref={ref}
-        className={['side-menu', drawer ? 'drawer' : 'docked', open ? 'open' : 'closed'].join(' ')}
+        className={[
+          'side-menu',
+          drawer ? 'drawer' : 'docked',
+          open ? 'open' : 'closed',
+          rail ? 'rail' : '',
+        ].join(' ')}
         aria-label={he.menu.label}
-        inert={!open}
+        inert={drawer && !open}
       >
-        {planners && (
+        {planners && !rail && (
           <label className="planner-select field">
             <span className="muted small">{he.nav.currentPlanner}</span>
             <select
@@ -85,9 +100,13 @@ export function SideMenu(props: Props) {
                   <a
                     href={routeHref(r)}
                     aria-current={route === r ? 'page' : undefined}
+                    title={rail ? he.nav[r] : undefined}
                     onClick={closeIfDrawer}
                   >
-                    {he.nav[r]}
+                    <span className="nav-icon" aria-hidden="true">
+                      {ICONS[r]}
+                    </span>
+                    <span className={rail ? 'visually-hidden' : 'nav-label'}>{he.nav[r]}</span>
                   </a>
                 </li>
               ))}
@@ -95,10 +114,22 @@ export function SideMenu(props: Props) {
           </nav>
         )}
         <div className="side-menu-footer">
-          <ThemeToggle value={theme} onChange={onThemeChange} />
-          <button type="button" className="button-secondary" onClick={onSignOut}>
-            {he.signOut}
-          </button>
+          {!rail && <ThemeToggle value={theme} onChange={onThemeChange} />}
+          {rail ? (
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={he.signOut}
+              title={he.signOut}
+              onClick={onSignOut}
+            >
+              <span aria-hidden="true">⎋</span>
+            </button>
+          ) : (
+            <button type="button" className="button-secondary" onClick={onSignOut}>
+              {he.signOut}
+            </button>
+          )}
         </div>
       </aside>
     </>

@@ -12,6 +12,7 @@ import {
 } from '../data/sharing'
 import type { Invite, PlannerWithId, Role } from '../data/types'
 import { he } from '../i18n/he'
+import { SettingsCard } from './SettingsCard'
 
 type Props = {
   uid: string
@@ -55,8 +56,7 @@ export function SharingSettings({ uid, displayName, planner, role }: Props) {
     })
 
   return (
-    <section className="card sharing">
-      <h2>{he.sharing.title}</h2>
+    <SettingsCard id="sharing" title={he.sharing.title} className="sharing">
       <p className="muted">{he.sharing.intro}</p>
       <ul className="member-list">
         {members.map((m) => {
@@ -145,7 +145,7 @@ export function SharingSettings({ uid, displayName, planner, role }: Props) {
           memberEmails={members.map((m) => m.email.toLowerCase())}
         />
       )}
-    </section>
+    </SettingsCard>
   )
 }
 
@@ -203,7 +203,7 @@ function InviteManager({ uid, displayName, planner, memberEmails }: InviteManage
 
   return (
     <div className="invites">
-      <h3>{he.sharing.inviteTitle}</h3>
+      <h4>{he.sharing.inviteTitle}</h4>
       <form className="form" onSubmit={handleSubmit}>
         <fieldset disabled={busy}>
           <div className="invite-fields">
@@ -258,7 +258,7 @@ function InviteManager({ uid, displayName, planner, memberEmails }: InviteManage
       )}
       {pending.length > 0 && (
         <>
-          <h3>{he.sharing.pendingTitle}</h3>
+          <h4>{he.sharing.pendingTitle}</h4>
           <ul className="member-list">
             {pending.map((invite) => (
               <li key={invite.id}>
