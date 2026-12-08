@@ -5,7 +5,7 @@ import { LIMITS, type MealEntry, type MealItem, type MealType } from '../data/ty
 import { he } from '../i18n/he'
 import type { ISODate } from '../week/dates'
 import { formatDayTitle } from '../week/format'
-import { suggestFoods } from '../week/meals'
+import { suggestFoods, withCurrentFood } from '../week/meals'
 import { Modal } from './Modal'
 
 type Props = {
@@ -32,7 +32,7 @@ export function MealEditor({
   defaultDiners,
   onClose,
 }: Props) {
-  const [items, setItems] = useState<MealItem[]>(entry?.items ?? [])
+  const [items, setItems] = useState<MealItem[]>(() => withCurrentFood(entry?.items ?? [], foods))
   const [diners, setDiners] = useState(String(entry?.diners ?? defaultDiners))
   const [note, setNote] = useState(entry?.note ?? '')
   const [search, setSearch] = useState('')

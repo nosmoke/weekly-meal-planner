@@ -3,6 +3,7 @@ import {
   MEAL_TYPES,
   SNACK_MEAL_TYPES,
   type Day,
+  type MealItem,
   type MealType,
   type PlannerSettings,
 } from '../data/types'
@@ -51,4 +52,17 @@ export function planWeekCopy(
 
 export function weeksBetween(a: ISODate, b: ISODate): number {
   return Math.round(daysBetween(a, b) / 7)
+}
+
+/**
+ * פריט שמקושר למאגר מקבל את השם והקטגוריות העדכניים של המאכל, כך ששינוי במאגר
+ * מופיע בכל הארוחות. אם המאכל נמחק מהמאגר, נשאר העותק ששמור בארוחה.
+ */
+export function withCurrentFood(items: MealItem[], foods: FoodWithId[]): MealItem[] {
+  if (items.every((i) => !i.foodId)) return items
+  const byId = new Map(foods.map((f) => [f.id, f]))
+  return items.map((item) => {
+    const food = item.foodId ? byId.get(item.foodId) : undefined
+    return food ? { ...item, name: food.name, categories: food.categories } : item
+  })
 }
