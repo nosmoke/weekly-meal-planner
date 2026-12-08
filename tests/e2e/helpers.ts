@@ -103,3 +103,36 @@ export async function invite(
   await expect(card.locator('.invites li', { hasText: email.toLowerCase() })).toBeVisible()
   return card.getByRole('textbox', { name: 'קישור הצטרפות' }).first().inputValue()
 }
+
+/** קורא שדה מקונן ממסמך בשרת (עוקף כללים), כדי לחכות שכתיבה תגיע לשרת. */
+export async function serverField(path: string, field: string[]): Promise<unknown> {
+  const r = await fetch(
+    `${FIRESTORE}/v1/projects/${PROJECT}/databases/(default)/documents/${path}`,
+    {
+      headers: ADMIN,
+    },
+  )
+  if (!r.ok) return undefined
+  let value: unknown = (await r.json()) as unknown
+  for (const key of [
+    'fields',
+    ...field.flatMap((f, i) => (i === 0 ? [f] : ['mapValue', 'fields', f])),
+  ]) {
+    value = (value as Record<string, unknown> | undefined)?.[key]
+  }
+  return value
+}
+
+/** ה-uid של משתמש באמולטור לפי מייל */
+export async function uidOf(email: string): Promise<string | undefined> {
+  const r = await fetch(
+    `${AUTH}/identitytoolkit.googleapis.com/v1/projects/${PROJECT}/accounts:query`,
+    {
+      method: 'POST',
+      headers: ADMIN,
+      body: JSON.stringify({}),
+    },
+  )
+  const data = (await r.json()) as { userInfo?: { email: string; localId: string }[] }
+  return data.userInfo?.find((u) => u.email === email)?.localId
+}

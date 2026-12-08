@@ -116,3 +116,17 @@ test(
     await other.close()
   },
 )
+
+test('shows the days in columns on a wide screen', { tag: '@v1.0.0' }, async ({ page }) => {
+  await signInToWeek(page, GUY.email, GUY.name)
+  const top = async (i: number) => (await page.locator('.day').nth(i).boundingBox())!.y
+  // טלפון לאורך: עמודה אחת
+  expect(await top(1)).toBeGreaterThan(await top(0))
+  // טלפון לרוחב: שתי עמודות
+  await page.setViewportSize({ width: 915, height: 412 })
+  await expect.poll(async () => (await top(1)) === (await top(0))).toBe(true)
+  expect(await top(2)).toBeGreaterThan(await top(0))
+  // מחשב: ארבע עמודות
+  await page.setViewportSize({ width: 1366, height: 800 })
+  await expect.poll(async () => (await top(3)) === (await top(0))).toBe(true)
+})

@@ -13,7 +13,8 @@ import {
   persistentMultipleTabManager,
   type Firestore,
 } from 'firebase/firestore'
-import { firebaseConfig } from './config'
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check'
+import { appCheckSiteKey, firebaseConfig } from './config'
 
 export const isFirebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.appId)
 
@@ -26,9 +27,18 @@ let db: Firestore | undefined
 
 function getApp(): FirebaseApp {
   if (!isFirebaseConfigured) throw new Error('Firebase is not configured')
-  app ??= initializeApp(
-    useEmulators ? { ...firebaseConfig, projectId: 'demo-weekly-meal-planner' } : firebaseConfig,
-  )
+  if (!app) {
+    app = initializeApp(
+      useEmulators ? { ...firebaseConfig, projectId: 'demo-weekly-meal-planner' } : firebaseConfig,
+    )
+    // App Check: רק בקשות מהאתר עצמו מגיעות ל-Firestore. לא באמולטור, ולא כל עוד אין מפתח.
+    if (appCheckSiteKey && !useEmulators) {
+      initializeAppCheck(app, {
+        provider: new ReCaptchaEnterpriseProvider(appCheckSiteKey),
+        isTokenAutoRefreshEnabled: true,
+      })
+    }
+  }
   return app
 }
 

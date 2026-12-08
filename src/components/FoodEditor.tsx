@@ -117,7 +117,7 @@ export function FoodEditor({ plannerId, uid, food, allFoods, snacksEnabled, onCl
               type="text"
               value={name}
               maxLength={NAME_MAX}
-              autoFocus
+              data-autofocus
               onChange={(e) => setName(e.target.value)}
               aria-invalid={touched && Boolean(errors.name || errors.duplicate)}
             />

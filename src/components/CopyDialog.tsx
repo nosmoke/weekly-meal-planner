@@ -6,6 +6,7 @@ import { addDays, isISODate, startOfWeek, type ISODate } from '../week/dates'
 import { formatDayMonth, formatDayTitle } from '../week/format'
 import { planWeekCopy } from '../week/meals'
 import { Modal } from './Modal'
+import { writeOrQueue } from '../net/offline'
 
 type Props =
   | {
@@ -45,7 +46,7 @@ export function CopyDialog(props: Props) {
         props.kind === 'week'
           ? planWeekCopy(from, targetStart, props.days)
           : [{ meals: props.meals, to: targetStart }]
-      await copyDays(plannerId, uid, copies)
+      await writeOrQueue(copyDays(plannerId, uid, copies))
       setStatus('done')
     } catch (error) {
       console.error(error)

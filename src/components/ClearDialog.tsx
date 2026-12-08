@@ -3,6 +3,7 @@ import { clearDays } from '../data/days'
 import { he } from '../i18n/he'
 import { mealCount, type ClearedDays } from '../week/meals'
 import { Modal } from './Modal'
+import { writeOrQueue } from '../net/offline'
 
 type Props = {
   plannerId: string
@@ -21,9 +22,11 @@ export function ClearDialog({ plannerId, title, days, onCleared, onClose }: Prop
   const handleClear = async () => {
     setStatus('clearing')
     try {
-      await clearDays(
-        plannerId,
-        days.map((d) => d.to),
+      await writeOrQueue(
+        clearDays(
+          plannerId,
+          days.map((d) => d.to),
+        ),
       )
       onCleared(days)
     } catch (error) {

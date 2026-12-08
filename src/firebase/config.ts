@@ -12,3 +12,9 @@ export const firebaseConfig: FirebaseOptions = {
   messagingSenderId: '966950198503',
   appId: '1:966950198503:web:a7bbaa7b5adc2394881642',
 }
+
+/**
+ * מפתח האתר של reCAPTCHA Enterprise ל-Firebase App Check (DESIGN §6). גם הוא לא סוד.
+ * כל עוד הוא ריק, App Check כבוי.
+ */
+export const appCheckSiteKey = ''
