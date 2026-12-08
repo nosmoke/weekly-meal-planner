@@ -49,7 +49,7 @@
 - ☑ GitHub Actions: lint, בדיקות ו-build על כל PR
 - ☑ תהליך שחרור (DESIGN §10): `CHANGELOG.md`, workflow שמופעל על טאג `v*`, יוצר GitHub Release ופורס ל-Pages
 - ☑ תחתית עמוד עם קרדיט ומספר גרסה, שמקשרת ל-release notes של הגרסה
-- ◐ חיבור Firebase, והתחברות או התנתקות עם Google
+- ☑ חיבור Firebase, והתחברות או התנתקות עם Google
 
 **נדרש ממך**: `firebaseConfig` של אפליקציית Web, הוספת `nosmoke.github.io` לדומיינים המורשים, והגדרת Pages עם מקור GitHub Actions.
 

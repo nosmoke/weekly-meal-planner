@@ -5,10 +5,10 @@ import type { FirebaseOptions } from 'firebase/app'
  * והאבטחה נשענת על Security Rules ועל הדומיינים המורשים (DESIGN §3).
  */
 export const firebaseConfig: FirebaseOptions = {
-  apiKey: '',
+  apiKey: 'AIzaSyBFNBGDSJanqUJyWG47ZQ52CrAOZPUV05s',
   authDomain: 'weekly-meal-planner-27213.firebaseapp.com',
   projectId: 'weekly-meal-planner-27213',
-  storageBucket: '',
-  messagingSenderId: '',
-  appId: '',
+  storageBucket: 'weekly-meal-planner-27213.firebasestorage.app',
+  messagingSenderId: '966950198503',
+  appId: '1:966950198503:web:a7bbaa7b5adc2394881642',
 }
