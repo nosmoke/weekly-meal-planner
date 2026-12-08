@@ -97,13 +97,16 @@ export async function loadMyInvite(
 
 /**
  * הצטרפות: בפעולה אחת המשתמש מתווסף ללוח בתפקיד שבהזמנה, ההזמנה מסומנת כמאושרת,
- * והלוח הופך לפעיל. בכניסה הראשונה נוצר גם הפרופיל, בלי לוח ראשון משלו.
+ * והלוח הופך לפעיל. בכניסה הראשונה נוצר גם הפרופיל, בלי לוח ראשון משלו, ומי שעוד לא
+ * ברשימת המורשים נכנס אליה.
  */
 export async function acceptInvite(
   user: User,
   plannerId: string,
   invite: Invite,
-  profile: { exists: true; displayName: string } | { exists: false; theme: ThemePreference },
+  profile:
+    | { exists: true; displayName: string }
+    | { exists: false; theme: ThemePreference; addToAllowlist: boolean },
 ): Promise<void> {
   const db = getDb()
   const displayName = (profile.exists ? profile.displayName : (user.displayName ?? '')).slice(
@@ -126,6 +129,13 @@ export async function acceptInvite(
     status: 'accepted',
     updatedAt: serverTimestamp(),
   })
+  if (!profile.exists && profile.addToAllowlist) {
+    // הכללים מאשרים את זה רק עם הזמנה ממתינה ורק יחד עם ההצטרפות
+    batch.set(doc(db, 'allowedUsers', normalizeEmail(user.email ?? '')), {
+      invitedTo: plannerId,
+      addedAt: serverTimestamp(),
+    })
+  }
   const userDoc = doc(db, 'users', user.uid)
   if (profile.exists) {
     batch.update(userDoc, { defaultPlannerId: plannerId })

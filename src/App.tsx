@@ -107,7 +107,11 @@ function SignedInApp({ user, theme, signOut }: SignedInProps) {
             user={user}
             plannerId={session.plannerId}
             planners={[]}
-            profile={{ exists: false, theme: theme.preference }}
+            profile={{
+              exists: false,
+              theme: theme.preference,
+              addToAllowlist: !session.allowlisted,
+            }}
             onDone={(outcome) => finishJoin(session.plannerId, outcome)}
           />
         )}

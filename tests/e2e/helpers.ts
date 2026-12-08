@@ -1,0 +1,87 @@
+import { expect, type Page } from '@playwright/test'
+
+/** עזרים משותפים לבדיקות מקצה לקצה. ה-Emulators רצים בפרויקט הדמו. */
+const PROJECT = 'demo-weekly-meal-planner'
+const FIRESTORE = `http://127.0.0.1:8080`
+const AUTH = `http://127.0.0.1:9099`
+const ADMIN = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }
+
+/** מוחק את כל הנתונים והמשתמשים, כדי שכל בדיקה תתחיל נקייה. */
+export async function resetEmulators(): Promise<void> {
+  const responses = await Promise.all([
+    fetch(`${FIRESTORE}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, {
+      method: 'DELETE',
+    }),
+    fetch(`${AUTH}/emulator/v1/projects/${PROJECT}/accounts`, { method: 'DELETE' }),
+  ])
+  for (const r of responses) if (!r.ok) throw new Error(`reset failed: ${r.status}`)
+}
+
+/** מוסיף מייל לרשימת המורשים (כמו מהקונסול). */
+export async function allowUser(email: string): Promise<void> {
+  const r = await fetch(
+    `${FIRESTORE}/v1/projects/${PROJECT}/databases/(default)/documents/allowedUsers/${encodeURIComponent(email.toLowerCase())}`,
+    { method: 'PATCH', headers: ADMIN, body: JSON.stringify({ fields: {} }) },
+  )
+  if (!r.ok) throw new Error(`allowUser failed: ${r.status} ${await r.text()}`)
+}
+
+/**
+ * פותח את האפליקציה בכתובת (ברירת מחדל: המסך הראשי) ומתחבר עם חשבון Google מדומה
+ * (window.__emulatorSignIn, קיים רק בפיתוח מול ה-Emulators).
+ */
+export async function signIn(page: Page, email: string, name: string, path = ''): Promise<void> {
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort())
+  await page.goto(path)
+  await expect(page.getByRole('button', { name: 'התחברות עם Google' })).toBeVisible()
+  await page.evaluate(
+    ([e, n]) =>
+      (
+        window as unknown as { __emulatorSignIn: (e: string, n: string) => Promise<void> }
+      ).__emulatorSignIn(e, n),
+    [email, name],
+  )
+}
+
+/** מתחבר כמשתמש מורשה ומחכה שהתפריט השבועי ייטען. */
+export async function signInToWeek(page: Page, email: string, name: string): Promise<void> {
+  await allowUser(email)
+  await signIn(page, email, name)
+  await expect(page.locator('.days')).toBeVisible()
+}
+
+export async function goTo(page: Page, hash: '#/' | '#/foods' | '#/planners' | '#/settings') {
+  await page.evaluate((h) => (window.location.hash = h), hash)
+}
+
+/** שורת הארוחה של היום, לפי שם הארוחה ("ערב"). */
+export function todayMeal(page: Page, meal: string) {
+  return page.locator('.day.today .meal-row').filter({ hasText: meal })
+}
+
+/** מוסיף לארוחה של היום פריטים מהמאגר (לפי שם מלא) ושומר. */
+export async function planToday(page: Page, meal: string, foods: string[]): Promise<void> {
+  await todayMeal(page, meal).click()
+  const search = page.locator('.combobox input')
+  for (const food of foods) {
+    await search.fill(food)
+    await page.locator('.suggestions button', { hasText: food }).first().click()
+  }
+  await page.getByRole('button', { name: 'שמירה' }).click()
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
+}
+
+export const GUY = { email: 'guy@example.com', name: 'Guy' }
+export const DANA = { email: 'dana@example.com', name: 'Dana' }
+
+/** יוצר לוח חדש ממסך "הלוחות שלי" ומחכה שייפתח. */
+export async function createPlanner(page: Page, name: string, withSeed: boolean): Promise<void> {
+  await goTo(page, '#/planners')
+  await page.getByPlaceholder('למשל: הבית שלנו').fill(name)
+  await page.getByLabel('להתחיל עם המאגר הבסיסי של מאכלים').setChecked(withSeed)
+  await page.getByRole('button', { name: 'יצירה' }).click()
+  await expect(page.getByRole('combobox', { name: 'לוח' }).locator('option:checked')).toHaveText(
+    name,
+  )
+  await expect(page.locator('.days')).toBeVisible()
+}
