@@ -1,11 +1,18 @@
 import { useEffect, useState } from 'react'
-import { subscribeDays } from '../data/days'
+import { copyDays, subscribeDays } from '../data/days'
 import { subscribeFoods, type FoodWithId } from '../data/foods'
 import type { Day, MealType, PlannerWithId, Role } from '../data/types'
 import { he } from '../i18n/he'
 import { addDays, startOfWeek, today, weekDates, type ISODate } from '../week/dates'
-import { formatDayMonth, weekdayName } from '../week/format'
-import { visibleMealTypes, weeksBetween, withCurrentFood } from '../week/meals'
+import { formatDayMonth, formatDayTitle, weekdayName } from '../week/format'
+import {
+  mealCount,
+  visibleMealTypes,
+  weeksBetween,
+  withCurrentFood,
+  type ClearedDays,
+} from '../week/meals'
+import { ClearDialog } from './ClearDialog'
 import { CopyDialog } from './CopyDialog'
 import { MealEditor } from './MealEditor'
 import { RecommendDialog } from './RecommendDialog'
@@ -19,6 +26,10 @@ type Props = {
 
 type Editing = { date: ISODate; mealType: MealType }
 type Copying = { kind: 'day'; date: ISODate } | { kind: 'week' }
+type Clearing = { title: string; days: ClearedDays }
+
+/** כמה זמן מוצג "ביטול" אחרי ניקוי */
+const UNDO_MS = 10_000
 
 export function WeekScreen({ uid, planner, role }: Props) {
   const canEdit = role !== 'viewer'
@@ -36,6 +47,11 @@ export function WeekScreen({ uid, planner, role }: Props) {
   const [error, setError] = useState(false)
   const [editing, setEditing] = useState<Editing>()
   const [copying, setCopying] = useState<Copying>()
+  const [clearing, setClearing] = useState<Clearing>()
+  const [undo, setUndo] = useState<{
+    days: ClearedDays
+    status: 'idle' | 'undoing' | 'error'
+  }>()
   // היעדים נקבעים בפתיחה: אחרי השמירה הארוחות כבר לא ריקות, והטיוטה לא צריכה להשתנות
   const [recommending, setRecommending] = useState<{
     kind: 'day' | 'week'
@@ -66,6 +82,30 @@ export function WeekScreen({ uid, planner, role }: Props) {
       },
     )
   }, [planner.id, start, end])
+
+  // "ביטול" נעלם אחרי זמן קצוב, אלא אם השחזור באמצע או נכשל
+  useEffect(() => {
+    if (undo?.status !== 'idle') return
+    const timer = setTimeout(() => setUndo(undefined), UNDO_MS)
+    return () => clearTimeout(timer)
+  }, [undo])
+
+  const daysWithMeals = (forDates: ISODate[]): ClearedDays =>
+    forDates
+      .filter((date) => Object.keys(days?.[date]?.meals ?? {}).length > 0)
+      .map((date) => ({ to: date, meals: days![date].meals }))
+
+  const handleUndo = async () => {
+    if (!undo) return
+    setUndo({ ...undo, status: 'undoing' })
+    try {
+      await copyDays(planner.id, uid, undo.days)
+      setUndo(undefined)
+    } catch (error) {
+      console.error(error)
+      setUndo({ ...undo, status: 'error' })
+    }
+  }
 
   useEffect(() => subscribeFoods(planner.id, setFoods, (e) => console.error(e)), [planner.id])
 
@@ -121,8 +161,38 @@ export function WeekScreen({ uid, planner, role }: Props) {
               {he.week.copyWeek}
             </button>
           )}
+          {canEdit && days && daysWithMeals(dates).length > 0 && (
+            <button
+              type="button"
+              className="button-secondary small"
+              onClick={() =>
+                setClearing({
+                  title: he.clear.weekTitle(formatDayMonth(start), formatDayMonth(end)),
+                  days: daysWithMeals(dates),
+                })
+              }
+            >
+              {he.week.clearWeek}
+            </button>
+          )}
         </div>
       </header>
+
+      {undo && (
+        <div className="undo-bar card" role="status">
+          <span>
+            {undo.status === 'error' ? he.clear.undoError : he.clear.cleared(mealCount(undo.days))}
+          </span>
+          <button
+            type="button"
+            className="button-secondary small push-end"
+            disabled={undo.status === 'undoing'}
+            onClick={handleUndo}
+          >
+            {undo.status === 'undoing' ? he.clear.undoing : he.clear.undo}
+          </button>
+        </div>
+      )}
 
       {!canEdit && <p className="notice-inline">{he.week.viewerNotice}</p>}
       {error && (
@@ -162,6 +232,20 @@ export function WeekScreen({ uid, planner, role }: Props) {
                           onClick={() => setCopying({ kind: 'day', date })}
                         >
                           {he.week.copyDay}
+                        </button>
+                      )}
+                      {hasMeals && (
+                        <button
+                          type="button"
+                          className="link-button small"
+                          onClick={() =>
+                            setClearing({
+                              title: he.clear.dayTitle(formatDayTitle(date)),
+                              days: daysWithMeals([date]),
+                            })
+                          }
+                        >
+                          {he.week.clearDay}
                         </button>
                       )}
                     </div>
@@ -236,6 +320,19 @@ export function WeekScreen({ uid, planner, role }: Props) {
           foods={foods}
           settings={planner.settings}
           onClose={() => setRecommending(undefined)}
+        />
+      )}
+
+      {clearing && (
+        <ClearDialog
+          plannerId={planner.id}
+          title={clearing.title}
+          days={clearing.days}
+          onCleared={(cleared) => {
+            setClearing(undefined)
+            setUndo({ days: cleared, status: 'idle' })
+          }}
+          onClose={() => setClearing(undefined)}
         />
       )}
 
