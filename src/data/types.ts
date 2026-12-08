@@ -53,7 +53,8 @@ export type UserProfile = {
   email: string
   photoURL?: string
   defaultPlannerId: string
-  preferences: { theme: ThemePreference }
+  /** background: מזהה רקע או 'none' (DESIGN §7.1). בלי ערך: הבחירה שבמכשיר */
+  preferences: { theme: ThemePreference; background?: string }
   createdAt: Timestamp
 }
 

@@ -72,6 +72,10 @@ export async function saveThemePreferenceToProfile(
   await updateDoc(userRef(uid), { 'preferences.theme': theme })
 }
 
+export async function saveBackgroundToProfile(uid: string, background: string): Promise<void> {
+  await updateDoc(userRef(uid), { 'preferences.background': background })
+}
+
 export async function saveDisplayName(uid: string, displayName: string): Promise<void> {
   await updateDoc(userRef(uid), { displayName: displayName.trim() })
 }

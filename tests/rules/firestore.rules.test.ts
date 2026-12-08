@@ -125,6 +125,18 @@ describe('users/{uid}', () => {
     await assertSucceeds(updateDoc(doc(db, 'users', alice.uid), { 'preferences.theme': 'dark' }))
     await assertFails(updateDoc(doc(db, 'users', alice.uid), { createdAt: serverTimestamp() }))
   })
+
+  it('lets the user choose a background id or none, and nothing else', async () => {
+    const db = as(env, alice)
+    await setDoc(doc(db, 'users', alice.uid), profile(alice))
+    const ref = doc(db, 'users', alice.uid)
+    await assertSucceeds(updateDoc(ref, { 'preferences.background': 'vegetables' }))
+    await assertSucceeds(updateDoc(ref, { 'preferences.background': 'none' }))
+    await assertFails(updateDoc(ref, { 'preferences.background': 'url(https://evil)' }))
+    await assertFails(updateDoc(ref, { 'preferences.background': 'x'.repeat(33) }))
+    await assertFails(updateDoc(ref, { 'preferences.background': 3 }))
+    await assertFails(updateDoc(ref, { 'preferences.font': 'big' }))
+  })
 })
 
 describe('planners: create', () => {

@@ -1190,3 +1190,37 @@ button.meal-row:hover {
   padding-block: 0.5rem;
   padding-inline: 0.75rem;
 }
+
+/* רקע לבחירה (DESIGN §7.1): רק התמונה שמתאימה לכיוון ולתצוגה נטענת */
+:root[data-background] {
+  --bg-image: var(--bg-portrait-light);
+}
+:root[data-background][data-theme='dark'] {
+  --bg-image: var(--bg-portrait-dark);
+}
+@media (orientation: landscape) {
+  :root[data-background] {
+    --bg-image: var(--bg-landscape-light);
+  }
+  :root[data-background][data-theme='dark'] {
+    --bg-image: var(--bg-landscape-dark);
+  }
+}
+
+:root[data-background] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(color-mix(in srgb, var(--color-bg) 25%, transparent)),
+    var(--bg-image) center / cover no-repeat,
+    var(--color-bg);
+}
+
+@media (prefers-reduced-data: reduce) {
+  :root[data-background] body::before {
+    display: none;
+  }
+}

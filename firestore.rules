@@ -95,8 +95,11 @@ service cloud.firestore {
         && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 2048))
         && isShortString(data.defaultPlannerId, 128)
         && data.preferences is map
-        && data.preferences.keys().hasOnly(['theme'])
-        && validTheme(data.preferences.theme);
+        && data.preferences.keys().hasOnly(['theme', 'background'])
+        && validTheme(data.preferences.theme)
+        && (!('background' in data.preferences)
+          || (data.preferences.background is string
+            && data.preferences.background.matches('^[a-z0-9-]{1,32}$')));
     }
 
     match /users/{uid} {

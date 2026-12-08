@@ -206,6 +206,12 @@ export const he = {
     continue: 'המשך לאפליקציה',
     error: 'ההצטרפות נכשלה. נסו שוב.',
   },
+  background: {
+    title: 'רקע',
+    hint: 'הבחירה אישית, ומשתנה לפי כיוון המסך והתצוגה הבהירה או הכהה.',
+    none: 'ללא רקע',
+    names: { vegetables: 'ירקות', dogs: 'כלבים' } as Record<string, string>,
+  },
   profile: {
     title: 'הפרופיל שלי',
     displayName: 'השם שמוצג באפליקציה',

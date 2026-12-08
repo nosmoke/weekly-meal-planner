@@ -10,25 +10,37 @@ import { MealTemplatesSettings } from './components/MealTemplatesSettings'
 import { NoAccessScreen } from './components/NoAccessScreen'
 import { PlannersScreen } from './components/PlannersScreen'
 import { ProfileSettings } from './components/ProfileSettings'
+import { BackgroundSettings } from './components/BackgroundSettings'
 import { SessionErrorScreen } from './components/SessionErrorScreen'
 import { SettingsScreen } from './components/SettingsScreen'
 import { SharingSettings } from './components/SharingSettings'
 import { SignInScreen } from './components/SignInScreen'
 import { WeekScreen } from './components/WeekScreen'
-import { saveThemePreferenceToProfile, selectPlanner } from './data/users'
+import { saveBackgroundToProfile, saveThemePreferenceToProfile, selectPlanner } from './data/users'
 import { he } from './i18n/he'
 import { parseHash, parseJoinHash, useHash } from './routing/useHashRoute'
 import { useSession } from './session/useSession'
 import type { ThemePreference } from './theme/theme'
 import { useTheme } from './theme/useTheme'
+import { useBackground } from './theme/useBackground'
+import type { BackgroundPreference } from './theme/backgrounds'
 
 export function App() {
   const { state, signIn, signOut } = useAuth()
   const theme = useTheme()
+  const background = useBackground()
 
   if (state.status === 'signedIn') {
     // key: מצב נקי לכל משתמש שמתחבר
-    return <SignedInApp key={state.user.uid} user={state.user} theme={theme} signOut={signOut} />
+    return (
+      <SignedInApp
+        key={state.user.uid}
+        user={state.user}
+        theme={theme}
+        background={background}
+        signOut={signOut}
+      />
+    )
   }
 
   return (
@@ -47,10 +59,11 @@ export function App() {
 type SignedInProps = {
   user: User
   theme: ReturnType<typeof useTheme>
+  background: ReturnType<typeof useBackground>
   signOut: () => Promise<void>
 }
 
-function SignedInApp({ user, theme, signOut }: SignedInProps) {
+function SignedInApp({ user, theme, background, signOut }: SignedInProps) {
   const hash = useHash()
   const route = parseHash(hash)
   const joinPlannerId = parseJoinHash(hash)
@@ -66,6 +79,23 @@ function SignedInApp({ user, theme, signOut }: SignedInProps) {
     syncedTheme.current = true
     if (profileTheme !== theme.preference) theme.setPreference(profileTheme)
   }, [profileTheme, theme])
+
+  // הרקע שבפרופיל, כמו ערכת הצבעים: נטען פעם אחת ואז חל בכל המכשירים
+  const profileBackground =
+    session.status === 'ready' ? session.profile.preferences.background : undefined
+  const syncedBackground = useRef(false)
+  useEffect(() => {
+    if (!profileBackground || syncedBackground.current) return
+    syncedBackground.current = true
+    if (profileBackground !== background.preference) background.setPreference(profileBackground)
+  }, [profileBackground, background])
+
+  const changeBackground = (pref: BackgroundPreference) => {
+    background.setPreference(pref)
+    if (session.status === 'ready' || session.status === 'noPlanner') {
+      saveBackgroundToProfile(user.uid, pref).catch(console.error)
+    }
+  }
 
   const changeTheme = (pref: ThemePreference) => {
     theme.setPreference(pref)
@@ -173,6 +203,7 @@ function SignedInApp({ user, theme, signOut }: SignedInProps) {
               profile={session.profile}
               planners={session.planners}
             />
+            <BackgroundSettings value={background.preference} onChange={changeBackground} />
           </div>
         )}
       </main>
