@@ -1,9 +1,12 @@
 name: Release
 
 # פריסה לאתר רק משחרור גרסה מתויגת (DESIGN §10).
+# אפשר לשחרר בשתי דרכים: דחיפת טאג vX.Y.Z, או הרצה ידנית של ה-workflow על main
+# (Actions → Release → Run workflow), שיוצרת את הטאג לפי הגרסה ב-package.json.
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -26,14 +29,24 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Check tag matches package.json version
+      - name: Check version and tag
         id: version
         run: |
           PKG_VERSION="$(node -p "require('./package.json').version")"
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
-          if [ "$PKG_VERSION" != "$TAG_VERSION" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $PKG_VERSION"
-            exit 1
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            if [ "${GITHUB_REF_NAME#v}" != "$PKG_VERSION" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $PKG_VERSION"
+              exit 1
+            fi
+          else
+            if [ "$GITHUB_REF_NAME" != "main" ]; then
+              echo "::error::Manual releases run only from main"
+              exit 1
+            fi
+            if git ls-remote --exit-code --tags origin "refs/tags/v$PKG_VERSION" >/dev/null; then
+              echo "::error::Tag v$PKG_VERSION already exists. Bump the version in package.json first."
+              exit 1
+            fi
           fi
           echo "version=$PKG_VERSION" >> "$GITHUB_OUTPUT"
 
@@ -72,11 +85,13 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: release-notes
-      - name: Create GitHub Release
+      - name: Create GitHub Release (and the tag, for a manual run)
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.build.outputs.version }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
+          gh release create "$TAG" \
             --repo "$GITHUB_REPOSITORY" \
-            --title "$GITHUB_REF_NAME" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
             --notes-file release-notes.md

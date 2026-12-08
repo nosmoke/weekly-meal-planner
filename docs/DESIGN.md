@@ -370,12 +370,12 @@ function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
 ### תהליך שחרור
 
 1. PR שחרור: מעלה את `version` ב-`package.json` ומעביר את `Unreleased` בקובץ `CHANGELOG.md` לכותרת של הגרסה.
-2. אחרי merge, נוצר טאג `vX.Y.Z` על הקומיט ב-`main`.
-3. Workflow ב-GitHub Actions שמופעל על push של טאג `v*`:
-   - בודק שהטאג תואם ל-`version` ב-`package.json`, ונכשל אם לא.
+2. אחרי merge, מפעילים את השחרור באחת משתי דרכים: הרצה ידנית של ה-workflow `Release` על `main` (Actions → Release → Run workflow), או דחיפת טאג `vX.Y.Z`.
+3. ה-workflow `Release`:
+   - בהרצה ידנית: נכשל אם הטאג `v<version>` כבר קיים, כדי שלא ישוחרר אותו מספר פעמיים. בדחיפת טאג: נכשל אם הטאג לא תואם ל-`version` ב-`package.json`.
    - מריץ בדיקות ו-build.
-   - יוצר GitHub Release עם ה-release notes מתוך `CHANGELOG.md`.
    - פורס ל-GitHub Pages.
+   - יוצר GitHub Release עם ה-release notes מתוך `CHANGELOG.md`, ובהרצה ידנית גם את הטאג.
 
 כך אי אפשר שגרסה תגיע לאתר בלי טאג ו-release notes.
 
