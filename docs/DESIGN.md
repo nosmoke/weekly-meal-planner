@@ -73,6 +73,7 @@ planners/{plannerId}
 planners/{plannerId}/foods/{foodId}
 planners/{plannerId}/days/{YYYY-MM-DD}
 invites/{inviteId}
+allowedUsers/{email}
 ```
 
 ### 4.1 `users/{uid}`
@@ -191,6 +192,17 @@ type MealEntry = {
 }
 ```
 
+### 4.6 `allowedUsers/{email}`
+
+רשימת המיילים שמורשים להשתמש באפליקציה (ראו §6, "רשימת מורשים"). מזהה המסמך הוא כתובת המייל באותיות קטנות.
+
+```ts
+{
+  note?: string,             // למשל "גיא" או "בת הזוג"
+  addedAt: Timestamp,
+}
+```
+
 ## 5. לוגיקת ההמלצות
 
 ההמלצות מבוססות כללים ורצות בדפדפן. אין צורך בשרת או במודל AI.
@@ -240,7 +252,11 @@ type MealEntry = {
 ### עקרונות לכללים (`firestore.rules`)
 
 ```
-function signedIn() { return request.auth != null; }
+function signedIn() {
+  return request.auth != null
+    && request.auth.token.email_verified == true
+    && exists(/databases/$(database)/documents/allowedUsers/$(request.auth.token.email.lower()));
+}
 function role(pid) {
   return get(/databases/$(database)/documents/planners/$(pid)).data.members[request.auth.uid];
 }
@@ -258,6 +274,17 @@ function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
 - `planners/{pid}/foods/*` ו-`days/*`: קריאה עם `canRead`, כתיבה עם `canWrite`, ואימות מבנה בסיסי (שדות חובה, סוגים, גודל מערכים).
 - `invites/{id}`: יצירה וביטול על ידי owner של הלוח. קריאה על ידי ה-owner או על ידי מי שהמייל המאומת שלו תואם (`request.auth.token.email_verified == true`). המוזמן יכול רק לשנות `status` ל-`accepted`.
 
+### רשימת מורשים
+
+בשלב זה רק מיילים שאישרת יכולים להשתמש באפליקציה.
+
+- כל כלל בקובץ עובר דרך `signedIn()`, שבודק שהמייל המאומת של המשתמש נמצא ב-`allowedUsers`. משתמש שלא ברשימה לא יכול לקרוא או לכתוב שום דבר.
+- משתמש יכול לקרוא רק את המסמך של המייל שלו ב-`allowedUsers`, כדי שהאפליקציה תדע להציג לו "אין לך הרשאה". אף אחד לא יכול לכתוב לאוסף מהאפליקציה.
+- את הרשימה מנהלים מקונסול Firebase (Firestore → `allowedUsers` → הוספת מסמך עם המייל כמזהה). אם יהיה צורך, אפשר להוסיף בהמשך מסך ניהול למנהל.
+- התחברות עם Google עדיין תיצור חשבון ב-Firebase Authentication גם למי שלא ברשימה, אבל בלי גישה לשום מידע. חסימה כבר בשלב ההתחברות דורשת Blocking Functions ותוכנית Blaze, ולכן היא לא נכללת.
+- הזמנה לשיתוף עובדת רק עבור מייל שנמצא ברשימה. מסך השיתוף יזהיר אם המייל עוד לא אושר.
+- כדי לפתוח את האפליקציה לכולם בעתיד, מספיק להסיר את בדיקת ה-`exists` מ-`signedIn()`.
+
 ### עקרונות אבטחה נוספים
 
 - **חסימה כברירת מחדל**: כל נתיב שלא הוגדר במפורש חסום (`allow read, write: if false`).
@@ -267,7 +294,6 @@ function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
 - **מייל מאומת בלבד**: כל פעולה שנשענת על כתובת מייל (הזמנות) דורשת `email_verified == true`. בחשבונות Google זה תמיד מתקיים.
 - **בדיקות אוטומטיות**: לכל כלל יש בדיקות חיוביות ושליליות מול ה-Emulator (למשל: צופה לא יכול לכתוב, עורך לא יכול לשנות חברים, זר לא יכול לקרוא), והן רצות ב-CI על כל PR. PR שמשנה כללים לא נכנס בלי בדיקות.
 - **App Check (אופציונלי, שלב 7)**: Firebase App Check עם reCAPTCHA, כדי שרק האתר שלנו יוכל לפנות ל-Firestore עם ה-config הזה.
-- **הגבלת הרשמה (אופציונלי)**: אם תרצה, אפשר להגביל את השימוש באפליקציה לרשימת מיילים מורשים בלבד.
 
 ### זרימת שיתוף
 
@@ -354,4 +380,5 @@ function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
 | מנות | מספר סועדים לכל ארוחה, ומספר מנות אופציונלי לכל פריט |
 | מספר לוחות | ללא הגבלה. כל משתמש יכול ליצור כמה לוחות שירצה |
 | מכסות Firebase | בשימוש של שני אנשים נדרשות כמה מאות קריאות וכמה עשרות כתיבות ביום, מול מכסה חינמית של 50,000 קריאות ו-20,000 כתיבות ביום. נשארים בתוכנית החינמית (Spark) |
+| מי יכול להשתמש | רק מיילים ברשימת המורשים (§6) |
 | ריפו ציבורי | הקוד וה-`firebaseConfig` גלויים לכולם. ההגנה נשענת על כללי אבטחה הדוקים ובדוקים (§6) |
