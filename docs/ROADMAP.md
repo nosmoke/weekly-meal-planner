@@ -43,13 +43,13 @@
 
 **מטרה**: אתר ריק בעברית שעולה ל-Pages ומאפשר להתחבר עם Google, עם תהליך שחרור מלא.
 
-- ☐ פרויקט Vite + React + TypeScript, ESLint, Prettier, Vitest
-- ☐ מבנה RTL בסיסי, גופן, Layout למובייל
-- ☐ ערכות צבעים בהירה וכהה (CSS variables), ומתג בין בהיר, כהה ולפי המכשיר
-- ☐ GitHub Actions: lint, בדיקות ו-build על כל PR
-- ☐ תהליך שחרור (DESIGN §10): `CHANGELOG.md`, workflow שמופעל על טאג `v*`, יוצר GitHub Release ופורס ל-Pages
-- ☐ תחתית עמוד עם קרדיט ומספר גרסה, שמקשרת ל-release notes של הגרסה
-- ☐ חיבור Firebase, והתחברות או התנתקות עם Google
+- ☑ פרויקט Vite + React + TypeScript, oxlint, Prettier, Vitest
+- ☑ מבנה RTL בסיסי, גופן, Layout למובייל
+- ☑ ערכות צבעים בהירה וכהה (CSS variables), ומתג בין בהיר, כהה ולפי המכשיר
+- ☑ GitHub Actions: lint, בדיקות ו-build על כל PR
+- ☑ תהליך שחרור (DESIGN §10): `CHANGELOG.md`, workflow שמופעל על טאג `v*`, יוצר GitHub Release ופורס ל-Pages
+- ☑ תחתית עמוד עם קרדיט ומספר גרסה, שמקשרת ל-release notes של הגרסה
+- ☑ חיבור Firebase, והתחברות או התנתקות עם Google
 
 **נדרש ממך**: `firebaseConfig` של אפליקציית Web, הוספת `nosmoke.github.io` לדומיינים המורשים, והגדרת Pages עם מקור GitHub Actions.
 
