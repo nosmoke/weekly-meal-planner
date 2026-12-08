@@ -35,3 +35,14 @@ test(
     await other.close()
   },
 )
+
+test('the short guide opens from the footer', { tag: '@v1.0.0' }, async ({ page }) => {
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort())
+  await page.goto('')
+  await page.locator('.app-footer').getByRole('button', { name: 'מדריך' }).click()
+  const dialog = page.getByRole('dialog', { name: 'מדריך קצר' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole('heading', { name: 'המלצות' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+})

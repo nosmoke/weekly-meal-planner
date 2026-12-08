@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { GUY, goTo, resetEmulators, signIn, signInToWeek } from './helpers'
+import { GUY, goTo, resetEmulators, serverField, signIn, signInToWeek, uidOf } from './helpers'
 
 // v0.8.0: רקעים לבחירה, לפי כיוון המסך והתצוגה
 
@@ -50,7 +50,11 @@ test(
     await expect(page.locator('.days, .card').first()).toBeVisible()
     await expect(html(page)).not.toHaveAttribute('data-background')
 
-    // מכשיר אחר: הבחירה מגיעה מהפרופיל
+    // מכשיר אחר: הבחירה מגיעה מהפרופיל, אחרי שהגיעה לשרת
+    const uid = await uidOf(GUY.email)
+    await expect
+      .poll(() => serverField(`users/${uid}`, ['preferences', 'background']))
+      .toEqual({ stringValue: 'none' })
     const other = await browser.newPage()
     await signIn(other, GUY.email, GUY.name)
     await expect(other.locator('.days')).toBeVisible()

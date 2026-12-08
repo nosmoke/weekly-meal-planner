@@ -1250,3 +1250,22 @@ button.meal-row:hover {
   border-color: var(--color-error);
   color: var(--color-error);
 }
+
+/* מדריך */
+.guide h3 {
+  margin-block: 1rem 0.25rem;
+  font-size: 1rem;
+}
+
+.guide section:first-child h3 {
+  margin-block-start: 0;
+}
+
+.guide ul {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+.guide li + li {
+  margin-block-start: 0.25rem;
+}
