@@ -1,0 +1,267 @@
+import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { saveMeal } from '../data/days'
+import type { FoodWithId } from '../data/foods'
+import { LIMITS, type MealEntry, type MealItem, type MealType } from '../data/types'
+import { he } from '../i18n/he'
+import type { ISODate } from '../week/dates'
+import { formatDayTitle } from '../week/format'
+import { suggestFoods } from '../week/meals'
+import { Modal } from './Modal'
+
+type Props = {
+  plannerId: string
+  uid: string
+  date: ISODate
+  mealType: MealType
+  entry?: MealEntry
+  foods: FoodWithId[]
+  defaultDiners: number
+  onClose: () => void
+}
+
+const NOTE_MAX = 200
+const ITEMS_MAX = 30
+
+export function MealEditor({
+  plannerId,
+  uid,
+  date,
+  mealType,
+  entry,
+  foods,
+  defaultDiners,
+  onClose,
+}: Props) {
+  const [items, setItems] = useState<MealItem[]>(entry?.items ?? [])
+  const [diners, setDiners] = useState(String(entry?.diners ?? defaultDiners))
+  const [note, setNote] = useState(entry?.note ?? '')
+  const [search, setSearch] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  const suggestions = useMemo(() => {
+    if (!search.trim()) return []
+    const usedIds = items.flatMap((i) => (i.foodId ? [i.foodId] : []))
+    return suggestFoods(foods, mealType, search, usedIds, 6)
+  }, [foods, mealType, search, items])
+  const trimmedSearch = search.trim().replace(/\s+/g, ' ')
+  const exactMatch = suggestions.some((f) => f.name === trimmedSearch)
+
+  const dinersNumber = Number(diners)
+  const dinersValid =
+    Number.isInteger(dinersNumber) &&
+    dinersNumber >= LIMITS.dinersMin &&
+    dinersNumber <= LIMITS.dinersMax
+
+  const addItem = (item: MealItem) => {
+    if (items.length >= ITEMS_MAX) return
+    setItems((list) => [...list, item])
+    setSearch('')
+  }
+
+  const addFood = (food: FoodWithId) =>
+    addItem({ foodId: food.id, name: food.name, categories: food.categories })
+
+  const addFree = () => {
+    if (!trimmedSearch || trimmedSearch.length > 100) return
+    addItem({ name: trimmedSearch, categories: ['other'] })
+  }
+
+  const handleSearchKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    if (suggestions.length > 0) addFood(suggestions[0])
+    else addFree()
+  }
+
+  const setServings = (index: number, value: string) => {
+    const n = Number(value)
+    setItems((list) =>
+      list.map((item, i) => {
+        if (i !== index) return item
+        const { servings: _old, ...rest } = item
+        return value && Number.isInteger(n) && n >= 1 && n <= 99 ? { ...rest, servings: n } : rest
+      }),
+    )
+  }
+
+  const persist = async (next: MealEntry | null) => {
+    setBusy(true)
+    setFailed(false)
+    try {
+      await saveMeal(plannerId, uid, date, mealType, next)
+      onClose()
+    } catch (error) {
+      console.error(error)
+      setFailed(true)
+      setBusy(false)
+    }
+  }
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault()
+    if (!dinersValid) return
+    const trimmedNote = note.trim().slice(0, NOTE_MAX)
+    if (items.length === 0 && !trimmedNote) {
+      // ארוחה ריקה: מוחקים אם הייתה, אחרת אין מה לשמור
+      if (entry) void persist(null)
+      else onClose()
+      return
+    }
+    void persist({
+      items,
+      diners: dinersNumber,
+      source: entry?.source ?? 'manual',
+      ...(trimmedNote ? { note: trimmedNote } : {}),
+      ...(entry?.serveTime ? { serveTime: entry.serveTime } : {}),
+    })
+  }
+
+  return (
+    <Modal
+      open
+      title={he.mealEditor.title(he.mealTypes[mealType], formatDayTitle(date))}
+      onClose={onClose}
+      width={32}
+      footer={
+        <>
+          <button
+            type="submit"
+            form="meal-editor"
+            className="button-primary"
+            disabled={busy || !dinersValid}
+          >
+            {busy ? he.mealEditor.saving : he.mealEditor.save}
+          </button>
+          <button type="button" className="button-secondary" onClick={onClose}>
+            {he.modal.cancel}
+          </button>
+          {entry && (
+            <button
+              type="button"
+              className="button-secondary push-end"
+              disabled={busy}
+              onClick={() => persist(null)}
+            >
+              {he.mealEditor.clear}
+            </button>
+          )}
+        </>
+      }
+    >
+      <form id="meal-editor" className="form" onSubmit={handleSubmit}>
+        <fieldset disabled={busy}>
+          <div className="field">
+            <span>{he.mealEditor.items}</span>
+            {items.length === 0 ? (
+              <p className="muted small">{he.mealEditor.noItems}</p>
+            ) : (
+              <ul className="meal-items">
+                {items.map((item, index) => (
+                  <li key={`${item.foodId ?? item.name}-${index}`}>
+                    <span className="meal-item-name">
+                      {item.name}
+                      {!item.foodId && <span className="tag">{he.mealEditor.freeItem}</span>}
+                    </span>
+                    <label className="servings">
+                      <span className="visually-hidden">{he.mealEditor.servings}</span>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={99}
+                        placeholder={he.mealEditor.servings}
+                        title={he.mealEditor.servingsHint}
+                        value={item.servings ?? ''}
+                        onChange={(e) => setServings(index, e.target.value)}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={he.mealEditor.remove(item.name)}
+                      onClick={() => setItems((list) => list.filter((_, i) => i !== index))}
+                    >
+                      ✕
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="muted small">{he.mealEditor.servingsHint}</p>
+          </div>
+
+          <div className="field combobox">
+            <input
+              type="search"
+              value={search}
+              placeholder={he.mealEditor.search}
+              aria-label={he.mealEditor.search}
+              autoFocus
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={handleSearchKey}
+            />
+            {trimmedSearch && (
+              <ul className="suggestions" role="listbox">
+                {suggestions.map((food) => (
+                  <li key={food.id}>
+                    <button type="button" onClick={() => addFood(food)}>
+                      {food.favorite && <span aria-hidden>★ </span>}
+                      {food.name}
+                      <span className="muted small">
+                        {' '}
+                        · {food.categories.map((c) => he.categories[c]).join(', ')}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+                {!exactMatch && (
+                  <li>
+                    <button type="button" className="free" onClick={addFree}>
+                      {he.mealEditor.addFree(trimmedSearch)}
+                    </button>
+                  </li>
+                )}
+              </ul>
+            )}
+          </div>
+
+          <label className="field">
+            <span>{he.mealEditor.diners}</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={LIMITS.dinersMin}
+              max={LIMITS.dinersMax}
+              value={diners}
+              onChange={(e) => setDiners(e.target.value)}
+              aria-invalid={!dinersValid}
+            />
+            {!dinersValid && (
+              <small className="error">
+                {he.settings.invalidDiners(LIMITS.dinersMin, LIMITS.dinersMax)}
+              </small>
+            )}
+          </label>
+
+          <label className="field">
+            <span>{he.mealEditor.note}</span>
+            <input
+              type="text"
+              value={note}
+              maxLength={NOTE_MAX}
+              placeholder={he.mealEditor.notePlaceholder}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
+
+          {failed && (
+            <p className="error" role="alert">
+              {he.mealEditor.error}
+            </p>
+          )}
+        </fieldset>
+      </form>
+    </Modal>
+  )
+}

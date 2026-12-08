@@ -6,7 +6,13 @@ import {
   signInWithCredential,
   type Auth,
 } from 'firebase/auth'
-import { connectFirestoreEmulator, getFirestore, type Firestore } from 'firebase/firestore'
+import {
+  connectFirestoreEmulator,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  type Firestore,
+} from 'firebase/firestore'
 import { firebaseConfig } from './config'
 
 export const isFirebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.appId)
@@ -39,7 +45,10 @@ export function getFirebaseAuth(): Auth {
 
 export function getDb(): Firestore {
   if (!db) {
-    db = getFirestore(getApp())
+    // מטמון מקומי: עבודה בלי רשת וסנכרון כשהרשת חוזרת, גם בכמה לשוניות
+    db = initializeFirestore(getApp(), {
+      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+    })
     if (useEmulators) connectFirestoreEmulator(db, '127.0.0.1', 8080)
   }
   return db

@@ -20,14 +20,8 @@ export const he = {
   },
   signOut: 'התנתקות',
   loading: 'טוען…',
-  home: {
-    greeting: (name: string) => `שלום, ${name}`,
-    currentPlanner: (name: string) => `הלוח הפעיל: ${name}`,
-    foodsLink: 'למאגר המאכלים',
-    comingSoon: 'בגרסה הבאה יגיע לכאן התפריט השבועי.',
-  },
   nav: {
-    home: 'בית',
+    home: 'תפריט',
     foods: 'מאגר',
     planners: 'הלוחות שלי',
     settings: 'הגדרות',
@@ -164,6 +158,62 @@ export const he = {
     displayName: 'השם שמוצג באפליקציה',
     displayNameHint: 'כך יראו אותך אחרים בלוחות משותפים.',
     invalid: (max: number) => `השם צריך להכיל בין 1 ל-${max} תווים.`,
+  },
+  week: {
+    title: 'התפריט השבועי',
+    previous: 'השבוע הקודם',
+    next: 'השבוע הבא',
+    thisWeek: 'השבוע',
+    range: (from: string, to: string) => `${from} – ${to}`,
+    today: 'היום',
+    empty: 'אין תכנון',
+    add: 'הוספה',
+    copyWeek: 'העתקת השבוע',
+    copyDay: 'העתקת היום',
+    dinersBadge: (n: number) => `${n} סועדים`,
+    error: 'לא הצלחנו לטעון את התפריט. נסו לרענן.',
+    viewerNotice: 'יש לך הרשאת צפייה בלבד בלוח הזה.',
+    relative: (weeks: number) =>
+      weeks === 0
+        ? 'השבוע'
+        : weeks === 1
+          ? 'בשבוע הבא'
+          : weeks === -1
+            ? 'בשבוע שעבר'
+            : weeks > 0
+              ? `בעוד ${weeks} שבועות`
+              : `לפני ${-weeks} שבועות`,
+  },
+  mealEditor: {
+    title: (meal: string, day: string) => `${meal}, ${day}`,
+    items: 'מה אוכלים',
+    noItems: 'עוד לא נבחר כלום.',
+    search: 'חיפוש במאגר או שם חופשי',
+    addFree: (name: string) => `הוספת "${name}" כפריט חופשי`,
+    freeItem: 'פריט חופשי',
+    remove: (name: string) => `הסרת ${name}`,
+    servings: 'מנות',
+    servingsHint: 'ריק = כמספר הסועדים',
+    diners: 'סועדים',
+    note: 'הערה',
+    notePlaceholder: 'למשל: אוכלים אצל סבתא',
+    save: 'שמירה',
+    saving: 'שומר…',
+    clear: 'ניקוי הארוחה',
+    error: 'השמירה נכשלה. נסו שוב.',
+  },
+  copy: {
+    dayTitle: (day: string) => `העתקת ${day}`,
+    weekTitle: 'העתקת השבוע',
+    toDate: 'לאיזה תאריך?',
+    toWeek: 'לאיזה שבוע? (בחרו יום כלשהו בשבוע)',
+    weekTarget: (from: string, to: string) => `השבוע של ${from} – ${to}`,
+    overwriteWarning: 'התכנון הקיים ביעד יוחלף.',
+    confirm: 'העתקה',
+    copying: 'מעתיק…',
+    sameTarget: 'בחרו יעד אחר מהמקור.',
+    done: 'הועתק.',
+    error: 'ההעתקה נכשלה. נסו שוב.',
   },
   weekDays: ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'],
   notConfigured: 'האפליקציה עדיין לא מחוברת ל-Firebase.',
