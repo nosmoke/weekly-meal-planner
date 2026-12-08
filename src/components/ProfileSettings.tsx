@@ -1,17 +1,20 @@
 import { useState, type FormEvent } from 'react'
-import type { UserProfile } from '../data/types'
+import { updateMyMemberInfo } from '../data/sharing'
+import type { PlannerWithId, UserProfile } from '../data/types'
 import { saveDisplayName } from '../data/users'
 import { he } from '../i18n/he'
 
 type Props = {
-  uid: string
+  user: { uid: string; email: string }
   profile: UserProfile
+  /** הלוחות שלי: השם מתעדכן גם ברשימת החברים שלהם */
+  planners: PlannerWithId[]
 }
 
 const NAME_MAX = 40
 type Status = 'idle' | 'saving' | 'saved' | 'error'
 
-export function ProfileSettings({ uid, profile }: Props) {
+export function ProfileSettings({ user, profile, planners }: Props) {
   const [name, setName] = useState(profile.displayName)
   const [status, setStatus] = useState<Status>('idle')
   const trimmed = name.trim()
@@ -22,7 +25,8 @@ export function ProfileSettings({ uid, profile }: Props) {
     if (!valid) return
     setStatus('saving')
     try {
-      await saveDisplayName(uid, trimmed)
+      await saveDisplayName(user.uid, trimmed)
+      await updateMyMemberInfo(user, trimmed, planners)
       setStatus('saved')
     } catch (error) {
       console.error(error)

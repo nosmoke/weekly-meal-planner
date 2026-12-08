@@ -66,6 +66,18 @@ export type Planner = {
 
 export type PlannerWithId = Planner & { id: string }
 
+/** planners/{plannerId}/invites/{email}. מזהה המסמך הוא המייל באותיות קטנות. */
+export type Invite = {
+  plannerName: string
+  email: string
+  role: 'editor' | 'viewer'
+  invitedBy: string
+  invitedByName: string
+  status: 'pending' | 'accepted'
+  createdAt: Timestamp
+  updatedAt: Timestamp
+}
+
 /** planners/{plannerId}/foods/{foodId} */
 export type Food = {
   name: string
