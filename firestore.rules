@@ -119,6 +119,26 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
+    // ---------- מאכלים (DESIGN §4.3) ----------
+
+    function validFood(f) {
+      return f.keys().hasOnly(['name', 'categories', 'mealTypes', 'kosherType', 'tags', 'favorite', 'archived', 'prep', 'external', 'createdAt', 'updatedAt', 'updatedBy'])
+        && f.keys().hasAll(['name', 'categories', 'mealTypes', 'createdAt', 'updatedAt', 'updatedBy'])
+        && isShortString(f.name, 100)
+        && f.categories is list && f.categories.size() >= 1 && f.categories.size() <= 7
+        && f.categories.hasOnly(['protein', 'carb', 'vegetable', 'fruit', 'dairy', 'fat', 'other'])
+        && f.mealTypes is list && f.mealTypes.size() >= 1 && f.mealTypes.size() <= 5
+        && f.mealTypes.hasOnly(['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'])
+        && (!('kosherType' in f) || f.kosherType in ['meat', 'dairy', 'parve'])
+        && (!('tags' in f) || (f.tags is list && f.tags.size() <= 20))
+        && (!('favorite' in f) || f.favorite is bool)
+        && (!('archived' in f) || f.archived is bool)
+        && (!('prep' in f) || f.prep is map)
+        && (!('external' in f) || f.external is map)
+        && f.updatedBy == request.auth.uid
+        && f.updatedAt == request.time;
+    }
+
     match /planners/{pid} {
       allow get: if canRead(pid);
       // "הלוחות שלי": מותר רק בשאילתה שמסוננת לפי memberIds של המשתמש.
@@ -145,10 +165,12 @@ service cloud.firestore {
 
       match /foods/{foodId} {
         allow read: if canRead(pid);
-        allow create, update: if canWrite(pid)
-          && isShortString(request.resource.data.name, 100)
-          && request.resource.data.updatedBy == request.auth.uid
-          && request.resource.data.updatedAt == request.time;
+        allow create: if canWrite(pid)
+          && validFood(request.resource.data)
+          && request.resource.data.createdAt == request.time;
+        allow update: if canWrite(pid)
+          && validFood(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt;
         allow delete: if canWrite(pid);
       }
 

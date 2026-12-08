@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useMemo } from 'react'
 import changelogMarkdown from '../../CHANGELOG.md?raw'
 import { REPO_URL } from '../config/credits'
 import { he } from '../i18n/he'
 import { parseChangelog, parseInline } from '../release-notes/changelog'
+import { Modal } from './Modal'
 
 type Props = {
   open: boolean
@@ -41,73 +42,43 @@ function formatDate(date?: string): string | undefined {
 
 /** חלונית "מה חדש" עם ה-release notes מתוך CHANGELOG.md (DESIGN §10). */
 export function ReleaseNotesDialog({ open, currentVersion, onClose }: Props) {
-  const dialogRef = useRef<HTMLDialogElement>(null)
   const releases = useMemo(() => parseChangelog(changelogMarkdown), [])
 
-  useEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
-    if (open && !dialog.open) dialog.showModal()
-    if (!open && dialog.open) dialog.close()
-  }, [open])
-
   return (
-    <dialog
-      ref={dialogRef}
-      className="release-notes"
-      aria-labelledby="release-notes-title"
+    <Modal
+      open={open}
+      title={he.releaseNotes.title}
       onClose={onClose}
-      onClick={(event) => {
-        // לחיצה על הרקע סוגרת
-        if (event.target === event.currentTarget) onClose()
-      }}
+      footer={
+        <a href={`${REPO_URL}/releases`} target="_blank" rel="noreferrer">
+          {he.releaseNotes.viewOnGitHub}
+        </a>
+      }
     >
-      <div className="release-notes-inner">
-        <header className="release-notes-header">
-          <h2 id="release-notes-title">{he.releaseNotes.title}</h2>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={he.releaseNotes.close}
-            onClick={onClose}
-          >
-            ✕
-          </button>
-        </header>
-
-        <div className="release-notes-body">
-          {releases.length === 0 && <p>{he.releaseNotes.empty}</p>}
-          {releases.map((release) => (
-            <article key={release.version} className="release">
-              <h3>
-                <span>{he.footer.version(release.version)}</span>
-                {release.version === currentVersion && (
-                  <span className="badge">{he.releaseNotes.current}</span>
-                )}
-              </h3>
-              {release.date && <p className="release-date">{formatDate(release.date)}</p>}
-              {release.sections.map((section, i) => (
-                <section key={i}>
-                  {section.title && <h4>{section.title}</h4>}
-                  <ul>
-                    {section.items.map((item, j) => (
-                      <li key={j}>
-                        <Inline text={item} />
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
-            </article>
+      {releases.length === 0 && <p>{he.releaseNotes.empty}</p>}
+      {releases.map((release) => (
+        <article key={release.version} className="release">
+          <h3>
+            <span>{he.footer.version(release.version)}</span>
+            {release.version === currentVersion && (
+              <span className="badge">{he.releaseNotes.current}</span>
+            )}
+          </h3>
+          {release.date && <p className="release-date">{formatDate(release.date)}</p>}
+          {release.sections.map((section, i) => (
+            <section key={i}>
+              {section.title && <h4>{section.title}</h4>}
+              <ul>
+                {section.items.map((item, j) => (
+                  <li key={j}>
+                    <Inline text={item} />
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </div>
-
-        <footer className="release-notes-footer">
-          <a href={`${REPO_URL}/releases`} target="_blank" rel="noreferrer">
-            {he.releaseNotes.viewOnGitHub}
-          </a>
-        </footer>
-      </div>
-    </dialog>
+        </article>
+      ))}
+    </Modal>
   )
 }

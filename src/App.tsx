@@ -4,9 +4,11 @@ import { useAuth } from './auth/useAuth'
 import { AppNav } from './components/AppNav'
 import { Footer } from './components/Footer'
 import { Header } from './components/Header'
+import { FoodsScreen } from './components/FoodsScreen'
 import { HomeScreen } from './components/HomeScreen'
 import { NoAccessScreen } from './components/NoAccessScreen'
 import { PlannersScreen } from './components/PlannersScreen'
+import { ProfileSettings } from './components/ProfileSettings'
 import { SessionErrorScreen } from './components/SessionErrorScreen'
 import { SettingsScreen } from './components/SettingsScreen'
 import { SignInScreen } from './components/SignInScreen'
@@ -92,7 +94,18 @@ function SignedInApp({ user, theme, signOut }: SignedInProps) {
           <PlannersScreen user={user} planners={[]} onSelect={choosePlanner} />
         )}
         {session.status === 'ready' && route === 'home' && (
-          <HomeScreen user={user} planner={session.planner} />
+          <HomeScreen
+            name={session.profile.displayName || user.email || ''}
+            planner={session.planner}
+          />
+        )}
+        {session.status === 'ready' && route === 'foods' && (
+          <FoodsScreen
+            uid={user.uid}
+            planner={session.planner}
+            role={session.role}
+            planners={session.planners}
+          />
         )}
         {session.status === 'ready' && route === 'planners' && (
           <PlannersScreen
@@ -103,7 +116,14 @@ function SignedInApp({ user, theme, signOut }: SignedInProps) {
           />
         )}
         {session.status === 'ready' && route === 'settings' && (
-          <SettingsScreen key={session.planner.id} planner={session.planner} role={session.role} />
+          <div className="stack">
+            <SettingsScreen
+              key={session.planner.id}
+              planner={session.planner}
+              role={session.role}
+            />
+            <ProfileSettings uid={user.uid} profile={session.profile} />
+          </div>
         )}
       </main>
       <Footer />

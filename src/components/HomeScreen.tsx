@@ -1,17 +1,19 @@
-import type { User } from 'firebase/auth'
 import type { PlannerWithId } from '../data/types'
 import { he } from '../i18n/he'
 
 type Props = {
-  user: User
+  name: string
   planner: PlannerWithId
 }
 
-export function HomeScreen({ user, planner }: Props) {
+export function HomeScreen({ name, planner }: Props) {
   return (
     <section className="card">
-      <h2>{he.home.greeting(user.displayName ?? user.email ?? '')}</h2>
+      <h2>{he.home.greeting(name)}</h2>
       <p>{he.home.currentPlanner(planner.name)}</p>
+      <p>
+        <a href="#/foods">{he.home.foodsLink}</a>
+      </p>
       <p className="muted">{he.home.comingSoon}</p>
     </section>
   )

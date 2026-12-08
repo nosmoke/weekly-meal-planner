@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest'
+import { normalizeName, parseImportFile, planImport, sanitizeFood, toExportFile } from './exchange'
+import { SEED_FOODS } from './seed'
+
+describe('toExportFile and parseImportFile', () => {
+  it('round-trips foods without system fields', () => {
+    const file = toExportFile(
+      [
+        {
+          name: 'אורז',
+          categories: ['carb'],
+          mealTypes: ['lunch'],
+          favorite: true,
+          updatedBy: 'u1',
+        },
+      ],
+      'הבית',
+      new Date('2026-12-08T10:00:00Z'),
+    )
+    expect(file.foods).toEqual([
+      { name: 'אורז', categories: ['carb'], mealTypes: ['lunch'], favorite: true },
+    ])
+    const parsed = parseImportFile(JSON.stringify(file))
+    expect(parsed).toEqual({ ok: true, foods: file.foods, skipped: 0 })
+  })
+
+  it('rejects files that are not exports', () => {
+    expect(parseImportFile('not json')).toEqual({ ok: false, reason: 'invalidJson' })
+    expect(parseImportFile('{"foods": []}')).toEqual({ ok: false, reason: 'wrongFormat' })
+    expect(
+      parseImportFile('{"format":"weekly-meal-planner/foods","version":99,"foods":[]}'),
+    ).toEqual({ ok: false, reason: 'newerVersion' })
+  })
+
+  it('skips invalid foods and counts them', () => {
+    const text = JSON.stringify({
+      format: 'weekly-meal-planner/foods',
+      version: 1,
+      foods: [
+        { name: 'טוב', categories: ['protein'], mealTypes: ['dinner'] },
+        { name: '', categories: ['protein'], mealTypes: ['dinner'] },
+        { name: 'בלי קטגוריה', categories: ['candy'], mealTypes: ['dinner'] },
+      ],
+    })
+    const parsed = parseImportFile(text)
+    expect(parsed.ok && parsed.foods.map((f) => f.name)).toEqual(['טוב'])
+    expect(parsed.ok && parsed.skipped).toBe(2)
+  })
+})
+
+describe('sanitizeFood', () => {
+  it('drops unknown values and fields', () => {
+    expect(
+      sanitizeFood({
+        name: '  עוף   בתנור ',
+        categories: ['protein', 'candy', 'protein'],
+        mealTypes: ['dinner'],
+        kosherType: 'kosher',
+        price: 5,
+      }),
+    ).toEqual({ name: 'עוף בתנור', categories: ['protein'], mealTypes: ['dinner'] })
+  })
+})
+
+describe('planImport', () => {
+  it('splits new foods from duplicates by normalized name', () => {
+    const plan = planImport(
+      [{ id: 'f1', name: 'אורז' }],
+      [
+        { name: ' אורז ', categories: ['carb'], mealTypes: ['lunch'] },
+        { name: 'פסטה', categories: ['carb'], mealTypes: ['lunch'] },
+        { name: 'פסטה', categories: ['carb'], mealTypes: ['dinner'] },
+      ],
+    )
+    expect(plan.duplicates.map((d) => d.existingId)).toEqual(['f1'])
+    expect(plan.fresh.map((f) => f.name)).toEqual(['פסטה'])
+  })
+
+  it('normalizes case and spaces', () => {
+    expect(normalizeName('  Pasta   Bolognese ')).toBe('pasta bolognese')
+  })
+})
+
+describe('SEED_FOODS', () => {
+  it('is valid and has unique names', () => {
+    for (const food of SEED_FOODS) expect(sanitizeFood(food)).toEqual(food)
+    const names = SEED_FOODS.map((f) => normalizeName(f.name))
+    expect(new Set(names).size).toBe(names.length)
+  })
+})

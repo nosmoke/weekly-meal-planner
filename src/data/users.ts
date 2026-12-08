@@ -2,6 +2,7 @@ import type { User } from 'firebase/auth'
 import { doc, getDoc, onSnapshot, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore'
 import { getDb } from '../firebase/app'
 import type { ThemePreference } from '../theme/theme'
+import { seedFoods } from './foods'
 import { addPlannerToBatch } from './planners'
 import type { UserProfile } from './types'
 
@@ -30,7 +31,7 @@ export async function createProfileWithFirstPlanner(
   user: User,
   plannerName: string,
   theme: ThemePreference,
-): Promise<void> {
+): Promise<string> {
   const batch = writeBatch(getDb())
   const planner = addPlannerToBatch(batch, user, plannerName)
   batch.set(userRef(user.uid), {
@@ -42,14 +43,21 @@ export async function createProfileWithFirstPlanner(
     createdAt: serverTimestamp(),
   })
   await batch.commit()
+  await seedFoods(planner.id, user.uid)
+  return planner.id
 }
 
 /** יוצר לוח נוסף והופך אותו ללוח הפעיל. */
-export async function createPlannerAndSelect(user: User, name: string): Promise<string> {
+export async function createPlannerAndSelect(
+  user: User,
+  name: string,
+  withSeedFoods: boolean,
+): Promise<string> {
   const batch = writeBatch(getDb())
   const planner = addPlannerToBatch(batch, user, name)
   batch.update(userRef(user.uid), { defaultPlannerId: planner.id })
   await batch.commit()
+  if (withSeedFoods) await seedFoods(planner.id, user.uid)
   return planner.id
 }
 
@@ -62,4 +70,8 @@ export async function saveThemePreferenceToProfile(
   theme: ThemePreference,
 ): Promise<void> {
   await updateDoc(userRef(uid), { 'preferences.theme': theme })
+}
+
+export async function saveDisplayName(uid: string, displayName: string): Promise<void> {
+  await updateDoc(userRef(uid), { displayName: displayName.trim() })
 }
