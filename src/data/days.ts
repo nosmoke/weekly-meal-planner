@@ -113,3 +113,10 @@ export async function saveMeals(
   }
   await batch.commit()
 }
+
+/** מוחק ימים שלמים (ניקוי יום או שבוע). השחזור נעשה עם copyDays. */
+export async function clearDays(plannerId: string, dates: ISODate[]): Promise<void> {
+  const batch = writeBatch(getDb())
+  for (const date of dates) batch.delete(doc(daysCollection(plannerId), date))
+  await batch.commit()
+}
