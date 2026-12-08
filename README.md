@@ -11,6 +11,7 @@ npm install
 npm run dev     # שרת פיתוח מקומי
 npm run check   # lint, פורמט, בדיקות ו-build
 npm run test:rules  # בדיקות כללי האבטחה מול ה-Firestore Emulator (דורש Java)
+npm run test:e2e    # בדיקות מקצה לקצה מול ה-Emulators (דורש Java, DESIGN §12)
 ```
 
 פיתוח מול אמולטורים, בלי לגעת בנתונים אמיתיים:

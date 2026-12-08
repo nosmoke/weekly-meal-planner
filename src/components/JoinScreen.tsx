@@ -10,7 +10,9 @@ type Props = {
   plannerId: string
   /** הלוחות שלי. ריק בכניסה הראשונה, כשעדיין אין פרופיל. */
   planners: PlannerWithId[]
-  profile: { exists: true; displayName: string } | { exists: false; theme: ThemePreference }
+  profile:
+    | { exists: true; displayName: string }
+    | { exists: false; theme: ThemePreference; addToAllowlist: boolean }
   /** joined: הצטרף עכשיו. open: כבר חבר, פותח את הלוח. skip: ממשיך בלי להצטרף. */
   onDone: (outcome: 'joined' | 'open' | 'skip') => void
 }

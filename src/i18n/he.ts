@@ -179,7 +179,7 @@ export const he = {
     inviting: 'יוצר…',
     invalidEmail: 'כתובת המייל לא תקינה.',
     alreadyMember: 'הכתובת הזו כבר חברה בלוח.',
-    allowlistHint: 'הכתובת צריכה להיות גם ברשימת המורשים (allowedUsers) בקונסול Firebase.',
+    allowlistHint: 'מי שתזמינו יקבל גישה לאפליקציה כשיצטרף דרך הקישור.',
     linkReady: (email: string) => `ההזמנה ל-${email} מוכנה. שלחו את הקישור:`,
     linkLabel: 'קישור הצטרפות',
     copy: 'העתקת הקישור',

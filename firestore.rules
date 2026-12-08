@@ -58,9 +58,27 @@ service cloud.firestore {
 
     // מנוהלת מהקונסול בלבד. משתמש יכול לקרוא רק את המסמך של עצמו,
     // כדי שהאפליקציה תדע להציג "אין לך הרשאה".
+    // מורשה אחרי הפעולה הנוכחית: מאפשר למי שהוזמן להצטרף ולהפוך למורשה באותה פעולה.
+    function allowedAfter() {
+      return authenticated()
+        && existsAfter(/databases/$(database)/documents/allowedUsers/$(emailKey()));
+    }
+
+    // מנוהלת מהקונסול. משתמש יכול לקרוא רק את המסמך של עצמו, כדי שהאפליקציה תדע
+    // להציג "אין לך הרשאה". חריג אחד: מי שיש לו הזמנה ממתינה ללוח נכנס לרשימה
+    // בעצמו, רק באותה פעולה שבה הוא מצטרף ללוח (DESIGN §6, "רשימת מורשים").
     match /allowedUsers/{email} {
       allow get: if authenticated() && email == emailKey();
-      allow list, write: if false;
+      allow create: if authenticated() && email == emailKey()
+        && request.resource.data.keys().hasOnly(['invitedTo', 'addedAt'])
+        && request.resource.data.keys().hasAll(['invitedTo', 'addedAt'])
+        && request.resource.data.addedAt == request.time
+        && request.resource.data.invitedTo is string
+        && exists(invitePath(request.resource.data.invitedTo, email))
+        && get(invitePath(request.resource.data.invitedTo, email)).data.status == 'pending'
+        && getAfter(/databases/$(database)/documents/planners/$(request.resource.data.invitedTo)).data.members.get(request.auth.uid, null)
+          == get(invitePath(request.resource.data.invitedTo, email)).data.role;
+      allow list, update, delete: if false;
     }
 
     // ---------- פרופיל משתמש ----------
@@ -83,7 +101,7 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow get: if signedIn() && request.auth.uid == uid;
-      allow create: if signedIn() && request.auth.uid == uid
+      allow create: if (signedIn() || allowedAfter()) && request.auth.uid == uid
         && validUserProfile(request.resource.data)
         && request.resource.data.createdAt == request.time;
       allow update: if signedIn() && request.auth.uid == uid
@@ -283,6 +301,10 @@ service cloud.firestore {
           || leavesPlanner()
           || updatesOwnInfo()
         );
+      // הצטרפות של מי שעוד לא ברשימת המורשים ונכנס אליה באותה פעולה
+      allow update: if allowedAfter()
+        && validPlanner(request.resource.data)
+        && joinsWithInvite(pid);
 
       allow delete: if isOwner(pid);
 
@@ -303,14 +325,15 @@ service cloud.firestore {
       // המוזמן יכול לקרוא רק את ההזמנה שלו, ולסמן אותה כמאושרת רק יחד עם
       // ההצטרפות ללוח (getAfter).
       match /invites/{email} {
-        allow get: if isOwner(pid) || (signedIn() && email == emailKey());
+        // המוזמן קורא את ההזמנה שלו גם לפני שהוא ברשימת המורשים
+        allow get: if isOwner(pid) || (authenticated() && email == emailKey());
         allow list: if isOwner(pid);
         allow create, update: if isOwner(pid)
           && validInvite(request.resource.data, email)
           && request.resource.data.status == 'pending'
           && request.resource.data.invitedBy == request.auth.uid
           && request.resource.data.createdAt == request.time;
-        allow update: if signedIn() && email == emailKey()
+        allow update: if (signedIn() || allowedAfter()) && email == emailKey()
           && resource.data.status == 'pending'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
           && request.resource.data.status == 'accepted'
