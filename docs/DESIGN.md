@@ -319,7 +319,7 @@ function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
 ### תחתית העמוד
 
 - רכיב `Footer` שמופיע בכל המסכים, כולל מסך הכניסה.
-- הטקסט: `נבנה על ידי Guy · גרסה 0.3.0`, והוא כולו קישור ל-`https://github.com/nosmoke/weekly-meal-planner/releases/tag/v0.3.0`.
+- הטקסט: `נבנה על ידי גיא הראל-עילם · גרסה 0.3.0`, והוא כולו קישור ל-`https://github.com/nosmoke/weekly-meal-planner/releases/tag/v0.3.0`.
 - מספר הגרסה מוזרק בזמן build מתוך `package.json` (Vite `define`, למשל `__APP_VERSION__`), ולכן תמיד תואם לגרסה שנפרסה. בפיתוח מקומי מוצג `dev` במקום מספר.
 - שם הקרדיט נשמר כקבוע אחד בקוד (`src/config/credits.ts`), כדי שיהיה קל לשנות אותו.
 
@@ -332,5 +332,4 @@ function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
 | כמויות | האם לשמור כמויות או מנות לכל פריט? כרגע לא. |
 | מספר לוחות | האם משתמש צריך לנהל יותר מלוח אחד משלו? המבנה תומך. |
 | מכסות Firebase | השימוש הצפוי רחוק מאוד ממגבלות החינם (Spark). |
-| שם בקרדיט | כרגע "Guy". אפשר להחליף לשם מלא או לקישור לפרופיל. |
 | ריפו ציבורי | הקוד וה-`firebaseConfig` גלויים לכולם. זה תקין, כל עוד כללי האבטחה הדוקים. |
