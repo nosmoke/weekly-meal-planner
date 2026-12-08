@@ -1,9 +1,10 @@
 import type { User } from 'firebase/auth'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth } from './auth/useAuth'
-import { AppNav } from './components/AppNav'
 import { Footer } from './components/Footer'
 import { Header } from './components/Header'
+import { SideMenu } from './components/SideMenu'
+import { useMediaQuery } from './hooks/useMediaQuery'
 import { FoodsScreen } from './components/FoodsScreen'
 import { JoinScreen } from './components/JoinScreen'
 import { MealTemplatesSettings } from './components/MealTemplatesSettings'
@@ -47,7 +48,7 @@ export function App() {
 
   return (
     <div className="app">
-      <Header theme={theme.preference} onThemeChange={theme.setPreference} />
+      <Header kind="signedOut" theme={theme.preference} onThemeChange={theme.setPreference} />
       <main className="app-main">
         {state.status === 'unconfigured' && <p className="notice">{he.notConfigured}</p>}
         {state.status === 'loading' && <p className="notice">{he.loading}</p>}
@@ -65,10 +66,48 @@ type SignedInProps = {
   signOut: () => Promise<void>
 }
 
+const MENU_ID = 'side-menu'
+const WIDE_QUERY = '(min-width: 64rem)'
+const MENU_KEY = 'menuCollapsed'
+
+function loadMenuCollapsed(): boolean {
+  try {
+    return localStorage.getItem(MENU_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function saveMenuCollapsed(collapsed: boolean): void {
+  try {
+    if (collapsed) localStorage.setItem(MENU_KEY, '1')
+    else localStorage.removeItem(MENU_KEY)
+  } catch {
+    // localStorage לא זמין
+  }
+}
+
 function SignedInApp({ user, theme, background, signOut }: SignedInProps) {
   const hash = useHash()
   const route = parseHash(hash)
   const joinPlannerId = parseJoinHash(hash)
+
+  // תפריט הצד: במסך רחב קבוע (ואפשר לקפל אותו, והבחירה נשמרת), במסך צר מגירה
+  const wide = useMediaQuery(WIDE_QUERY)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(loadMenuCollapsed)
+  const menuVisible = wide ? !collapsed : drawerOpen
+  const closeDrawer = useCallback(() => setDrawerOpen(false), [])
+  const toggleMenu = () => {
+    if (!wide) {
+      setDrawerOpen((o) => !o)
+      return
+    }
+    setCollapsed((c) => {
+      saveMenuCollapsed(!c)
+      return !c
+    })
+  }
   // קישור הצטרפות שנפתח בכניסה הראשונה: הפרופיל ייווצר עם ההצטרפות
   const [initialJoin] = useState(joinPlannerId)
   const session = useSession(user, theme.preference, initialJoin)
@@ -119,99 +158,119 @@ function SignedInApp({ user, theme, background, signOut }: SignedInProps) {
 
   return (
     <div className="app">
-      <Header theme={theme.preference} onThemeChange={changeTheme} onSignOut={signOut}>
-        {session.status === 'ready' && (
-          <AppNav
-            route={route}
-            planners={session.planners}
-            currentPlannerId={session.planner.id}
-            onSelectPlanner={choosePlanner}
-          />
-        )}
-      </Header>
-      <main className={route === 'home' ? 'app-main wide' : 'app-main'}>
-        <ConnectionBanner />
-        {session.status === 'checking' && <p className="notice">{he.loading}</p>}
-        {session.status === 'error' && <SessionErrorScreen error={session.error} />}
-        {session.status === 'notAllowed' && (
-          <NoAccessScreen email={user.email ?? ''} onSignOut={signOut} />
-        )}
-        {session.status === 'firstJoin' && (
-          <JoinScreen
-            user={user}
-            plannerId={session.plannerId}
-            planners={[]}
-            profile={{
-              exists: false,
-              theme: theme.preference,
-              addToAllowlist: !session.allowlisted,
-            }}
-            onDone={(outcome) => finishJoin(session.plannerId, outcome)}
-          />
-        )}
-        {(session.status === 'ready' || session.status === 'noPlanner') &&
-          route === 'join' &&
-          joinPlannerId && (
-            <JoinScreen
-              key={joinPlannerId}
-              user={user}
-              plannerId={joinPlannerId}
-              planners={session.status === 'ready' ? session.planners : []}
-              profile={{ exists: true, displayName: session.profile.displayName }}
-              onDone={(outcome) => finishJoin(joinPlannerId, outcome)}
-            />
-          )}
-        {session.status === 'noPlanner' && route !== 'join' && (
-          <PlannersScreen user={user} planners={[]} onSelect={choosePlanner} />
-        )}
-        {session.status === 'ready' && route === 'home' && (
-          <WeekScreen uid={user.uid} planner={session.planner} role={session.role} />
-        )}
-        {session.status === 'ready' && route === 'foods' && (
-          <FoodsScreen
-            uid={user.uid}
-            planner={session.planner}
-            role={session.role}
-            planners={session.planners}
-          />
-        )}
-        {session.status === 'ready' && route === 'planners' && (
-          <PlannersScreen
-            user={user}
-            planners={session.planners}
-            currentPlannerId={session.planner.id}
-            onSelect={choosePlanner}
-          />
-        )}
-        {session.status === 'ready' && route === 'settings' && (
-          <div className="stack">
-            <InstallCard />
-            <SettingsScreen
-              key={session.planner.id}
-              planner={session.planner}
-              role={session.role}
-            />
-            <MealTemplatesSettings
-              key={`templates-${session.planner.id}`}
-              planner={session.planner}
-              role={session.role}
-            />
-            <SharingSettings
-              uid={user.uid}
-              displayName={session.profile.displayName}
-              planner={session.planner}
-              role={session.role}
-            />
-            <ProfileSettings
-              user={{ uid: user.uid, email: user.email ?? '' }}
-              profile={session.profile}
-              planners={session.planners}
-            />
-            <BackgroundSettings value={background.preference} onChange={changeBackground} />
-          </div>
-        )}
-      </main>
-      <Footer />
+      <Header
+        kind="signedIn"
+        plannerName={session.status === 'ready' ? session.planner.name : undefined}
+        menuOpen={menuVisible}
+        onToggleMenu={toggleMenu}
+        menuId={MENU_ID}
+      />
+      <div className="app-shell">
+        <SideMenu
+          id={MENU_ID}
+          docked={wide}
+          open={menuVisible}
+          onClose={closeDrawer}
+          route={route}
+          planners={
+            session.status === 'ready'
+              ? {
+                  list: session.planners,
+                  currentId: session.planner.id,
+                  onSelect: choosePlanner,
+                }
+              : undefined
+          }
+          theme={theme.preference}
+          onThemeChange={changeTheme}
+          onSignOut={signOut}
+        />
+        <div className="app-content">
+          <main className={route === 'home' ? 'app-main wide' : 'app-main'}>
+            <ConnectionBanner />
+            {session.status === 'checking' && <p className="notice">{he.loading}</p>}
+            {session.status === 'error' && <SessionErrorScreen error={session.error} />}
+            {session.status === 'notAllowed' && (
+              <NoAccessScreen email={user.email ?? ''} onSignOut={signOut} />
+            )}
+            {session.status === 'firstJoin' && (
+              <JoinScreen
+                user={user}
+                plannerId={session.plannerId}
+                planners={[]}
+                profile={{
+                  exists: false,
+                  theme: theme.preference,
+                  addToAllowlist: !session.allowlisted,
+                }}
+                onDone={(outcome) => finishJoin(session.plannerId, outcome)}
+              />
+            )}
+            {(session.status === 'ready' || session.status === 'noPlanner') &&
+              route === 'join' &&
+              joinPlannerId && (
+                <JoinScreen
+                  key={joinPlannerId}
+                  user={user}
+                  plannerId={joinPlannerId}
+                  planners={session.status === 'ready' ? session.planners : []}
+                  profile={{ exists: true, displayName: session.profile.displayName }}
+                  onDone={(outcome) => finishJoin(joinPlannerId, outcome)}
+                />
+              )}
+            {session.status === 'noPlanner' && route !== 'join' && (
+              <PlannersScreen user={user} planners={[]} onSelect={choosePlanner} />
+            )}
+            {session.status === 'ready' && route === 'home' && (
+              <WeekScreen uid={user.uid} planner={session.planner} role={session.role} />
+            )}
+            {session.status === 'ready' && route === 'foods' && (
+              <FoodsScreen
+                uid={user.uid}
+                planner={session.planner}
+                role={session.role}
+                planners={session.planners}
+              />
+            )}
+            {session.status === 'ready' && route === 'planners' && (
+              <PlannersScreen
+                user={user}
+                planners={session.planners}
+                currentPlannerId={session.planner.id}
+                onSelect={choosePlanner}
+              />
+            )}
+            {session.status === 'ready' && route === 'settings' && (
+              <div className="stack">
+                <InstallCard />
+                <SettingsScreen
+                  key={session.planner.id}
+                  planner={session.planner}
+                  role={session.role}
+                />
+                <MealTemplatesSettings
+                  key={`templates-${session.planner.id}`}
+                  planner={session.planner}
+                  role={session.role}
+                />
+                <SharingSettings
+                  uid={user.uid}
+                  displayName={session.profile.displayName}
+                  planner={session.planner}
+                  role={session.role}
+                />
+                <ProfileSettings
+                  user={{ uid: user.uid, email: user.email ?? '' }}
+                  profile={session.profile}
+                  planners={session.planners}
+                />
+                <BackgroundSettings value={background.preference} onChange={changeBackground} />
+              </div>
+            )}
+          </main>
+          <Footer />
+        </div>
+      </div>
     </div>
   )
 }

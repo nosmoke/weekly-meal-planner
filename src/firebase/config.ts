@@ -17,4 +17,4 @@ export const firebaseConfig: FirebaseOptions = {
  * מפתח האתר של reCAPTCHA Enterprise ל-Firebase App Check (DESIGN §6). גם הוא לא סוד.
  * כל עוד הוא ריק, App Check כבוי.
  */
-export const appCheckSiteKey = ''
+export const appCheckSiteKey = '6LdHvUIuAAAAAORlNMW4J-3z9gTnBGCKW1_WJbc5'

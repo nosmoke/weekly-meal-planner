@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { allowUser, GUY, resetEmulators, signIn, signInToWeek } from './helpers'
+import { allowUser, GUY, resetEmulators, signIn, signInToWeek, openMenu } from './helpers'
 
 // v0.1.0–v0.2.0: התחברות, רשימת מורשים, לוח ראשון, תצוגה וחלונית "מה חדש"
 
@@ -33,8 +33,9 @@ test(
   { tag: '@v0.2.0' },
   async ({ page }) => {
     await signInToWeek(page, GUY.email, GUY.name)
-    await expect(page.getByRole('combobox', { name: 'לוח' })).toHaveValue(/.+/)
+    await expect(page.locator('.app-title-planner')).toHaveText(' · הלוח שלי')
     await expect(page.locator('.planner-select option')).toHaveText(['הלוח שלי'])
+    await openMenu(page)
     await page.getByRole('link', { name: 'מאגר' }).click()
     await expect(page.getByText('62 מאכלים')).toBeVisible()
   },
@@ -42,6 +43,7 @@ test(
 
 test('keeps the chosen theme in the profile', { tag: '@v0.1.0' }, async ({ page }) => {
   await signInToWeek(page, GUY.email, GUY.name)
+  await openMenu(page)
   await page.getByRole('radio', { name: 'כהה' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   // מכשיר אחר: localStorage ריק, והבחירה נטענת מהפרופיל
@@ -54,6 +56,7 @@ test('keeps the chosen theme in the profile', { tag: '@v0.1.0' }, async ({ page 
 test('signs out', { tag: '@v0.1.0' }, async ({ page }) => {
   await allowUser(GUY.email)
   await signInToWeek(page, GUY.email, GUY.name)
+  await openMenu(page)
   await page.getByRole('button', { name: 'התנתקות' }).click()
   await expect(page.getByRole('button', { name: 'התחברות עם Google' })).toBeVisible()
 })

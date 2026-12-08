@@ -22,12 +22,16 @@ export const he = {
   },
   signOut: 'התנתקות',
   loading: 'טוען…',
+  menu: {
+    toggle: 'תפריט',
+    label: 'תפריט ראשי',
+  },
   nav: {
     home: 'תפריט',
     foods: 'מאגר',
     planners: 'הלוחות שלי',
     settings: 'הגדרות',
-    currentPlanner: 'לוח',
+    currentPlanner: 'הלוח הנוכחי',
   },
   noAccess: {
     title: 'אין לך הרשאה',

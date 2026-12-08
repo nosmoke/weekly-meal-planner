@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createPlanner, goTo, GUY, resetEmulators, signInToWeek } from './helpers'
+import { createPlanner, goTo, GUY, resetEmulators, signInToWeek, openMenu } from './helpers'
 
 // v0.2.0: לוחות והגדרות לוח
 
@@ -10,14 +10,18 @@ test('creates more planners and switches between them', { tag: '@v0.2.0' }, asyn
   await createPlanner(page, 'ההורים', false)
 
   // הלוח החדש הופך לפעיל, עם מאגר ריק
-  const select = page.getByRole('combobox', { name: 'לוח' })
-  await expect(select.locator('option:checked')).toHaveText('ההורים')
+  await expect(page.locator('.app-title-planner')).toHaveText(' · ההורים')
   await goTo(page, '#/foods')
   await expect(page.getByText('המאגר של הלוח הזה ריק.')).toBeVisible()
 
-  // מעבר חזרה מהתפריט העליון
+  // מעבר חזרה מתפריט הצד, שנסגר אחרי הבחירה
+  await openMenu(page)
+  const select = page.getByRole('combobox', { name: 'הלוח הנוכחי' })
   const first = await select.locator('option', { hasText: 'הלוח שלי' }).getAttribute('value')
   await select.selectOption(first!)
+  await expect(page.locator('.side-menu.open')).toHaveCount(0)
+  await expect(page.locator('.app-title-planner')).toHaveText(' · הלוח שלי')
+  await goTo(page, '#/')
   await expect(page.locator('.days')).toBeVisible()
   await goTo(page, '#/foods')
   await expect(page.getByText('62 מאכלים')).toBeVisible()
@@ -38,9 +42,7 @@ test(
     await card.getByRole('button', { name: 'שמירה' }).click()
     await expect(card.getByText('נשמר')).toBeVisible()
 
-    await expect(page.getByRole('combobox', { name: 'לוח' }).locator('option:checked')).toHaveText(
-      'הבית שלנו',
-    )
+    await expect(page.locator('.app-title-planner')).toHaveText(' · הבית שלנו')
     await goTo(page, '#/')
     await expect(page.locator('.day h3').first()).toContainText('שבת')
     await page.locator('.day.today .meal-row').filter({ hasText: 'ערב' }).click()
