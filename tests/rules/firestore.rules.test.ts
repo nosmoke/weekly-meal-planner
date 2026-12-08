@@ -317,6 +317,22 @@ describe('planner subcollections', () => {
     await assertFails(setDoc(doc(as(env, bob), 'planners/p1/foods/f1'), food(alice.uid)))
   })
 
+  it('validates meals', async () => {
+    const ref = doc(as(env, bob), 'planners/p1/days/2026-12-08')
+    const meal = { items: [{ name: 'אורז', categories: ['carb'] }], diners: 2, source: 'manual' }
+    await assertSucceeds(setDoc(ref, { ...day(bob.uid), meals: { lunch: meal } }))
+    await assertSucceeds(
+      setDoc(ref, { ...day(bob.uid), meals: { dinner: { ...meal, note: 'אצל סבתא' } } }),
+    )
+    await assertFails(setDoc(ref, { ...day(bob.uid), meals: { brunch: meal } }))
+    await assertFails(setDoc(ref, { ...day(bob.uid), meals: { lunch: { ...meal, diners: 0 } } }))
+    await assertFails(
+      setDoc(ref, { ...day(bob.uid), meals: { lunch: { ...meal, note: 'x'.repeat(201) } } }),
+    )
+    await assertFails(setDoc(ref, { ...day(bob.uid), meals: { lunch: { ...meal, extra: 1 } } }))
+    await assertFails(setDoc(ref, { ...day(bob.uid), extra: 1 }))
+  })
+
   it('requires the day id to match its date', async () => {
     await assertFails(setDoc(doc(as(env, bob), 'planners/p1/days/2026-12-09'), day(bob.uid)))
     await assertFails(

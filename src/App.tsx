@@ -5,13 +5,13 @@ import { AppNav } from './components/AppNav'
 import { Footer } from './components/Footer'
 import { Header } from './components/Header'
 import { FoodsScreen } from './components/FoodsScreen'
-import { HomeScreen } from './components/HomeScreen'
 import { NoAccessScreen } from './components/NoAccessScreen'
 import { PlannersScreen } from './components/PlannersScreen'
 import { ProfileSettings } from './components/ProfileSettings'
 import { SessionErrorScreen } from './components/SessionErrorScreen'
 import { SettingsScreen } from './components/SettingsScreen'
 import { SignInScreen } from './components/SignInScreen'
+import { WeekScreen } from './components/WeekScreen'
 import { saveThemePreferenceToProfile, selectPlanner } from './data/users'
 import { he } from './i18n/he'
 import { useHashRoute } from './routing/useHashRoute'
@@ -94,10 +94,7 @@ function SignedInApp({ user, theme, signOut }: SignedInProps) {
           <PlannersScreen user={user} planners={[]} onSelect={choosePlanner} />
         )}
         {session.status === 'ready' && route === 'home' && (
-          <HomeScreen
-            name={session.profile.displayName || user.email || ''}
-            planner={session.planner}
-          />
+          <WeekScreen uid={user.uid} planner={session.planner} role={session.role} />
         )}
         {session.status === 'ready' && route === 'foods' && (
           <FoodsScreen
