@@ -9,7 +9,7 @@ type Props = {
   onSelectPlanner: (plannerId: string) => void
 }
 
-const NAV: Route[] = ['home', 'foods', 'planners', 'settings']
+const NAV = ['home', 'foods', 'planners', 'settings'] as const satisfies readonly Route[]
 
 export function AppNav({ route, planners, currentPlannerId, onSelectPlanner }: Props) {
   return (

@@ -5,7 +5,11 @@ import {
 } from '@firebase/rules-unit-testing'
 import {
   addDoc,
+  arrayRemove,
+  arrayUnion,
   collection,
+  deleteField,
+  FieldPath,
   deleteDoc,
   doc,
   getDoc,
@@ -13,8 +17,10 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore'
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
 import {
@@ -26,6 +32,7 @@ import {
   createEnv,
   mallory,
   newPlanner,
+  seed,
   seedPlanner,
   settings,
 } from './setup'
@@ -219,10 +226,10 @@ describe('planners: update and delete', () => {
     await assertFails(updateDoc(doc(as(env, carol), 'planners', 'p1'), rename('ג')))
   })
 
-  it('blocks changing members, owner or createdAt', async () => {
+  it('blocks changing the owner or createdAt, and editors changing members', async () => {
     const db = as(env, alice)
     await assertFails(
-      updateDoc(doc(db, 'planners', 'p1'), {
+      updateDoc(doc(as(env, bob), 'planners', 'p1'), {
         'members.carol': 'editor',
         updatedAt: serverTimestamp(),
       }),
@@ -340,6 +347,243 @@ describe('planner subcollections', () => {
         ...day(bob.uid),
         date: 'not-a-date',
       }),
+    )
+  })
+})
+
+describe('sharing: members', () => {
+  beforeEach(async () => {
+    await allow(env, alice, bob, carol)
+    await seedPlanner(env, 'p1', { alice: 'owner', bob: 'editor', carol: 'viewer' })
+  })
+
+  const removeMember = (uid: string) => ({
+    [`members.${uid}`]: deleteField(),
+    memberIds: arrayRemove(uid),
+    [`memberInfo.${uid}`]: deleteField(),
+    updatedAt: serverTimestamp(),
+  })
+
+  it("lets the owner change a member's role", async () => {
+    await assertSucceeds(
+      updateDoc(doc(as(env, alice), 'planners', 'p1'), {
+        'members.carol': 'editor',
+        updatedAt: serverTimestamp(),
+      }),
+    )
+  })
+
+  it('blocks a second owner or the owner demoting themselves', async () => {
+    const db = as(env, alice)
+    await assertFails(
+      updateDoc(doc(db, 'planners', 'p1'), {
+        'members.bob': 'owner',
+        updatedAt: serverTimestamp(),
+      }),
+    )
+    await assertFails(
+      updateDoc(doc(db, 'planners', 'p1'), {
+        'members.alice': 'editor',
+        updatedAt: serverTimestamp(),
+      }),
+    )
+    await assertFails(
+      updateDoc(doc(db, 'planners', 'p1'), {
+        'members.bob': 'admin',
+        updatedAt: serverTimestamp(),
+      }),
+    )
+  })
+
+  it('lets the owner remove members but not themselves', async () => {
+    await assertSucceeds(updateDoc(doc(as(env, alice), 'planners', 'p1'), removeMember('carol')))
+    await assertFails(updateDoc(doc(as(env, alice), 'planners', 'p1'), removeMember('alice')))
+  })
+
+  it('blocks the owner from adding members directly', async () => {
+    await assertFails(
+      updateDoc(doc(as(env, alice), 'planners', 'p1'), {
+        'members.dave': 'viewer',
+        memberIds: arrayUnion('dave'),
+        updatedAt: serverTimestamp(),
+      }),
+    )
+  })
+
+  it('keeps members and memberIds in sync', async () => {
+    await assertFails(
+      updateDoc(doc(as(env, alice), 'planners', 'p1'), {
+        'members.carol': deleteField(),
+        updatedAt: serverTimestamp(),
+      }),
+    )
+  })
+
+  it('lets a member update only their own display info', async () => {
+    await assertSucceeds(
+      updateDoc(doc(as(env, carol), 'planners', 'p1'), {
+        'memberInfo.carol': { displayName: 'קרול', email: carol.email },
+        updatedAt: serverTimestamp(),
+      }),
+    )
+    await assertFails(
+      updateDoc(doc(as(env, carol), 'planners', 'p1'), {
+        'memberInfo.bob': { displayName: 'x', email: carol.email },
+        updatedAt: serverTimestamp(),
+      }),
+    )
+    await assertFails(
+      updateDoc(doc(as(env, carol), 'planners', 'p1'), {
+        'memberInfo.carol': { displayName: 'קרול', email: 'fake@example.com' },
+        updatedAt: serverTimestamp(),
+      }),
+    )
+  })
+
+  it('lets editors and viewers leave, but only themselves', async () => {
+    await assertSucceeds(updateDoc(doc(as(env, carol), 'planners', 'p1'), removeMember('carol')))
+    await assertFails(updateDoc(doc(as(env, bob), 'planners', 'p1'), removeMember('alice')))
+    await assertSucceeds(updateDoc(doc(as(env, bob), 'planners', 'p1'), removeMember('bob')))
+  })
+})
+
+describe('sharing: invites', () => {
+  const dave = { uid: 'dave', email: 'dave@example.com' }
+
+  beforeEach(async () => {
+    await allow(env, alice, bob, carol, dave)
+    await seedPlanner(env, 'p1', { alice: 'owner', bob: 'editor', carol: 'viewer' })
+  })
+
+  const invite = (email: string, role = 'editor', by = alice.uid) => ({
+    plannerName: 'לוח',
+    email,
+    role,
+    invitedBy: by,
+    invitedByName: 'Alice',
+    status: 'pending',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  })
+
+  const inviteRef = (db: ReturnType<typeof as>, email: string) =>
+    doc(db, 'planners', 'p1', 'invites', email)
+
+  async function seedInvite(email: string, role = 'editor', status = 'pending') {
+    await seed(env, (db) =>
+      setDoc(inviteRef(db, email), {
+        ...invite(email, role),
+        status,
+        createdAt: Timestamp.now(),
+        updatedAt: Timestamp.now(),
+      }),
+    )
+  }
+
+  function join(user: typeof dave, role: string) {
+    const db = as(env, user)
+    const batch = writeBatch(db)
+    batch.update(
+      doc(db, 'planners', 'p1'),
+      new FieldPath('members', user.uid),
+      role,
+      'memberIds',
+      arrayUnion(user.uid),
+      new FieldPath('memberInfo', user.uid),
+      { displayName: 'Dave', email: user.email },
+      'updatedAt',
+      serverTimestamp(),
+    )
+    batch.update(inviteRef(db, user.email), { status: 'accepted', updatedAt: serverTimestamp() })
+    return batch.commit()
+  }
+
+  it('lets only the owner create, list and cancel invites', async () => {
+    await assertSucceeds(setDoc(inviteRef(as(env, alice), dave.email), invite(dave.email)))
+    await assertSucceeds(getDocs(collection(as(env, alice), 'planners', 'p1', 'invites')))
+    await assertFails(
+      setDoc(inviteRef(as(env, bob), 'x@example.com'), invite('x@example.com', 'editor', bob.uid)),
+    )
+    await assertFails(getDocs(collection(as(env, bob), 'planners', 'p1', 'invites')))
+    await assertFails(deleteDoc(inviteRef(as(env, bob), dave.email)))
+    await assertSucceeds(deleteDoc(inviteRef(as(env, alice), dave.email)))
+  })
+
+  it('validates invites', async () => {
+    const db = as(env, alice)
+    await assertFails(setDoc(inviteRef(db, dave.email), invite(dave.email, 'owner')))
+    await assertFails(setDoc(inviteRef(db, 'Dave@example.com'), invite('Dave@example.com')))
+    await assertFails(setDoc(inviteRef(db, dave.email), invite('other@example.com')))
+    await assertFails(
+      setDoc(inviteRef(db, dave.email), { ...invite(dave.email), status: 'accepted' }),
+    )
+    await assertFails(setDoc(inviteRef(db, dave.email), invite(dave.email, 'editor', bob.uid)))
+  })
+
+  it('lets the invitee read only their own invite', async () => {
+    await seedInvite(dave.email)
+    await assertSucceeds(getDoc(inviteRef(as(env, dave), dave.email)))
+    await assertFails(getDoc(inviteRef(as(env, dave), 'nobody@example.com')))
+    await assertFails(getDoc(inviteRef(as(env, mallory), dave.email)))
+    await assertFails(getDoc(inviteRef(as(env, carol), dave.email)))
+  })
+
+  it('lets the invitee join with exactly the invited role', async () => {
+    await seedInvite(dave.email, 'viewer')
+    await assertFails(join(dave, 'editor'))
+    await assertSucceeds(join(dave, 'viewer'))
+    await assertSucceeds(getDoc(doc(as(env, dave), 'planners', 'p1')))
+  })
+
+  it('blocks joining without a pending invite', async () => {
+    await assertFails(join(dave, 'editor'))
+    await seedInvite(dave.email, 'editor', 'accepted')
+    await assertFails(join(dave, 'editor'))
+  })
+
+  it('blocks using an invite meant for someone else', async () => {
+    await seedInvite(dave.email)
+    const db = as(env, mallory)
+    await assertFails(
+      updateDoc(
+        doc(db, 'planners', 'p1'),
+        new FieldPath('members', mallory.uid),
+        'editor',
+        'memberIds',
+        arrayUnion(mallory.uid),
+        'updatedAt',
+        serverTimestamp(),
+      ),
+    )
+  })
+
+  it('blocks accepting an invite without joining', async () => {
+    await seedInvite(dave.email)
+    await assertFails(
+      updateDoc(inviteRef(as(env, dave), dave.email), {
+        status: 'accepted',
+        updatedAt: serverTimestamp(),
+      }),
+    )
+  })
+
+  it('blocks a joining user from adding anyone else', async () => {
+    await seedInvite(dave.email)
+    const db = as(env, dave)
+    await assertFails(
+      updateDoc(
+        doc(db, 'planners', 'p1'),
+        new FieldPath('members', dave.uid),
+        'editor',
+        new FieldPath('members', 'eve'),
+        'editor',
+        'memberIds',
+        arrayUnion(dave.uid, 'eve'),
+        new FieldPath('memberInfo', dave.uid),
+        { displayName: 'Dave', email: dave.email },
+        'updatedAt',
+        serverTimestamp(),
+      ),
     )
   })
 })

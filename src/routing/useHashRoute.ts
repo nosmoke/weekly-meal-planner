@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 /** ניתוב לפי hash (#/settings), כי GitHub Pages לא תומך בניתוב SPA (DESIGN §3). */
-export type Route = 'home' | 'foods' | 'planners' | 'settings'
+export type Route = 'home' | 'foods' | 'planners' | 'settings' | 'join'
 
 const ROUTES: Record<string, Route> = {
   '': 'home',
@@ -11,7 +11,15 @@ const ROUTES: Record<string, Route> = {
   '/settings': 'settings',
 }
 
+const JOIN = /^#?\/join\/([A-Za-z0-9_-]{1,128})$/
+
+/** מזהה הלוח מקישור הצטרפות (#/join/{plannerId}). */
+export function parseJoinHash(hash: string): string | undefined {
+  return JOIN.exec(hash)?.[1]
+}
+
 export function parseHash(hash: string): Route {
+  if (parseJoinHash(hash)) return 'join'
   return ROUTES[hash.replace(/^#/, '')] ?? 'home'
 }
 
@@ -19,12 +27,13 @@ export function routeHref(route: Route): string {
   return route === 'home' ? '#/' : `#/${route}`
 }
 
-export function useHashRoute(): Route {
-  const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash))
+/** ה-hash הנוכחי, מתעדכן בכל ניווט. */
+export function useHash(): string {
+  const [hash, setHash] = useState(() => window.location.hash)
   useEffect(() => {
-    const onChange = () => setRoute(parseHash(window.location.hash))
+    const onChange = () => setHash(window.location.hash)
     window.addEventListener('hashchange', onChange)
     return () => window.removeEventListener('hashchange', onChange)
   }, [])
-  return route
+  return hash
 }

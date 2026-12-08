@@ -1,20 +1,22 @@
 import type { User } from 'firebase/auth'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAuth } from './auth/useAuth'
 import { AppNav } from './components/AppNav'
 import { Footer } from './components/Footer'
 import { Header } from './components/Header'
 import { FoodsScreen } from './components/FoodsScreen'
+import { JoinScreen } from './components/JoinScreen'
 import { NoAccessScreen } from './components/NoAccessScreen'
 import { PlannersScreen } from './components/PlannersScreen'
 import { ProfileSettings } from './components/ProfileSettings'
 import { SessionErrorScreen } from './components/SessionErrorScreen'
 import { SettingsScreen } from './components/SettingsScreen'
+import { SharingSettings } from './components/SharingSettings'
 import { SignInScreen } from './components/SignInScreen'
 import { WeekScreen } from './components/WeekScreen'
 import { saveThemePreferenceToProfile, selectPlanner } from './data/users'
 import { he } from './i18n/he'
-import { useHashRoute } from './routing/useHashRoute'
+import { parseHash, parseJoinHash, useHash } from './routing/useHashRoute'
 import { useSession } from './session/useSession'
 import type { ThemePreference } from './theme/theme'
 import { useTheme } from './theme/useTheme'
@@ -48,8 +50,12 @@ type SignedInProps = {
 }
 
 function SignedInApp({ user, theme, signOut }: SignedInProps) {
-  const session = useSession(user, theme.preference)
-  const route = useHashRoute()
+  const hash = useHash()
+  const route = parseHash(hash)
+  const joinPlannerId = parseJoinHash(hash)
+  // קישור הצטרפות שנפתח בכניסה הראשונה: הפרופיל ייווצר עם ההצטרפות
+  const [initialJoin] = useState(joinPlannerId)
+  const session = useSession(user, theme.preference, initialJoin)
 
   // הבחירה שבפרופיל חלה בכל המכשירים (DESIGN §7). נטענת פעם אחת, בטעינת הפרופיל.
   const profileTheme = session.status === 'ready' ? session.profile.preferences.theme : undefined
@@ -72,6 +78,12 @@ function SignedInApp({ user, theme, signOut }: SignedInProps) {
     window.location.hash = '#/'
   }
 
+  const finishJoin = (plannerId: string, outcome: 'joined' | 'open' | 'skip') => {
+    if (outcome === 'open') selectPlanner(user.uid, plannerId).catch(console.error)
+    if (session.status === 'firstJoin') session.finish(outcome === 'joined')
+    window.location.hash = '#/'
+  }
+
   return (
     <div className="app">
       <Header theme={theme.preference} onThemeChange={changeTheme} onSignOut={signOut}>
@@ -90,7 +102,28 @@ function SignedInApp({ user, theme, signOut }: SignedInProps) {
         {session.status === 'notAllowed' && (
           <NoAccessScreen email={user.email ?? ''} onSignOut={signOut} />
         )}
-        {session.status === 'noPlanner' && (
+        {session.status === 'firstJoin' && (
+          <JoinScreen
+            user={user}
+            plannerId={session.plannerId}
+            planners={[]}
+            profile={{ exists: false, theme: theme.preference }}
+            onDone={(outcome) => finishJoin(session.plannerId, outcome)}
+          />
+        )}
+        {(session.status === 'ready' || session.status === 'noPlanner') &&
+          route === 'join' &&
+          joinPlannerId && (
+            <JoinScreen
+              key={joinPlannerId}
+              user={user}
+              plannerId={joinPlannerId}
+              planners={session.status === 'ready' ? session.planners : []}
+              profile={{ exists: true, displayName: session.profile.displayName }}
+              onDone={(outcome) => finishJoin(joinPlannerId, outcome)}
+            />
+          )}
+        {session.status === 'noPlanner' && route !== 'join' && (
           <PlannersScreen user={user} planners={[]} onSelect={choosePlanner} />
         )}
         {session.status === 'ready' && route === 'home' && (
@@ -119,7 +152,17 @@ function SignedInApp({ user, theme, signOut }: SignedInProps) {
               planner={session.planner}
               role={session.role}
             />
-            <ProfileSettings uid={user.uid} profile={session.profile} />
+            <SharingSettings
+              uid={user.uid}
+              displayName={session.profile.displayName}
+              planner={session.planner}
+              role={session.role}
+            />
+            <ProfileSettings
+              user={{ uid: user.uid, email: user.email ?? '' }}
+              profile={session.profile}
+              planners={session.planners}
+            />
           </div>
         )}
       </main>

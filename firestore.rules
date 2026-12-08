@@ -114,7 +114,10 @@ service cloud.firestore {
         && data.memberIds.toSet() == data.members.keys().toSet()
         && data.memberIds.size() == data.members.size()
         && data.memberInfo is map
+        && data.members.keys().hasAll(data.memberInfo.keys())
         && data.members.get(data.ownerId, null) == 'owner'
+        // בעלים אחד בלבד, וכל השאר עורכים או צופים
+        && data.members.values().removeAll(['editor', 'viewer']) == ['owner']
         && validSettings(data.settings)
         && data.updatedAt == request.time;
     }
@@ -170,6 +173,91 @@ service cloud.firestore {
         && d.updatedAt == request.time;
     }
 
+    function validMemberInfo(info) {
+      return info is map
+        && info.keys().hasOnly(['displayName', 'email'])
+        && info.displayName is string && info.displayName.size() <= 100
+        && info.email == request.auth.token.email;
+    }
+
+    function invitePath(pid, email) {
+      return /databases/$(database)/documents/planners/$(pid)/invites/$(email);
+    }
+
+    // שינוי שנוגע רק לחברות: members, memberIds, memberInfo ו-updatedAt.
+    function onlyMembershipChanged() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(['members', 'memberIds', 'memberInfo', 'updatedAt']);
+    }
+
+    // הצטרפות עם הזמנה (DESIGN §6, "זרימת שיתוף"): המשתמש מוסיף רק את עצמו,
+    // בדיוק בתפקיד שבהזמנה שממתינה למייל המאומת שלו.
+    function joinsWithInvite(pid) {
+      let uid = request.auth.uid;
+      let before = resource.data;
+      let after = request.resource.data;
+      let added = after.members.diff(before.members);
+      return exists(invitePath(pid, emailKey()))
+        && get(invitePath(pid, emailKey())).data.status == 'pending'
+        && !(uid in before.members)
+        && onlyMembershipChanged()
+        && added.addedKeys() == [uid].toSet()
+        && added.changedKeys().size() == 0
+        && added.removedKeys().size() == 0
+        && after.members[uid] == get(invitePath(pid, emailKey())).data.role
+        && after.memberInfo.diff(before.memberInfo).affectedKeys() == [uid].toSet()
+        && validMemberInfo(after.memberInfo[uid]);
+    }
+
+    // עורך או צופה שעוזב את הלוח מסיר רק את עצמו.
+    function leavesPlanner() {
+      let uid = request.auth.uid;
+      let before = resource.data;
+      let after = request.resource.data;
+      let removed = after.members.diff(before.members);
+      return before.members.get(uid, null) in ['editor', 'viewer']
+        && onlyMembershipChanged()
+        && removed.removedKeys() == [uid].toSet()
+        && removed.addedKeys().size() == 0
+        && removed.changedKeys().size() == 0
+        && after.memberInfo.diff(before.memberInfo).affectedKeys().hasOnly([uid]);
+    }
+
+    // כל חבר יכול לעדכן את פרטי התצוגה של עצמו (למשל אחרי שינוי שם).
+    function updatesOwnInfo() {
+      let uid = request.auth.uid;
+      return uid in resource.data.members
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberInfo', 'updatedAt'])
+        && request.resource.data.memberInfo.diff(resource.data.memberInfo).affectedKeys() == [uid].toSet()
+        && validMemberInfo(request.resource.data.memberInfo[uid]);
+    }
+
+    // הבעלים: שם, הגדרות, שינוי תפקיד והסרה של חברים. לא הוספה ישירה של חברים
+    // (רק דרך הזמנה), ולא העברת בעלות.
+    function ownerManages() {
+      let before = resource.data;
+      let after = request.resource.data;
+      return after.diff(before).affectedKeys()
+          .hasOnly(['name', 'settings', 'members', 'memberIds', 'memberInfo', 'updatedAt'])
+        && after.members.diff(before.members).addedKeys().size() == 0
+        && after.memberInfo.diff(before.memberInfo).addedKeys().size() == 0;
+    }
+
+    // ---------- הזמנות (DESIGN §4.5) ----------
+
+    function validInvite(d, email) {
+      return d.keys().hasOnly(['plannerName', 'email', 'role', 'invitedBy', 'invitedByName', 'status', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['plannerName', 'email', 'role', 'invitedBy', 'invitedByName', 'status', 'createdAt', 'updatedAt'])
+        && d.email == email
+        && email == email.lower()
+        && email.matches('^[^@/ ]+@[^@/ ]+$')
+        && email.size() <= 254
+        && isShortString(d.plannerName, 60)
+        && d.role in ['editor', 'viewer']
+        && d.invitedByName is string && d.invitedByName.size() <= 100
+        && d.updatedAt == request.time;
+    }
+
     match /planners/{pid} {
       allow get: if canRead(pid);
       // "הלוחות שלי": מותר רק בשאילתה שמסוננת לפי memberIds של המשתמש.
@@ -184,15 +272,21 @@ service cloud.firestore {
         && request.resource.data.memberInfo.keys().hasOnly([request.auth.uid])
         && request.resource.data.createdAt == request.time;
 
-      // עורך או בעלים: שם והגדרות בלבד. ניהול חברים יתווסף ב-v0.5.0.
-      allow update: if canWrite(pid)
+      // עורך: שם והגדרות בלבד. בעלים: גם ניהול חברים. כל אחד: הצטרפות עם הזמנה
+      // ועזיבה. ownerId ו-createdAt לא משתנים אף פעם.
+      allow update: if signedIn()
         && validPlanner(request.resource.data)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'settings', 'updatedAt']);
+        && (
+          (canWrite(pid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'settings', 'updatedAt']))
+          || (isOwner(pid) && ownerManages())
+          || joinsWithInvite(pid)
+          || leavesPlanner()
+          || updatesOwnInfo()
+        );
 
       allow delete: if isOwner(pid);
 
-      // ---------- מאכלים וימים ----------
-      // המבנה המלא שלהם נאכף בגרסאות שמוסיפות אותם (v0.3.0, v0.4.0).
+      // ---------- מאכלים, הזמנות וימים ----------
 
       match /foods/{foodId} {
         allow read: if canRead(pid);
@@ -203,6 +297,26 @@ service cloud.firestore {
           && validFood(request.resource.data)
           && request.resource.data.createdAt == resource.data.createdAt;
         allow delete: if canWrite(pid);
+      }
+
+      // מזהה ההזמנה הוא המייל של המוזמן, באותיות קטנות. הבעלים יוצר, מחדש ומבטל.
+      // המוזמן יכול לקרוא רק את ההזמנה שלו, ולסמן אותה כמאושרת רק יחד עם
+      // ההצטרפות ללוח (getAfter).
+      match /invites/{email} {
+        allow get: if isOwner(pid) || (signedIn() && email == emailKey());
+        allow list: if isOwner(pid);
+        allow create, update: if isOwner(pid)
+          && validInvite(request.resource.data, email)
+          && request.resource.data.status == 'pending'
+          && request.resource.data.invitedBy == request.auth.uid
+          && request.resource.data.createdAt == request.time;
+        allow update: if signedIn() && email == emailKey()
+          && resource.data.status == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+          && request.resource.data.status == 'accepted'
+          && request.resource.data.updatedAt == request.time
+          && getAfter(/databases/$(database)/documents/planners/$(pid)).data.members.get(request.auth.uid, null) == resource.data.role;
+        allow delete: if isOwner(pid);
       }
 
       match /days/{date} {
