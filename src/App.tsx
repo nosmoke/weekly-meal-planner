@@ -6,6 +6,7 @@ import { Footer } from './components/Footer'
 import { Header } from './components/Header'
 import { FoodsScreen } from './components/FoodsScreen'
 import { JoinScreen } from './components/JoinScreen'
+import { MealTemplatesSettings } from './components/MealTemplatesSettings'
 import { NoAccessScreen } from './components/NoAccessScreen'
 import { PlannersScreen } from './components/PlannersScreen'
 import { ProfileSettings } from './components/ProfileSettings'
@@ -153,6 +154,11 @@ function SignedInApp({ user, theme, signOut }: SignedInProps) {
           <div className="stack">
             <SettingsScreen
               key={session.planner.id}
+              planner={session.planner}
+              role={session.role}
+            />
+            <MealTemplatesSettings
+              key={`templates-${session.planner.id}`}
               planner={session.planner}
               role={session.role}
             />

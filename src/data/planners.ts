@@ -70,3 +70,14 @@ export async function updatePlanner(
     updatedAt: serverTimestamp(),
   })
 }
+
+/** שומר את הגדרות הלוח בלבד (למשל תבניות הארוחה). */
+export async function updatePlannerSettings(
+  plannerId: string,
+  settings: PlannerSettings,
+): Promise<void> {
+  await updateDoc(doc(getDb(), 'planners', plannerId), {
+    settings,
+    updatedAt: serverTimestamp(),
+  })
+}

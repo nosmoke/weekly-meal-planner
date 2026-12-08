@@ -30,8 +30,14 @@ export const SNACK_MEAL_TYPES: readonly MealType[] = ['morningSnack', 'afternoon
 
 export type WeekDay = 0 | 1 | 2 | 3 | 4 | 5 | 6
 
-/** משבצות לכל סוג ארוחה. כל משבצת היא רשימת קטגוריות חלופיות (DESIGN §5.1). */
-export type MealTemplates = Partial<Record<MealType, Category[][]>>
+/** משבצת בתבנית ארוחה: אחת מהקטגוריות האלה (DESIGN §5.1). */
+export type MealSlot = { categories: Category[] }
+
+/**
+ * תבנית לכל סוג ארוחה. נשמר כרשימת מפות ולא כרשימה של רשימות, כי Firestore
+ * לא שומר מערך בתוך מערך.
+ */
+export type MealTemplates = Partial<Record<MealType, MealSlot[]>>
 
 export type PlannerSettings = {
   weekStartDay: WeekDay

@@ -8,6 +8,8 @@ import { formatDayMonth, weekdayName } from '../week/format'
 import { visibleMealTypes, weeksBetween, withCurrentFood } from '../week/meals'
 import { CopyDialog } from './CopyDialog'
 import { MealEditor } from './MealEditor'
+import { RecommendDialog } from './RecommendDialog'
+import type { PlanTarget } from '../recommend/recommend'
 
 type Props = {
   uid: string
@@ -34,6 +36,22 @@ export function WeekScreen({ uid, planner, role }: Props) {
   const [error, setError] = useState(false)
   const [editing, setEditing] = useState<Editing>()
   const [copying, setCopying] = useState<Copying>()
+  // היעדים נקבעים בפתיחה: אחרי השמירה הארוחות כבר לא ריקות, והטיוטה לא צריכה להשתנות
+  const [recommending, setRecommending] = useState<{
+    kind: 'day' | 'week'
+    dates: ISODate[]
+    targets: PlanTarget[]
+  }>()
+  const openRecommend = (kind: 'day' | 'week', forDates: ISODate[]) =>
+    setRecommending({
+      kind,
+      dates: forDates,
+      targets: forDates.flatMap((date) =>
+        mealTypes
+          .filter((mealType) => !days?.[date]?.meals[mealType])
+          .map((mealType) => ({ date, mealType })),
+      ),
+    })
 
   useEffect(() => {
     const key = `${planner.id}:${start}`
@@ -89,6 +107,15 @@ export function WeekScreen({ uid, planner, role }: Props) {
             <button
               type="button"
               className="button-secondary small"
+              onClick={() => openRecommend('week', dates)}
+            >
+              {he.recommend.week}
+            </button>
+          )}
+          {canEdit && days && (
+            <button
+              type="button"
+              className="button-secondary small"
               onClick={() => setCopying({ kind: 'week' })}
             >
               {he.week.copyWeek}
@@ -119,14 +146,25 @@ export function WeekScreen({ uid, planner, role }: Props) {
                     <span className="muted small"> {formatDayMonth(date)}</span>
                   </h3>
                   {isToday && <span className="badge">{he.week.today}</span>}
-                  {canEdit && hasMeals && (
-                    <button
-                      type="button"
-                      className="link-button small push-end"
-                      onClick={() => setCopying({ kind: 'day', date })}
-                    >
-                      {he.week.copyDay}
-                    </button>
+                  {canEdit && (
+                    <div className="day-actions push-end">
+                      <button
+                        type="button"
+                        className="link-button small"
+                        onClick={() => openRecommend('day', [date])}
+                      >
+                        {he.recommend.day}
+                      </button>
+                      {hasMeals && (
+                        <button
+                          type="button"
+                          className="link-button small"
+                          onClick={() => setCopying({ kind: 'day', date })}
+                        >
+                          {he.week.copyDay}
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
                 <ul className="meals">
@@ -182,7 +220,22 @@ export function WeekScreen({ uid, planner, role }: Props) {
           entry={days?.[editing.date]?.meals[editing.mealType]}
           foods={foods}
           defaultDiners={defaultDiners}
+          templates={planner.settings.mealTemplates}
+          kosherSeparation={planner.settings.kosherSeparation}
           onClose={() => setEditing(undefined)}
+        />
+      )}
+
+      {recommending && days && (
+        <RecommendDialog
+          plannerId={planner.id}
+          uid={uid}
+          kind={recommending.kind}
+          dates={recommending.dates}
+          targets={recommending.targets}
+          foods={foods}
+          settings={planner.settings}
+          onClose={() => setRecommending(undefined)}
         />
       )}
 

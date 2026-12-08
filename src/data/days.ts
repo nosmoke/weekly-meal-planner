@@ -2,6 +2,7 @@ import {
   collection,
   deleteField,
   doc,
+  getDocs,
   onSnapshot,
   query,
   serverTimestamp,
@@ -71,6 +72,44 @@ export async function copyDays(
       updatedAt: serverTimestamp(),
       updatedBy: uid,
     })
+  }
+  await batch.commit()
+}
+
+/** טוען פעם אחת את הימים בטווח (למשל היסטוריה להמלצות). */
+export async function loadDays(plannerId: string, from: ISODate, to: ISODate): Promise<Day[]> {
+  const q = query(daysCollection(plannerId), where('date', '>=', from), where('date', '<=', to))
+  const snapshot = await getDocs(q)
+  return snapshot.docs.map((d) => d.data() as Day)
+}
+
+/**
+ * שומר כמה ארוחות בפעולה אחת (המלצה ליום או לשבוע). כל יום נכתב פעם אחת, ונוגע
+ * רק בארוחות שנשמרות, כמו saveMeal.
+ */
+export async function saveMeals(
+  plannerId: string,
+  uid: string,
+  meals: { date: ISODate; mealType: MealType; entry: MealEntry }[],
+): Promise<void> {
+  const byDate = new Map<ISODate, Partial<Record<MealType, MealEntry>>>()
+  for (const { date, mealType, entry } of meals) {
+    byDate.set(date, { ...byDate.get(date), [mealType]: entry })
+  }
+  const batch = writeBatch(getDb())
+  for (const [date, dayMeals] of byDate) {
+    batch.set(
+      doc(daysCollection(plannerId), date),
+      { date, meals: dayMeals, updatedAt: serverTimestamp(), updatedBy: uid },
+      {
+        mergeFields: [
+          'date',
+          ...Object.keys(dayMeals).map((m) => `meals.${m}`),
+          'updatedAt',
+          'updatedBy',
+        ],
+      },
+    )
   }
   await batch.commit()
 }

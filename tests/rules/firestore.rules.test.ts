@@ -222,6 +222,35 @@ describe('planners: update and delete', () => {
     )
   })
 
+  it('validates meal templates', async () => {
+    const withTemplates = (mealTemplates: unknown) => ({
+      settings: { ...settings, mealTemplates },
+      updatedAt: serverTimestamp(),
+    })
+    const db = as(env, bob)
+    await assertSucceeds(
+      updateDoc(
+        doc(db, 'planners', 'p1'),
+        withTemplates({
+          dinner: [{ categories: ['protein'] }, { categories: ['carb', 'vegetable'] }],
+        }),
+      ),
+    )
+    await assertFails(
+      updateDoc(
+        doc(db, 'planners', 'p1'),
+        withTemplates({ brunch: [{ categories: ['protein'] }] }),
+      ),
+    )
+    await assertFails(
+      updateDoc(
+        doc(db, 'planners', 'p1'),
+        withTemplates({ dinner: Array.from({ length: 9 }, () => ({ categories: ['protein'] })) }),
+      ),
+    )
+    await assertFails(updateDoc(doc(db, 'planners', 'p1'), withTemplates({ dinner: 'protein' })))
+  })
+
   it('blocks viewers from changing anything', async () => {
     await assertFails(updateDoc(doc(as(env, carol), 'planners', 'p1'), rename('ג')))
   })
