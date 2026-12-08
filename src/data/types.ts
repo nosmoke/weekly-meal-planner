@@ -1,0 +1,127 @@
+/**
+ * טיפוסים לכל מודל הנתונים ב-Firestore (DESIGN §4), כולל שדות של גרסאות עתידיות.
+ * שדות עתידיים הם אופציונליים, כדי שגרסאות מתקדמות יוסיפו שדות בלי להעביר נתונים.
+ */
+import type { Timestamp } from 'firebase/firestore'
+import type { ThemePreference } from '../theme/theme'
+
+export type Role = 'owner' | 'editor' | 'viewer'
+
+export const CATEGORIES = [
+  'protein',
+  'carb',
+  'vegetable',
+  'fruit',
+  'dairy',
+  'fat',
+  'other',
+] as const
+export type Category = (typeof CATEGORIES)[number]
+
+export const MEAL_TYPES = [
+  'breakfast',
+  'morningSnack',
+  'lunch',
+  'afternoonSnack',
+  'dinner',
+] as const
+export type MealType = (typeof MEAL_TYPES)[number]
+export const SNACK_MEAL_TYPES: readonly MealType[] = ['morningSnack', 'afternoonSnack']
+
+export type WeekDay = 0 | 1 | 2 | 3 | 4 | 5 | 6
+
+/** משבצות לכל סוג ארוחה. כל משבצת היא רשימת קטגוריות חלופיות (DESIGN §5.1). */
+export type MealTemplates = Partial<Record<MealType, Category[][]>>
+
+export type PlannerSettings = {
+  weekStartDay: WeekDay
+  snacksEnabled: boolean
+  kosherSeparation: boolean
+  defaultDiners: number
+  mealTemplates?: MealTemplates
+}
+
+/** users/{uid} */
+export type UserProfile = {
+  displayName: string
+  email: string
+  photoURL?: string
+  defaultPlannerId: string
+  preferences: { theme: ThemePreference }
+  createdAt: Timestamp
+}
+
+/** planners/{plannerId} */
+export type Planner = {
+  name: string
+  ownerId: string
+  members: Record<string, Role>
+  /** אותם מזהים כמו המפתחות של members, לשאילתת "הלוחות שלי" (array-contains). */
+  memberIds: string[]
+  memberInfo: Record<string, { displayName: string; email: string }>
+  settings: PlannerSettings
+  createdAt: Timestamp
+  updatedAt: Timestamp
+}
+
+export type PlannerWithId = Planner & { id: string }
+
+/** planners/{plannerId}/foods/{foodId} */
+export type Food = {
+  name: string
+  categories: Category[]
+  mealTypes: MealType[]
+  kosherType?: 'meat' | 'dairy' | 'parve'
+  tags?: string[]
+  favorite?: boolean
+  archived?: boolean
+  /** v1.3: זמני הכנה ותנור */
+  prep?: {
+    activeMinutes?: number
+    cookMinutes?: number
+    oven?: { tempC: number; minutes: number }
+    advance?: { kind: 'thaw' | 'soak' | 'marinate' | 'other'; hoursBefore: number }
+  }
+  /** v1.2: מקור חיצוני, למשל פפריקה */
+  external?: { source: 'paprika'; id: string; url?: string }
+  createdAt: Timestamp
+  updatedAt: Timestamp
+  updatedBy: string
+}
+
+export type MealItem = {
+  foodId?: string
+  name: string
+  categories: Category[]
+  servings?: number
+}
+
+export type MealEntry = {
+  items: MealItem[]
+  diners: number
+  note?: string
+  source: 'manual' | 'recommended'
+  /** v1.3: שעת הגשה רצויה, "HH:MM" */
+  serveTime?: string
+}
+
+/** planners/{plannerId}/days/{YYYY-MM-DD} */
+export type Day = {
+  date: string
+  meals: Partial<Record<MealType, MealEntry>>
+  updatedAt: Timestamp
+  updatedBy: string
+}
+
+export const DEFAULT_SETTINGS: PlannerSettings = {
+  weekStartDay: 0,
+  snacksEnabled: false,
+  kosherSeparation: false,
+  defaultDiners: 2,
+}
+
+export const LIMITS = {
+  plannerNameMax: 60,
+  dinersMin: 1,
+  dinersMax: 30,
+} as const

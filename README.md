@@ -10,7 +10,20 @@
 npm install
 npm run dev     # שרת פיתוח מקומי
 npm run check   # lint, פורמט, בדיקות ו-build
+npm run test:rules  # בדיקות כללי האבטחה מול ה-Firestore Emulator (דורש Java)
 ```
+
+פיתוח מול אמולטורים, בלי לגעת בנתונים אמיתיים:
+
+```sh
+npm run emulators                       # טרמינל אחד
+VITE_USE_EMULATORS=true npm run dev     # טרמינל שני
+```
+
+## כללי אבטחה
+
+הכללים נמצאים ב-`firestore.rules`. כל שינוי בהם צריך להגיע גם ל-Firebase:
+בקונסול, Firestore Database → Rules → הדבקת התוכן → Publish, או `npx firebase deploy --only firestore:rules`.
 
 ## שחרור גרסה
 
