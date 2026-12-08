@@ -17,6 +17,7 @@ import { CopyDialog } from './CopyDialog'
 import { MealEditor } from './MealEditor'
 import { RecommendDialog } from './RecommendDialog'
 import type { PlanTarget } from '../recommend/recommend'
+import { writeOrQueue } from '../net/offline'
 
 type Props = {
   uid: string
@@ -99,7 +100,7 @@ export function WeekScreen({ uid, planner, role }: Props) {
     if (!undo) return
     setUndo({ ...undo, status: 'undoing' })
     try {
-      await copyDays(planner.id, uid, undo.days)
+      await writeOrQueue(copyDays(planner.id, uid, undo.days))
       setUndo(undefined)
     } catch (error) {
       console.error(error)
@@ -194,6 +195,9 @@ export function WeekScreen({ uid, planner, role }: Props) {
         </div>
       )}
 
+      {canEdit && days && daysWithMeals(dates).length === 0 && (
+        <p className="notice-inline">{he.week.emptyWeekHint}</p>
+      )}
       {!canEdit && <p className="notice-inline">{he.week.viewerNotice}</p>}
       {error && (
         <p className="error" role="alert">

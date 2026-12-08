@@ -1231,3 +1231,22 @@ button.meal-row:hover {
     display: none;
   }
 }
+
+/* הודעות חיבור (DESIGN §3) */
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block: 0 0.75rem;
+  padding-block: 0.5rem;
+  padding-inline: 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+}
+
+.banner-error {
+  border-color: var(--color-error);
+  color: var(--color-error);
+}

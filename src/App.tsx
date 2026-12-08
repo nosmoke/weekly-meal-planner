@@ -11,6 +11,7 @@ import { NoAccessScreen } from './components/NoAccessScreen'
 import { PlannersScreen } from './components/PlannersScreen'
 import { ProfileSettings } from './components/ProfileSettings'
 import { BackgroundSettings } from './components/BackgroundSettings'
+import { ConnectionBanner } from './components/ConnectionBanner'
 import { InstallCard } from './components/InstallCard'
 import { SessionErrorScreen } from './components/SessionErrorScreen'
 import { SettingsScreen } from './components/SettingsScreen'
@@ -129,6 +130,7 @@ function SignedInApp({ user, theme, background, signOut }: SignedInProps) {
         )}
       </Header>
       <main className={route === 'home' ? 'app-main wide' : 'app-main'}>
+        <ConnectionBanner />
         {session.status === 'checking' && <p className="notice">{he.loading}</p>}
         {session.status === 'error' && <SessionErrorScreen error={session.error} />}
         {session.status === 'notAllowed' && (

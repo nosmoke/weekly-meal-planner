@@ -15,6 +15,7 @@ import { recommendMeal, templateFor, type Usage } from '../recommend/recommend'
 import { formatDayTitle } from '../week/format'
 import { suggestFoods, withCurrentFood } from '../week/meals'
 import { Modal } from './Modal'
+import { writeOrQueue } from '../net/offline'
 
 type Props = {
   plannerId: string
@@ -145,7 +146,7 @@ export function MealEditor({
     setBusy(true)
     setFailed(false)
     try {
-      await saveMeal(plannerId, uid, date, mealType, next)
+      await writeOrQueue(saveMeal(plannerId, uid, date, mealType, next))
       onClose()
     } catch (error) {
       console.error(error)

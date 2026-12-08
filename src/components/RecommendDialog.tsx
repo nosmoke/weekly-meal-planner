@@ -8,6 +8,7 @@ import { recommendMany, targetKey, type PlanTarget, type Usage } from '../recomm
 import type { ISODate } from '../week/dates'
 import { formatDayTitle } from '../week/format'
 import { Modal } from './Modal'
+import { writeOrQueue } from '../net/offline'
 
 type Props = {
   plannerId: string
@@ -80,17 +81,19 @@ export function RecommendDialog({
     if (!plan) return
     setStatus('saving')
     try {
-      await saveMeals(
-        plannerId,
-        uid,
-        filled.map((t) => ({
-          ...t,
-          entry: {
-            items: plan.get(targetKey(t))!,
-            diners: settings.defaultDiners,
-            source: 'recommended' as const,
-          },
-        })),
+      await writeOrQueue(
+        saveMeals(
+          plannerId,
+          uid,
+          filled.map((t) => ({
+            ...t,
+            entry: {
+              items: plan.get(targetKey(t))!,
+              diners: settings.defaultDiners,
+              source: 'recommended' as const,
+            },
+          })),
+        ),
       )
       onClose()
     } catch (error) {
