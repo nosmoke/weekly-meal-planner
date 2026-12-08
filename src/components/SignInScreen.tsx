@@ -1,22 +1,26 @@
 import { useState } from 'react'
+import { authErrorCode, authErrorMessage } from '../auth/authErrors'
 import { he } from '../i18n/he'
 
 type Props = {
   onSignIn: () => Promise<void>
 }
 
+type Failure = { message: string; code?: string }
+
 export function SignInScreen({ onSignIn }: Props) {
   const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failure, setFailure] = useState<Failure>()
 
   const handleClick = async () => {
     setBusy(true)
-    setFailed(false)
+    setFailure(undefined)
     try {
       await onSignIn()
     } catch (error) {
       console.error(error)
-      setFailed(true)
+      const code = authErrorCode(error)
+      setFailure({ message: authErrorMessage(code), code })
     } finally {
       setBusy(false)
     }
@@ -29,10 +33,15 @@ export function SignInScreen({ onSignIn }: Props) {
       <button type="button" className="button-primary" onClick={handleClick} disabled={busy}>
         {busy ? he.signIn.inProgress : he.signIn.button}
       </button>
-      {failed && (
-        <p className="error" role="alert">
-          {he.signIn.error}
-        </p>
+      {failure && (
+        <div className="error" role="alert">
+          <p>{failure.message}</p>
+          {failure.code && (
+            <p className="error-code">
+              {he.signIn.errorCode} <code dir="ltr">{failure.code}</code>
+            </p>
+          )}
+        </div>
       )}
     </section>
   )

@@ -2,23 +2,18 @@ import {
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
-  signInWithRedirect,
   signOut as firebaseSignOut,
   type User,
 } from 'firebase/auth'
 import { useEffect, useState } from 'react'
 import { getFirebaseAuth, isFirebaseConfigured } from '../firebase/app'
+import { authErrorCode } from './authErrors'
 
 export type AuthState =
   | { status: 'unconfigured' }
   | { status: 'loading' }
   | { status: 'signedOut' }
   | { status: 'signedIn'; user: User }
-
-const POPUP_FALLBACK_CODES = new Set([
-  'auth/popup-blocked',
-  'auth/operation-not-supported-in-this-environment',
-])
 
 export function useAuth() {
   const [state, setState] = useState<AuthState>(() =>
@@ -36,14 +31,11 @@ export function useAuth() {
     const auth = getFirebaseAuth()
     const provider = new GoogleAuthProvider()
     provider.setCustomParameters({ prompt: 'select_account' })
+    // רק popup: redirect לא עובד בדפדפנים שחוסמים אחסון צד שלישי (Safari) כשהאתר לא מתארח ב-Firebase.
     try {
       await signInWithPopup(auth, provider)
     } catch (error) {
-      const code = (error as { code?: string }).code
-      if (code && POPUP_FALLBACK_CODES.has(code)) {
-        await signInWithRedirect(auth, provider)
-        return
-      }
+      const code = authErrorCode(error)
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return
       throw error
     }

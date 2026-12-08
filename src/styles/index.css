@@ -11,6 +11,7 @@
   --color-primary-text: #ffffff;
   --color-error: #b42318;
   --shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+  --color-code-bg: #efece5;
 }
 
 :root[data-theme='dark'] {
@@ -24,6 +25,7 @@
   --color-primary-text: #0f1a13;
   --color-error: #f97066;
   --shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+  --color-code-bg: #2b3038;
 }
 
 *,
@@ -99,16 +101,6 @@ button {
   padding: 1rem;
   text-align: center;
   font-size: 0.875rem;
-}
-
-.app-footer a {
-  color: var(--color-text-muted);
-  text-decoration: none;
-}
-
-.app-footer a:hover,
-.app-footer a:focus-visible {
-  text-decoration: underline;
 }
 
 .card {
@@ -192,4 +184,167 @@ button {
 :focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
+}
+
+.error p {
+  margin-block: 0.75rem 0;
+}
+
+.error-code {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.875em;
+  background: var(--color-code-bg);
+  border-radius: 0.25rem;
+  padding-inline: 0.3em;
+}
+
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--color-text-muted);
+  font-size: inherit;
+}
+
+.link-button:hover,
+.link-button:focus-visible {
+  text-decoration: underline;
+}
+
+.icon-button {
+  background: none;
+  border: none;
+  color: var(--color-text-muted);
+  font-size: 1.125rem;
+  line-height: 1;
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+}
+
+.icon-button:hover {
+  background: var(--color-bg);
+}
+
+/* חלונית "מה חדש" */
+.release-notes {
+  width: min(36rem, calc(100vw - 2rem));
+  text-align: start;
+  max-height: min(80dvh, 44rem);
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.3);
+}
+
+.release-notes[open] {
+  animation: release-notes-in 0.18s ease-out;
+}
+
+.release-notes::backdrop {
+  background: rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(2px);
+}
+
+@keyframes release-notes-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem) scale(0.98);
+  }
+}
+
+.release-notes-inner {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
+
+.release-notes-header,
+.release-notes-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 0.75rem;
+  padding-inline: 1.25rem;
+}
+
+.release-notes-header {
+  border-block-end: 1px solid var(--color-border);
+}
+
+.release-notes-header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.release-notes-body {
+  overflow-y: auto;
+  padding-inline: 1.25rem;
+  padding-block: 0.5rem 1rem;
+}
+
+.release + .release {
+  border-block-start: 1px solid var(--color-border);
+}
+
+.release h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: 1rem 0;
+  font-size: 1.0625rem;
+}
+
+.release-date {
+  margin-block: 0.125rem 0;
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+
+.release h4 {
+  margin-block: 0.75rem 0.25rem;
+  font-size: 0.9375rem;
+  color: var(--color-primary);
+}
+
+.release ul {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+.release li + li {
+  margin-block-start: 0.25rem;
+}
+
+.release a,
+.release-notes-footer a {
+  color: var(--color-primary);
+}
+
+.release-notes-footer {
+  border-block-start: 1px solid var(--color-border);
+  justify-content: flex-start;
+  font-size: 0.875rem;
+}
+
+.badge {
+  font-size: 0.75rem;
+  font-weight: 500;
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+  border-radius: 999px;
+  padding-block: 0.125rem;
+  padding-inline: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .release-notes[open] {
+    animation: none;
+  }
 }
