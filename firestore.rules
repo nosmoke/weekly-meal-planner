@@ -120,7 +120,22 @@ service cloud.firestore {
         && s.snacksEnabled is bool
         && s.kosherSeparation is bool
         && isIntBetween(s.defaultDiners, 1, 30)
-        && (!('mealTemplates' in s) || s.mealTemplates is map);
+        && (!('mealTemplates' in s) || validTemplates(s.mealTemplates));
+    }
+
+    // תבניות ארוחה (DESIGN §5.1): לכל סוג ארוחה רשימה של עד 8 משבצות.
+    function validTemplateList(t, key) {
+      return !(key in t) || (t[key] is list && t[key].size() <= 8);
+    }
+
+    function validTemplates(t) {
+      return t is map
+        && t.keys().hasOnly(['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'])
+        && validTemplateList(t, 'breakfast')
+        && validTemplateList(t, 'morningSnack')
+        && validTemplateList(t, 'lunch')
+        && validTemplateList(t, 'afternoonSnack')
+        && validTemplateList(t, 'dinner');
     }
 
     function validPlanner(data) {

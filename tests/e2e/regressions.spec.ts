@@ -86,3 +86,19 @@ test(
     expect(role!.x + role!.width).toBeLessThanOrEqual(card!.x + card!.width)
   },
 )
+
+test(
+  'bug: saving a day recommendation does not blank the app',
+  {
+    tag: ['@bug', '@v0.6.0'],
+  },
+  async ({ page }) => {
+    // נמצא בפיתוח של 0.6.0: אחרי השמירה הימים התעדכנו, רשימת היעדים התרוקנה והמסך קרס
+    await signInToWeek(page, GUY.email, GUY.name)
+    await page.locator('.day.today').getByRole('button', { name: 'המלצה ליום' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'שמירת ההמלצה' }).click()
+    await expect(page.getByRole('dialog')).toBeHidden()
+    await expect(page.locator('.days')).toBeVisible()
+    await expect(todayMeal(page, 'ערב')).not.toContainText('הוספה')
+  },
+)

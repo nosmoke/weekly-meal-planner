@@ -1,0 +1,214 @@
+import type { FoodWithId } from '../data/foods'
+import type {
+  Category,
+  Day,
+  Food,
+  MealItem,
+  MealSlot,
+  MealTemplates,
+  MealType,
+} from '../data/types'
+import { addDays, daysBetween, type ISODate } from '../week/dates'
+
+/**
+ * המלצות מבוססות כללים (DESIGN §5). הכול כאן טהור: אותו קלט ואותו מחולל אקראי
+ * נותנים תמיד אותה תוצאה, ולכן אפשר לבדוק את זה בבדיקות יחידה.
+ */
+
+/** תבניות ברירת מחדל (DESIGN §5.1). */
+export const DEFAULT_MEAL_TEMPLATES: Required<MealTemplates> = {
+  breakfast: [
+    { categories: ['protein', 'dairy'] },
+    { categories: ['carb'] },
+    { categories: ['vegetable', 'fruit'] },
+  ],
+  morningSnack: [{ categories: ['fruit', 'dairy'] }],
+  lunch: [
+    { categories: ['protein'] },
+    { categories: ['carb'] },
+    { categories: ['vegetable'] },
+    { categories: ['vegetable'] },
+  ],
+  afternoonSnack: [{ categories: ['fruit', 'dairy'] }],
+  dinner: [{ categories: ['protein'] }, { categories: ['carb'] }, { categories: ['vegetable'] }],
+}
+
+export const MAX_SLOTS = 8
+
+/** התבנית של ארוחה: מה שנשמר בהגדרות הלוח, ואם אין, ברירת המחדל. */
+export function templateFor(templates: MealTemplates | undefined, mealType: MealType): MealSlot[] {
+  return templates?.[mealType] ?? DEFAULT_MEAL_TEMPLATES[mealType]
+}
+
+/** מחולל מספרים אקראיים בין 0 ל-1. בבדיקות מעבירים מחולל קבוע. */
+export type Rng = () => number
+
+/** מחולל דטרמיניסטי לפי זרע (mulberry32), לבדיקות. */
+export function seededRng(seed: number): Rng {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** כמה ימים אחורה ההיסטוריה משפיעה על ההמלצה. */
+export const HISTORY_DAYS = 14
+
+/** מתי כל מאכל הופיע: foodId -> תאריכים. */
+export type Usage = Map<string, ISODate[]>
+
+/** exclude: ארוחות שממליצים עליהן עכשיו, כדי שהתוכן הישן שלהן לא ייחשב היסטוריה. */
+export function usageFromDays(days: Iterable<Day>, exclude: PlanTarget[] = []): Usage {
+  const skip = new Set(exclude.map(targetKey))
+  const usage: Usage = new Map()
+  for (const day of days) {
+    for (const [mealType, entry] of Object.entries(day.meals)) {
+      if (skip.has(`${day.date}:${mealType}`)) continue
+      for (const item of entry?.items ?? []) {
+        if (!item.foodId) continue
+        const dates = usage.get(item.foodId) ?? []
+        dates.push(day.date)
+        usage.set(item.foodId, dates)
+      }
+    }
+  }
+  return usage
+}
+
+function addUsage(usage: Usage, foodId: string, date: ISODate) {
+  usage.set(foodId, [...(usage.get(foodId) ?? []), date])
+}
+
+/**
+ * ניקוד של מועמד: 1 בסיס. חזרה באותו יום מורידה הרבה, באותו שבוע (עד 3 ימים
+ * לכל כיוון) פחות, ושימוש ב-14 הימים האחרונים קצת, לפי כמה זמן עבר. מועדף מקבל בונוס.
+ */
+export function scoreFood(food: FoodWithId, date: ISODate, usage: Usage): number {
+  let score = food.favorite ? 1.5 : 1
+  for (const used of usage.get(food.id) ?? []) {
+    const distance = Math.abs(daysBetween(used, date))
+    if (distance === 0) score *= 0.05
+    else if (distance <= 3) score *= 0.3
+    else if (distance <= HISTORY_DAYS) score *= 0.5 + (0.5 * distance) / HISTORY_DAYS
+  }
+  return score
+}
+
+function weightedPick<T>(options: { value: T; weight: number }[], rng: Rng): T | undefined {
+  const total = options.reduce((sum, o) => sum + o.weight, 0)
+  if (total <= 0) return undefined
+  let r = rng() * total
+  for (const o of options) {
+    r -= o.weight
+    if (r < 0) return o.value
+  }
+  return options[options.length - 1]?.value
+}
+
+type KosherType = NonNullable<Food['kosherType']>
+
+function kosherOf(food: Pick<Food, 'kosherType'>): KosherType {
+  return food.kosherType ?? 'parve'
+}
+
+function clashes(kind: KosherType, chosen: Set<KosherType>): boolean {
+  return (kind === 'meat' && chosen.has('dairy')) || (kind === 'dairy' && chosen.has('meat'))
+}
+
+export type RecommendInput = {
+  foods: FoodWithId[]
+  mealType: MealType
+  date: ISODate
+  template: MealSlot[]
+  usage: Usage
+  kosherSeparation: boolean
+  rng: Rng
+  /** פריטים נעולים: נשארים, וממלאים משבצת שהקטגוריה שלהם מתאימה לה. */
+  locked?: MealItem[]
+}
+
+/** המלצה לארוחה אחת. מחזירה את הפריטים הנעולים ואחריהם את מה שנבחר. */
+export function recommendMeal(input: RecommendInput): MealItem[] {
+  const { foods, mealType, date, template, usage, kosherSeparation, rng } = input
+  const locked = input.locked ?? []
+  const byId = new Map(foods.map((f) => [f.id, f]))
+  const chosenIds = new Set(locked.flatMap((i) => (i.foodId ? [i.foodId] : [])))
+  const kosher = new Set<KosherType>()
+  for (const item of locked) {
+    const food = item.foodId ? byId.get(item.foodId) : undefined
+    if (food) kosher.add(kosherOf(food))
+  }
+
+  // כל פריט נעול מכסה משבצת אחת שמתאימה לו
+  const coveredBy = new Set<number>()
+  for (const item of locked) {
+    const slot = template.findIndex(
+      (s, i) => !coveredBy.has(i) && s.categories.some((c) => item.categories.includes(c)),
+    )
+    if (slot >= 0) coveredBy.add(slot)
+  }
+
+  const picked: MealItem[] = []
+  template.forEach((slot, index) => {
+    if (coveredBy.has(index)) return
+    const candidates = foods.filter(
+      (f) =>
+        !f.archived &&
+        !chosenIds.has(f.id) &&
+        f.mealTypes.includes(mealType) &&
+        f.categories.some((c: Category) => slot.categories.includes(c)) &&
+        !(kosherSeparation && clashes(kosherOf(f), kosher)),
+    )
+    const food = weightedPick(
+      candidates.map((f) => ({ value: f, weight: scoreFood(f, date, usage) })),
+      rng,
+    )
+    if (!food) return
+    chosenIds.add(food.id)
+    kosher.add(kosherOf(food))
+    picked.push({ foodId: food.id, name: food.name, categories: food.categories })
+  })
+  return [...locked, ...picked]
+}
+
+export type PlanTarget = { date: ISODate; mealType: MealType }
+
+/**
+ * המלצה לכמה ארוחות (יום או שבוע), לפי הסדר. כל בחירה נכנסת להיסטוריה, כדי
+ * שהארוחות הבאות יגוונו ביחס אליה.
+ */
+export function recommendMany(
+  targets: PlanTarget[],
+  base: Omit<RecommendInput, 'mealType' | 'date' | 'template' | 'locked'> & {
+    templates: MealTemplates | undefined
+  },
+): Map<string, MealItem[]> {
+  const usage: Usage = new Map([...base.usage].map(([k, v]) => [k, [...v]]))
+  const result = new Map<string, MealItem[]>()
+  for (const { date, mealType } of targets) {
+    const items = recommendMeal({
+      ...base,
+      usage,
+      date,
+      mealType,
+      template: templateFor(base.templates, mealType),
+    })
+    for (const item of items) if (item.foodId) addUsage(usage, item.foodId, date)
+    result.set(targetKey({ date, mealType }), items)
+  }
+  return result
+}
+
+export function targetKey(t: PlanTarget): string {
+  return `${t.date}:${t.mealType}`
+}
+
+/** טווח ההיסטוריה שצריך לטעון כדי להמליץ על התאריכים האלה. */
+export function historyRange(dates: ISODate[]): { from: ISODate; to: ISODate } {
+  const sorted = [...dates].sort()
+  return { from: addDays(sorted[0], -HISTORY_DAYS), to: addDays(sorted[sorted.length - 1], 3) }
+}

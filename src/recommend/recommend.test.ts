@@ -1,0 +1,205 @@
+import { describe, expect, it } from 'vitest'
+import type { FoodWithId } from '../data/foods'
+import type { Day, Food, MealItem } from '../data/types'
+import {
+  DEFAULT_MEAL_TEMPLATES,
+  recommendMany,
+  recommendMeal,
+  scoreFood,
+  seededRng,
+  targetKey,
+  templateFor,
+  usageFromDays,
+  type RecommendInput,
+} from './recommend'
+
+function food(id: string, name: string, extra: Partial<Food> = {}): FoodWithId {
+  return {
+    id,
+    name,
+    categories: ['protein'],
+    mealTypes: ['lunch', 'dinner'],
+    ...extra,
+  } as FoodWithId
+}
+
+const FOODS: FoodWithId[] = [
+  food('chicken', 'עוף', { kosherType: 'meat' }),
+  food('beef', 'בקר', { kosherType: 'meat' }),
+  food('fish', 'דג', { kosherType: 'parve' }),
+  food('rice', 'אורז', { categories: ['carb'] }),
+  food('pasta', 'פסטה', { categories: ['carb'] }),
+  food('salad', 'סלט', { categories: ['vegetable'] }),
+  food('carrot', 'גזר', { categories: ['vegetable'] }),
+  food('cucumber', 'מלפפון', { categories: ['vegetable'] }),
+  food('cheese', 'גבינה', {
+    categories: ['dairy'],
+    mealTypes: ['breakfast', 'dinner'],
+    kosherType: 'dairy',
+  }),
+  food('bread', 'לחם', { categories: ['carb'], mealTypes: ['breakfast'] }),
+  food('apple', 'תפוח', { categories: ['fruit'], mealTypes: ['breakfast'] }),
+  food('old', 'מאורכב', { archived: true }),
+]
+
+function input(extra: Partial<RecommendInput> = {}): RecommendInput {
+  return {
+    foods: FOODS,
+    mealType: 'dinner',
+    date: '2026-12-08',
+    template: DEFAULT_MEAL_TEMPLATES.dinner,
+    usage: new Map(),
+    kosherSeparation: false,
+    rng: seededRng(1),
+    ...extra,
+  }
+}
+
+const ids = (items: MealItem[]) => items.map((i) => i.foodId)
+
+describe('templateFor', () => {
+  it('uses the saved template and falls back to the default', () => {
+    expect(templateFor(undefined, 'lunch')).toHaveLength(4)
+    expect(templateFor({ lunch: [{ categories: ['fruit'] }] }, 'lunch')).toEqual([
+      { categories: ['fruit'] },
+    ])
+    expect(templateFor({ lunch: [] }, 'dinner')).toBe(DEFAULT_MEAL_TEMPLATES.dinner)
+  })
+})
+
+describe('recommendMeal', () => {
+  it('fills every slot with a matching, active food for the meal', () => {
+    const items = recommendMeal(input())
+    expect(items).toHaveLength(3)
+    const [protein, carb, veg] = items
+    expect(protein.categories).toContain('protein')
+    expect(carb.categories).toContain('carb')
+    expect(veg.categories).toContain('vegetable')
+    expect(ids(items)).not.toContain('old')
+    // לחם מתאים רק לבוקר
+    expect(ids(items)).not.toContain('bread')
+  })
+
+  it('accepts any of the slot categories', () => {
+    const items = recommendMeal(
+      input({ mealType: 'breakfast', template: DEFAULT_MEAL_TEMPLATES.breakfast }),
+    )
+    expect(ids(items)).toEqual(['cheese', 'bread', 'apple'])
+  })
+
+  it('never repeats a food within the meal', () => {
+    const items = recommendMeal(
+      input({ template: DEFAULT_MEAL_TEMPLATES.lunch, mealType: 'lunch' }),
+    )
+    expect(new Set(ids(items)).size).toBe(items.length)
+  })
+
+  it('is deterministic for the same random seed', () => {
+    expect(recommendMeal(input({ rng: seededRng(7) }))).toEqual(
+      recommendMeal(input({ rng: seededRng(7) })),
+    )
+  })
+
+  it('skips a slot when nothing fits', () => {
+    const items = recommendMeal(input({ template: [{ categories: ['fat'] }] }))
+    expect(items).toEqual([])
+  })
+
+  it('keeps locked items and fills only the other slots', () => {
+    const locked: MealItem[] = [
+      { foodId: 'fish', name: 'דג', categories: ['protein'] },
+      { name: 'סלט של אמא', categories: ['vegetable'] },
+    ]
+    const items = recommendMeal(input({ locked }))
+    expect(items.slice(0, 2)).toEqual(locked)
+    expect(items).toHaveLength(3)
+    expect(items[2].categories).toContain('carb')
+  })
+
+  it('keeps meat and dairy apart when kosher separation is on', () => {
+    const template = [{ categories: ['protein' as const] }, { categories: ['dairy' as const] }]
+    for (let seed = 0; seed < 30; seed++) {
+      const items = recommendMeal(input({ template, kosherSeparation: true, rng: seededRng(seed) }))
+      const hasMeat = ids(items).some((id) => id === 'chicken' || id === 'beef')
+      expect(hasMeat && ids(items).includes('cheese')).toBe(false)
+    }
+    // נעול בשרי: אין חלבי
+    const items = recommendMeal(
+      input({
+        template,
+        kosherSeparation: true,
+        locked: [{ foodId: 'beef', name: 'בקר', categories: ['protein'] }],
+      }),
+    )
+    expect(ids(items)).toEqual(['beef'])
+  })
+
+  it('allows meat and dairy together when separation is off', () => {
+    const template = [{ categories: ['protein' as const] }, { categories: ['dairy' as const] }]
+    const items = recommendMeal(
+      input({ template, locked: [{ foodId: 'beef', name: 'בקר', categories: ['protein'] }] }),
+    )
+    expect(ids(items)).toEqual(['beef', 'cheese'])
+  })
+})
+
+describe('scoreFood', () => {
+  const chicken = FOODS[0]
+  const usage = (dates: string[]) => new Map([['chicken', dates]])
+
+  it('penalizes the same day most, then the same week, then recent days', () => {
+    const fresh = scoreFood(chicken, '2026-12-08', new Map())
+    const sameDay = scoreFood(chicken, '2026-12-08', usage(['2026-12-08']))
+    const sameWeek = scoreFood(chicken, '2026-12-08', usage(['2026-12-06']))
+    const lastWeek = scoreFood(chicken, '2026-12-08', usage(['2026-12-01']))
+    const longAgo = scoreFood(chicken, '2026-12-08', usage(['2026-11-01']))
+    expect(sameDay).toBeLessThan(sameWeek)
+    expect(sameWeek).toBeLessThan(lastWeek)
+    expect(lastWeek).toBeLessThan(fresh)
+    expect(longAgo).toBe(fresh)
+  })
+
+  it('gives favorites a bonus', () => {
+    expect(scoreFood({ ...chicken, favorite: true }, '2026-12-08', new Map())).toBeGreaterThan(
+      scoreFood(chicken, '2026-12-08', new Map()),
+    )
+  })
+})
+
+describe('recommendMany', () => {
+  it('varies proteins across a week using its own picks as history', () => {
+    const dates = ['2026-12-06', '2026-12-07', '2026-12-08']
+    const plan = recommendMany(
+      dates.map((date) => ({ date, mealType: 'dinner' as const })),
+      {
+        foods: FOODS,
+        usage: new Map(),
+        kosherSeparation: false,
+        rng: seededRng(3),
+        templates: undefined,
+      },
+    )
+    const proteins = dates.map(
+      (date) => plan.get(targetKey({ date, mealType: 'dinner' }))![0].foodId,
+    )
+    // שלושה חלבונים במאגר ושלושה ימים: בדרך כלל שונים, ותמיד לא אותו אחד שלוש פעמים
+    expect(new Set(proteins).size).toBeGreaterThan(1)
+  })
+
+  it('reads history from saved days', () => {
+    const day: Day = {
+      date: '2026-12-07',
+      meals: {
+        dinner: {
+          items: [
+            { foodId: 'chicken', name: 'עוף', categories: ['protein'] },
+            { name: 'חופשי', categories: ['other'] },
+          ],
+          diners: 2,
+          source: 'manual',
+        },
+      },
+    } as Day
+    expect(usageFromDays([day])).toEqual(new Map([['chicken', ['2026-12-07']]]))
+  })
+})

@@ -1,9 +1,17 @@
 import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { saveMeal } from '../data/days'
 import type { FoodWithId } from '../data/foods'
-import { LIMITS, type MealEntry, type MealItem, type MealType } from '../data/types'
+import {
+  LIMITS,
+  type MealEntry,
+  type MealItem,
+  type MealTemplates,
+  type MealType,
+} from '../data/types'
 import { he } from '../i18n/he'
 import type { ISODate } from '../week/dates'
+import { loadUsage } from '../recommend/history'
+import { recommendMeal, templateFor, type Usage } from '../recommend/recommend'
 import { formatDayTitle } from '../week/format'
 import { suggestFoods, withCurrentFood } from '../week/meals'
 import { Modal } from './Modal'
@@ -16,6 +24,8 @@ type Props = {
   entry?: MealEntry
   foods: FoodWithId[]
   defaultDiners: number
+  templates?: MealTemplates
+  kosherSeparation: boolean
   onClose: () => void
 }
 
@@ -30,6 +40,8 @@ export function MealEditor({
   entry,
   foods,
   defaultDiners,
+  templates,
+  kosherSeparation,
   onClose,
 }: Props) {
   const [items, setItems] = useState<MealItem[]>(() => withCurrentFood(entry?.items ?? [], foods))
@@ -38,6 +50,12 @@ export function MealEditor({
   const [search, setSearch] = useState('')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
+  // המלצה (DESIGN §5.3): פריטים נעולים נשארים בהגרלה מחדש
+  const [locked, setLocked] = useState<Set<string>>(() => new Set())
+  const [usage, setUsage] = useState<Usage>()
+  const [recommending, setRecommending] = useState(false)
+  const [recommended, setRecommended] = useState(false)
+  const [noMatch, setNoMatch] = useState(false)
 
   const suggestions = useMemo(() => {
     if (!search.trim()) return []
@@ -85,6 +103,44 @@ export function MealEditor({
     )
   }
 
+  const itemKey = (item: MealItem) => item.foodId ?? `free:${item.name}`
+
+  const toggleLock = (item: MealItem) =>
+    setLocked((set) => {
+      const next = new Set(set)
+      if (next.has(itemKey(item))) next.delete(itemKey(item))
+      else next.add(itemKey(item))
+      return next
+    })
+
+  const recommend = async () => {
+    setRecommending(true)
+    setFailed(false)
+    try {
+      const history = usage ?? (await loadUsage(plannerId, [{ date, mealType }]))
+      setUsage(history)
+      const keep = items.filter((i) => locked.has(itemKey(i)))
+      const next = recommendMeal({
+        foods,
+        mealType,
+        date,
+        template: templateFor(templates, mealType),
+        usage: history,
+        kosherSeparation,
+        rng: Math.random,
+        locked: keep,
+      })
+      setItems(next)
+      setNoMatch(next.length === keep.length)
+      setRecommended(true)
+    } catch (error) {
+      console.error(error)
+      setFailed(true)
+    } finally {
+      setRecommending(false)
+    }
+  }
+
   const persist = async (next: MealEntry | null) => {
     setBusy(true)
     setFailed(false)
@@ -111,7 +167,7 @@ export function MealEditor({
     void persist({
       items,
       diners: dinersNumber,
-      source: entry?.source ?? 'manual',
+      source: recommended ? 'recommended' : (entry?.source ?? 'manual'),
       ...(trimmedNote ? { note: trimmedNote } : {}),
       ...(entry?.serveTime ? { serveTime: entry.serveTime } : {}),
     })
@@ -152,7 +208,22 @@ export function MealEditor({
       <form id="meal-editor" className="form" onSubmit={handleSubmit}>
         <fieldset disabled={busy}>
           <div className="field">
-            <span>{he.mealEditor.items}</span>
+            <div className="field-title-row">
+              <span>{he.mealEditor.items}</span>
+              <button
+                type="button"
+                className="button-secondary small"
+                disabled={recommending}
+                onClick={recommend}
+              >
+                {recommending
+                  ? he.mealEditor.recommending
+                  : items.length === 0
+                    ? he.mealEditor.recommend
+                    : he.mealEditor.reroll}
+              </button>
+            </div>
+            {noMatch && <p className="muted small">{he.mealEditor.noMatch}</p>}
             {items.length === 0 ? (
               <p className="muted small">{he.mealEditor.noItems}</p>
             ) : (
@@ -176,6 +247,18 @@ export function MealEditor({
                         onChange={(e) => setServings(index, e.target.value)}
                       />
                     </label>
+                    <button
+                      type="button"
+                      className={
+                        locked.has(itemKey(item)) ? 'icon-button lock on' : 'icon-button lock'
+                      }
+                      aria-label={he.mealEditor.lock(item.name)}
+                      aria-pressed={locked.has(itemKey(item))}
+                      title={he.mealEditor.lockHint}
+                      onClick={() => toggleLock(item)}
+                    >
+                      {locked.has(itemKey(item)) ? '🔒' : '🔓'}
+                    </button>
                     <button
                       type="button"
                       className="icon-button"
