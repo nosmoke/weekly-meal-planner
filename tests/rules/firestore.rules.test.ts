@@ -588,6 +588,121 @@ describe('sharing: invites', () => {
   })
 })
 
+describe('sharing: invited users who are not on the allowlist', () => {
+  // ארין לא ברשימת המורשים. הזמנה ללוח מכניסה אותה, רק יחד עם ההצטרפות.
+  const erin = { uid: 'erin', email: 'erin@example.com' }
+
+  beforeEach(async () => {
+    await seedPlanner(env, 'p1', { alice: 'owner' })
+  })
+
+  async function seedInvite(email: string, status = 'pending', role = 'editor') {
+    await seed(env, (db) =>
+      setDoc(doc(db, 'planners', 'p1', 'invites', email), {
+        plannerName: 'לוח',
+        email,
+        role,
+        invitedBy: alice.uid,
+        invitedByName: 'Alice',
+        status,
+        createdAt: Timestamp.now(),
+        updatedAt: Timestamp.now(),
+      }),
+    )
+  }
+
+  function firstJoin(
+    options: { allowlist?: boolean; plannerId?: string; join?: boolean; profile?: boolean } = {},
+  ) {
+    const { allowlist = true, plannerId = 'p1', join = true, profile = true } = options
+    const db = as(env, erin)
+    const batch = writeBatch(db)
+    if (join) {
+      batch.update(
+        doc(db, 'planners', 'p1'),
+        new FieldPath('members', erin.uid),
+        'editor',
+        'memberIds',
+        arrayUnion(erin.uid),
+        new FieldPath('memberInfo', erin.uid),
+        { displayName: 'Erin', email: erin.email },
+        'updatedAt',
+        serverTimestamp(),
+      )
+      batch.update(doc(db, 'planners', 'p1', 'invites', erin.email), {
+        status: 'accepted',
+        updatedAt: serverTimestamp(),
+      })
+    }
+    if (allowlist) {
+      batch.set(doc(db, 'allowedUsers', erin.email), {
+        invitedTo: plannerId,
+        addedAt: serverTimestamp(),
+      })
+    }
+    if (profile) {
+      batch.set(doc(db, 'users', erin.uid), {
+        displayName: 'Erin',
+        email: erin.email,
+        defaultPlannerId: 'p1',
+        preferences: { theme: 'system' },
+        createdAt: serverTimestamp(),
+      })
+    }
+    return batch.commit()
+  }
+
+  it('lets them read their own invite before they are allowed', async () => {
+    await seedInvite(erin.email)
+    await assertSucceeds(getDoc(doc(as(env, erin), 'planners', 'p1', 'invites', erin.email)))
+    await assertFails(getDoc(doc(as(env, erin), 'planners', 'p1')))
+  })
+
+  it('lets them join and enter the allowlist in one write', async () => {
+    await seedInvite(erin.email)
+    await assertSucceeds(firstJoin())
+    await assertSucceeds(getDoc(doc(as(env, erin), 'planners', 'p1')))
+    // מעכשיו הם מורשים לכל דבר, גם ליצור לוח משלהם
+    await assertSucceeds(setDoc(doc(as(env, erin), 'planners', 'own'), newPlanner(erin)))
+  })
+
+  it('blocks entering the allowlist without a pending invite', async () => {
+    await assertFails(firstJoin())
+    await seedInvite(erin.email, 'accepted')
+    await assertFails(firstJoin())
+  })
+
+  it('blocks entering the allowlist without joining in the same write', async () => {
+    await seedInvite(erin.email)
+    await assertFails(firstJoin({ join: false, profile: false }))
+    await assertFails(firstJoin({ plannerId: 'other' }))
+  })
+
+  it('blocks joining without entering the allowlist', async () => {
+    await seedInvite(erin.email)
+    await assertFails(firstJoin({ allowlist: false, profile: false }))
+  })
+
+  it("blocks adding someone else's email to the allowlist", async () => {
+    await seedInvite(erin.email)
+    await assertFails(
+      setDoc(doc(as(env, erin), 'allowedUsers', 'someone@example.com'), {
+        invitedTo: 'p1',
+        addedAt: serverTimestamp(),
+      }),
+    )
+  })
+
+  it('cannot change or remove an allowlist entry from the app', async () => {
+    await seedInvite(erin.email)
+    await assertSucceeds(firstJoin())
+    await assertFails(deleteDoc(doc(as(env, erin), 'allowedUsers', erin.email)))
+    await assertFails(
+      updateDoc(doc(as(env, erin), 'allowedUsers', erin.email), { addedAt: serverTimestamp() }),
+    )
+  })
+})
+
 describe('default deny', () => {
   it('blocks unknown collections', async () => {
     await assertFails(setDoc(doc(as(env, alice), 'anything', 'x'), { a: 1 }))

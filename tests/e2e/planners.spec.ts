@@ -1,0 +1,60 @@
+import { expect, test } from '@playwright/test'
+import { createPlanner, goTo, GUY, resetEmulators, signInToWeek } from './helpers'
+
+// v0.2.0: לוחות והגדרות לוח
+
+test.beforeEach(resetEmulators)
+
+test('creates more planners and switches between them', { tag: '@v0.2.0' }, async ({ page }) => {
+  await signInToWeek(page, GUY.email, GUY.name)
+  await createPlanner(page, 'ההורים', false)
+
+  // הלוח החדש הופך לפעיל, עם מאגר ריק
+  const select = page.getByRole('combobox', { name: 'לוח' })
+  await expect(select.locator('option:checked')).toHaveText('ההורים')
+  await goTo(page, '#/foods')
+  await expect(page.getByText('המאגר של הלוח הזה ריק.')).toBeVisible()
+
+  // מעבר חזרה מהתפריט העליון
+  const first = await select.locator('option', { hasText: 'הלוח שלי' }).getAttribute('value')
+  await select.selectOption(first!)
+  await expect(page.locator('.days')).toBeVisible()
+  await goTo(page, '#/foods')
+  await expect(page.getByText('62 מאכלים')).toBeVisible()
+})
+
+test(
+  'changes planner name, week start and default diners',
+  { tag: '@v0.2.0' },
+  async ({ page }) => {
+    await signInToWeek(page, GUY.email, GUY.name)
+    await goTo(page, '#/settings')
+    const card = page.locator('section', {
+      has: page.getByRole('heading', { name: 'הגדרות הלוח' }),
+    })
+    await card.getByLabel('שם הלוח').fill('הבית שלנו')
+    await card.getByLabel('השבוע מתחיל ביום').selectOption({ label: 'שבת' })
+    await card.getByLabel('מספר סועדים ברירת מחדל').fill('4')
+    await card.getByRole('button', { name: 'שמירה' }).click()
+    await expect(card.getByText('נשמר')).toBeVisible()
+
+    await expect(page.getByRole('combobox', { name: 'לוח' }).locator('option:checked')).toHaveText(
+      'הבית שלנו',
+    )
+    await goTo(page, '#/')
+    await expect(page.locator('.day h3').first()).toContainText('שבת')
+    await page.locator('.day.today .meal-row').filter({ hasText: 'ערב' }).click()
+    await expect(page.getByLabel('סועדים')).toHaveValue('4')
+  },
+)
+
+test('validates planner settings', { tag: '@v0.2.0' }, async ({ page }) => {
+  await signInToWeek(page, GUY.email, GUY.name)
+  await goTo(page, '#/settings')
+  const card = page.locator('section', { has: page.getByRole('heading', { name: 'הגדרות הלוח' }) })
+  await card.getByLabel('שם הלוח').fill('')
+  await expect(card.getByText(/שם הלוח צריך להכיל/)).toBeVisible()
+  await card.getByLabel('שם הלוח').fill('בית')
+  await card.getByLabel('מספר סועדים ברירת מחדל').fill('99')
+  await expect(card.getByText(/מספר הסועדים צריך להיות/)).toBeVisible()
+})

@@ -5,5 +5,6 @@
 - משימה שהושלמה מסומנת ☑ ב-`docs/ROADMAP.md` באותו PR.
 - ממשק המשתמש בעברית ו-RTL. כל המחרוזות ב-`src/i18n/he.ts`.
 - שינוי ב-`firestore.rules` מגיע עם בדיקות כללים מול ה-Emulator.
+- כל פיצ'ר חדש מגיע עם בדיקות מקצה לקצה ב-`tests/e2e/`, וכל באג שמתוקן מקבל בדיקת רגרסיה ב-`tests/e2e/regressions.spec.ts`, באותו PR ועם תגית הגרסה (`docs/DESIGN.md` §12). לפני PR מריצים `npm run test:e2e`.
 - שמות בקוד (משתנים, קבצים, שדות ב-Firestore) באנגלית.
 - PR שמשנה התנהגות מוסיף שורה ל-`CHANGELOG.md` תחת `Unreleased`. פריסה לאתר רק דרך שחרור גרסה מתויגת (`docs/DESIGN.md` §10).

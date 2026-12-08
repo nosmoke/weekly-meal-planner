@@ -222,6 +222,7 @@ function InviteManager({ uid, displayName, planner, memberEmails }: InviteManage
             <label className="field">
               <span>{he.sharing.role}</span>
               <select
+                aria-label={he.sharing.role}
                 value={inviteRole}
                 onChange={(e) => setInviteRole(e.target.value as Invite['role'])}
               >
