@@ -66,6 +66,8 @@
 
 ה-`firebaseConfig` של אפליקציית ה-Web נשמר בקובץ `src/firebase/config.ts` בריפו. הוא לא סוד: הוא מזהה את הפרויקט בלבד. האבטחה נשענת על Security Rules ועל רשימת הדומיינים המורשים ב-Authentication (`nosmoke.github.io` ו-`localhost`).
 
+ההתחברות נעשית עם `signInWithPopup` בלבד. `signInWithRedirect` לא עובד בדפדפנים שחוסמים אחסון צד שלישי (Safari ועוד) כשהאתר לא מתארח ב-Firebase Hosting ([הסבר של Firebase](https://firebase.google.com/docs/auth/web/redirect-best-practices)).
+
 ## 4. מודל נתונים (Firestore)
 
 ```
@@ -383,7 +385,7 @@ function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
 ### תחתית העמוד
 
 - רכיב `Footer` שמופיע בכל המסכים, כולל מסך הכניסה.
-- הטקסט: `נבנה על ידי גיא הראל-עילם · גרסה 0.3.0`, והוא כולו קישור ל-`https://github.com/nosmoke/weekly-meal-planner/releases/tag/v0.3.0`.
+- הטקסט: `נבנה על ידי גיא הראל-עילם · גרסה 0.3.0`. לחיצה עליו פותחת חלונית "מה חדש" בתוך האתר (`<dialog>`), עם ה-release notes של כל הגרסאות מתוך `CHANGELOG.md`, והגרסה הנוכחית מסומנת. הקובץ נכלל ב-build (`?raw`), ולכן החלונית תמיד תואמת לגרסה שנפרסה ולא דורשת פנייה לגיטהאב. בתחתית החלונית יש קישור לרשימת הגרסאות בגיטהאב.
 - מספר הגרסה מוזרק בזמן build מתוך `package.json` (Vite `define`, למשל `__APP_VERSION__`), ולכן תמיד תואם לגרסה שנפרסה. בפיתוח מקומי מוצג `dev` במקום מספר.
 - שם הקרדיט נשמר כקבוע אחד בקוד (`src/config/credits.ts`), כדי שיהיה קל לשנות אותו.
 
