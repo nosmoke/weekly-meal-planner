@@ -1,10 +1,12 @@
 import { he } from '../i18n/he'
-import { THEME_PREFERENCES } from '../theme/theme'
-import { useTheme } from '../theme/useTheme'
+import { THEME_PREFERENCES, type ThemePreference } from '../theme/theme'
 
-export function ThemeToggle() {
-  const { preference, setPreference } = useTheme()
+type Props = {
+  value: ThemePreference
+  onChange: (pref: ThemePreference) => void
+}
 
+export function ThemeToggle({ value, onChange }: Props) {
   return (
     <div className="theme-toggle" role="radiogroup" aria-label={he.theme.label}>
       {THEME_PREFERENCES.map((pref) => (
@@ -12,9 +14,9 @@ export function ThemeToggle() {
           key={pref}
           type="button"
           role="radio"
-          aria-checked={preference === pref}
-          className={preference === pref ? 'active' : undefined}
-          onClick={() => setPreference(pref)}
+          aria-checked={value === pref}
+          className={value === pref ? 'active' : undefined}
+          onClick={() => onChange(pref)}
         >
           {he.theme[pref]}
         </button>

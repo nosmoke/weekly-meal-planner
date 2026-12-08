@@ -56,6 +56,11 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm run test:rules
       - run: npm run build
 
       - uses: actions/configure-pages@v6
