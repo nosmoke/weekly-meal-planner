@@ -14,7 +14,7 @@ describe('parseHash', () => {
   })
 
   it('round-trips with routeHref', () => {
-    for (const route of ['home', 'planners', 'settings'] as const) {
+    for (const route of ['home', 'foods', 'planners', 'settings'] as const) {
       expect(parseHash(routeHref(route))).toBe(route)
     }
   })

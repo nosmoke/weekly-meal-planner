@@ -283,6 +283,36 @@ describe('planner subcollections', () => {
     await assertFails(getDoc(doc(as(env, mallory), 'planners/p1/foods/f1')))
   })
 
+  it('validates food fields', async () => {
+    const db = as(env, bob)
+    const ref = doc(db, 'planners/p1/foods/f2')
+    await assertFails(setDoc(ref, { ...food(bob.uid), categories: ['candy'] }))
+    await assertFails(setDoc(ref, { ...food(bob.uid), categories: [] }))
+    await assertFails(setDoc(ref, { ...food(bob.uid), mealTypes: ['brunch'] }))
+    await assertFails(setDoc(ref, { ...food(bob.uid), kosherType: 'kosher' }))
+    await assertFails(setDoc(ref, { ...food(bob.uid), name: 'x'.repeat(101) }))
+    await assertFails(setDoc(ref, { ...food(bob.uid), price: 3 }))
+    await assertSucceeds(
+      setDoc(ref, { ...food(bob.uid), kosherType: 'meat', favorite: true, archived: false }),
+    )
+  })
+
+  it('keeps createdAt fixed on update', async () => {
+    const ref = doc(as(env, bob), 'planners/p1/foods/f3')
+    await setDoc(ref, food(bob.uid))
+    await assertSucceeds(
+      updateDoc(ref, { favorite: true, updatedAt: serverTimestamp(), updatedBy: bob.uid }),
+    )
+    await assertFails(
+      updateDoc(ref, {
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        updatedBy: bob.uid,
+      }),
+    )
+    await assertFails(updateDoc(ref, { favorite: false }))
+  })
+
   it('requires updatedBy to be the writer', async () => {
     await assertFails(setDoc(doc(as(env, bob), 'planners/p1/foods/f1'), food(alice.uid)))
   })

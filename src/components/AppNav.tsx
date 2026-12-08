@@ -9,7 +9,7 @@ type Props = {
   onSelectPlanner: (plannerId: string) => void
 }
 
-const NAV: Route[] = ['home', 'planners', 'settings']
+const NAV: Route[] = ['home', 'foods', 'planners', 'settings']
 
 export function AppNav({ route, planners, currentPlannerId, onSelectPlanner }: Props) {
   return (

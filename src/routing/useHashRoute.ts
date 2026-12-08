@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 
 /** ניתוב לפי hash (#/settings), כי GitHub Pages לא תומך בניתוב SPA (DESIGN §3). */
-export type Route = 'home' | 'planners' | 'settings'
+export type Route = 'home' | 'foods' | 'planners' | 'settings'
 
 const ROUTES: Record<string, Route> = {
   '': 'home',
   '/': 'home',
+  '/foods': 'foods',
   '/planners': 'planners',
   '/settings': 'settings',
 }

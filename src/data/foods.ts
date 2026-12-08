@@ -1,0 +1,143 @@
+import {
+  collection,
+  doc,
+  getDocs,
+  onSnapshot,
+  serverTimestamp,
+  updateDoc,
+  writeBatch,
+  type WriteBatch,
+} from 'firebase/firestore'
+import { getDb } from '../firebase/app'
+import type { DuplicateMode, FoodFields, ImportPlan } from '../foods/exchange'
+import { SEED_FOODS } from '../foods/seed'
+import type { Food } from './types'
+
+export type FoodWithId = Food & { id: string }
+
+/** Firestore מגביל batch ל-500 כתיבות. */
+const BATCH_LIMIT = 400
+
+function foodsCollection(plannerId: string) {
+  return collection(getDb(), 'planners', plannerId, 'foods')
+}
+
+export function subscribeFoods(
+  plannerId: string,
+  onChange: (foods: FoodWithId[]) => void,
+  onError: (error: Error) => void,
+): () => void {
+  return onSnapshot(
+    foodsCollection(plannerId),
+    (snapshot) =>
+      onChange(
+        snapshot.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Food) }))
+          .sort((a, b) => a.name.localeCompare(b.name, 'he')),
+      ),
+    onError,
+  )
+}
+
+function systemFields(uid: string) {
+  return { updatedAt: serverTimestamp(), updatedBy: uid }
+}
+
+/** כותב רשימת פעולות ב-batches של עד BATCH_LIMIT. */
+async function inBatches<T>(
+  items: T[],
+  write: (batch: WriteBatch, item: T) => void,
+): Promise<void> {
+  for (let i = 0; i < items.length; i += BATCH_LIMIT) {
+    const batch = writeBatch(getDb())
+    for (const item of items.slice(i, i + BATCH_LIMIT)) write(batch, item)
+    await batch.commit()
+  }
+}
+
+export async function addFoods(plannerId: string, uid: string, foods: FoodFields[]) {
+  await inBatches(foods, (batch, food) => {
+    batch.set(doc(foodsCollection(plannerId)), {
+      ...food,
+      createdAt: serverTimestamp(),
+      ...systemFields(uid),
+    })
+  })
+}
+
+export async function seedFoods(plannerId: string, uid: string) {
+  await addFoods(plannerId, uid, SEED_FOODS)
+}
+
+export async function addFood(plannerId: string, uid: string, food: FoodFields) {
+  await addFoods(plannerId, uid, [food])
+}
+
+/** מחליף את כל השדות הניתנים לעריכה, ושומר את createdAt. */
+export async function saveFood(
+  plannerId: string,
+  uid: string,
+  foodId: string,
+  food: FoodFields,
+  previous: FoodWithId,
+) {
+  const batch = writeBatch(getDb())
+  batch.set(doc(foodsCollection(plannerId), foodId), {
+    ...food,
+    createdAt: previous.createdAt,
+    ...systemFields(uid),
+  })
+  await batch.commit()
+}
+
+export async function patchFood(
+  plannerId: string,
+  uid: string,
+  foodId: string,
+  changes: Partial<Pick<Food, 'favorite' | 'archived'>>,
+) {
+  await updateDoc(doc(foodsCollection(plannerId), foodId), { ...changes, ...systemFields(uid) })
+}
+
+/** מבצע תוכנית ייבוא: מוסיף חדשים, ומטפל בכפילויות לפי הבחירה. */
+export async function applyImport(
+  plannerId: string,
+  uid: string,
+  plan: ImportPlan,
+  mode: DuplicateMode,
+  existing: FoodWithId[],
+): Promise<{ added: number; replaced: number; skipped: number }> {
+  const byId = new Map(existing.map((f) => [f.id, f]))
+  type Op = { kind: 'add'; food: FoodFields } | { kind: 'replace'; id: string; food: FoodFields }
+  const ops: Op[] = plan.fresh.map((food) => ({ kind: 'add', food }))
+  for (const dup of plan.duplicates) {
+    if (mode === 'add') ops.push({ kind: 'add', food: dup.food })
+    if (mode === 'replace') ops.push({ kind: 'replace', id: dup.existingId, food: dup.food })
+  }
+  await inBatches(ops, (batch, op) => {
+    if (op.kind === 'add') {
+      batch.set(doc(foodsCollection(plannerId)), {
+        ...op.food,
+        createdAt: serverTimestamp(),
+        ...systemFields(uid),
+      })
+    } else {
+      batch.set(doc(foodsCollection(plannerId), op.id), {
+        ...op.food,
+        createdAt: byId.get(op.id)?.createdAt ?? serverTimestamp(),
+        ...systemFields(uid),
+      })
+    }
+  })
+  return {
+    added: plan.fresh.length + (mode === 'add' ? plan.duplicates.length : 0),
+    replaced: mode === 'replace' ? plan.duplicates.length : 0,
+    skipped: mode === 'skip' ? plan.duplicates.length : 0,
+  }
+}
+
+/** קריאה חד-פעמית של מאכלים מלוח אחר, להעתקה. */
+export async function loadFoodsOnce(plannerId: string): Promise<FoodWithId[]> {
+  const snapshot = await getDocs(foodsCollection(plannerId))
+  return snapshot.docs.map((d) => ({ id: d.id, ...(d.data() as Food) }))
+}

@@ -1,0 +1,264 @@
+import { useEffect, useMemo, useState } from 'react'
+import { patchFood, seedFoods, subscribeFoods, type FoodWithId } from '../data/foods'
+import { CATEGORIES, SNACK_MEAL_TYPES, type PlannerWithId, type Role } from '../data/types'
+import { toExportFile } from '../foods/exchange'
+import { EMPTY_FILTER, filterFoods, type FoodFilter } from '../foods/filter'
+import { he } from '../i18n/he'
+import { FoodEditor } from './FoodEditor'
+import { FoodImportDialog } from './FoodImportDialog'
+
+type Props = {
+  uid: string
+  planner: PlannerWithId
+  role: Role
+  planners: PlannerWithId[]
+}
+
+type Editing = { kind: 'new' } | { kind: 'edit'; food: FoodWithId }
+
+function downloadJson(data: unknown, filename: string) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+export function FoodsScreen({ uid, planner, role, planners }: Props) {
+  const canEdit = role !== 'viewer'
+  const snacksEnabled = planner.settings.snacksEnabled
+  const [foods, setFoods] = useState<FoodWithId[]>()
+  const [error, setError] = useState(false)
+  const [filter, setFilter] = useState<FoodFilter>(EMPTY_FILTER)
+  const [editing, setEditing] = useState<Editing>()
+  const [importing, setImporting] = useState<'file' | 'planner'>()
+  const [seeding, setSeeding] = useState(false)
+
+  useEffect(
+    () =>
+      subscribeFoods(planner.id, setFoods, (e) => {
+        console.error(e)
+        setError(true)
+      }),
+    [planner.id],
+  )
+
+  const visible = useMemo(() => (foods ? filterFoods(foods, filter) : []), [foods, filter])
+  const activeCount = foods?.filter((f) => !f.archived).length ?? 0
+
+  const update = (changes: Partial<FoodFilter>) => setFilter((f) => ({ ...f, ...changes }))
+
+  const handleExport = () => {
+    if (!foods) return
+    const date = new Date().toISOString().slice(0, 10)
+    downloadJson(toExportFile(foods, planner.name), `foods-${date}.json`)
+  }
+
+  const handleSeed = async () => {
+    setSeeding(true)
+    try {
+      await seedFoods(planner.id, uid)
+    } catch (e) {
+      console.error(e)
+      setError(true)
+    } finally {
+      setSeeding(false)
+    }
+  }
+
+  const toggleFavorite = (food: FoodWithId) =>
+    patchFood(planner.id, uid, food.id, { favorite: !food.favorite }).catch((e) => {
+      console.error(e)
+      setError(true)
+    })
+
+  return (
+    <section className="card">
+      <div className="card-title-row">
+        <h2>{he.foods.title}</h2>
+        <div className="toolbar">
+          {canEdit && (
+            <button
+              type="button"
+              className="button-primary"
+              onClick={() => setEditing({ kind: 'new' })}
+            >
+              {he.foods.add}
+            </button>
+          )}
+          <details className="menu">
+            <summary className="button-secondary">{he.foods.more}</summary>
+            <div
+              className="menu-items"
+              onClick={(e) => {
+                // סגירת התפריט אחרי בחירה
+                const details = e.currentTarget.closest('details')
+                if (details) details.open = false
+              }}
+            >
+              <button type="button" onClick={handleExport} disabled={!foods?.length}>
+                {he.foods.exportFile}
+              </button>
+              {canEdit && (
+                <>
+                  <button type="button" onClick={() => setImporting('file')}>
+                    {he.foods.importFile}
+                  </button>
+                  <button type="button" onClick={() => setImporting('planner')}>
+                    {he.foods.copyFromPlanner}
+                  </button>
+                </>
+              )}
+            </div>
+          </details>
+        </div>
+      </div>
+
+      {!canEdit && <p className="notice-inline">{he.foods.viewerNotice}</p>}
+      {error && (
+        <p className="error" role="alert">
+          {he.foods.error}
+        </p>
+      )}
+
+      {!foods && <p className="notice">{he.loading}</p>}
+
+      {foods && foods.length === 0 && (
+        <div className="empty-state">
+          <p>{he.foods.empty}</p>
+          {canEdit && (
+            <button
+              type="button"
+              className="button-primary"
+              onClick={handleSeed}
+              disabled={seeding}
+            >
+              {seeding ? he.foods.loadingSeed : he.foods.loadSeed}
+            </button>
+          )}
+        </div>
+      )}
+
+      {foods && foods.length > 0 && (
+        <>
+          <div className="filters">
+            <input
+              type="search"
+              value={filter.search}
+              placeholder={he.foods.search}
+              aria-label={he.foods.search}
+              onChange={(e) => update({ search: e.target.value })}
+            />
+            <div className="chip-row" role="group" aria-label={he.foodEditor.categories}>
+              {(['all', ...CATEGORIES] as const).map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  className={filter.category === c ? 'chip selected' : 'chip'}
+                  aria-pressed={filter.category === c}
+                  onClick={() => update({ category: c })}
+                >
+                  {c === 'all' ? he.foods.all : he.categories[c]}
+                </button>
+              ))}
+            </div>
+            <div className="chip-row">
+              <button
+                type="button"
+                className={filter.favoritesOnly ? 'chip selected' : 'chip'}
+                aria-pressed={filter.favoritesOnly}
+                onClick={() => update({ favoritesOnly: !filter.favoritesOnly })}
+              >
+                ★ {he.foods.favoritesOnly}
+              </button>
+              <button
+                type="button"
+                className={filter.showArchived ? 'chip selected' : 'chip'}
+                aria-pressed={filter.showArchived}
+                onClick={() => update({ showArchived: !filter.showArchived })}
+              >
+                {he.foods.showArchived}
+              </button>
+            </div>
+          </div>
+
+          <p className="muted small">
+            {filter.showArchived
+              ? he.foods.count(visible.length, foods.length - activeCount)
+              : he.foods.count(visible.length, activeCount)}
+          </p>
+
+          {visible.length === 0 ? (
+            <p className="notice">{he.foods.noResults}</p>
+          ) : (
+            <ul className="food-list">
+              {visible.map((food) => (
+                <li key={food.id}>
+                  <button
+                    type="button"
+                    className={food.favorite ? 'star on' : 'star'}
+                    aria-pressed={Boolean(food.favorite)}
+                    aria-label={food.favorite ? he.foods.removeFavorite : he.foods.addFavorite}
+                    disabled={!canEdit}
+                    onClick={() => toggleFavorite(food)}
+                  >
+                    {food.favorite ? '★' : '☆'}
+                  </button>
+                  <div className="food-main">
+                    <span className="food-name">{food.name}</span>
+                    <span className="food-meta">
+                      {food.categories.map((c) => (
+                        <span key={c} className={`tag tag-${c}`}>
+                          {he.categories[c]}
+                        </span>
+                      ))}
+                      <span className="muted small">
+                        {food.mealTypes
+                          .filter((m) => snacksEnabled || !SNACK_MEAL_TYPES.includes(m))
+                          .map((m) => he.mealTypes[m])
+                          .join(' · ')}
+                      </span>
+                    </span>
+                  </div>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      className="button-secondary small"
+                      onClick={() => setEditing({ kind: 'edit', food })}
+                    >
+                      {he.foods.edit}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+
+      {editing && foods && (
+        <FoodEditor
+          plannerId={planner.id}
+          uid={uid}
+          food={editing.kind === 'edit' ? editing.food : undefined}
+          allFoods={foods}
+          snacksEnabled={planner.settings.snacksEnabled}
+          onClose={() => setEditing(undefined)}
+        />
+      )}
+
+      {importing && foods && (
+        <FoodImportDialog
+          source={importing}
+          plannerId={planner.id}
+          uid={uid}
+          existing={foods}
+          otherPlanners={planners.filter((p) => p.id !== planner.id)}
+          onClose={() => setImporting(undefined)}
+        />
+      )}
+    </section>
+  )
+}

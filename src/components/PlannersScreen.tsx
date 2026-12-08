@@ -13,6 +13,7 @@ type Props = {
 
 export function PlannersScreen({ user, planners, currentPlannerId, onSelect }: Props) {
   const [name, setName] = useState('')
+  const [withSeed, setWithSeed] = useState(true)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
 
@@ -25,7 +26,7 @@ export function PlannersScreen({ user, planners, currentPlannerId, onSelect }: P
     setBusy(true)
     setFailed(false)
     try {
-      await createPlannerAndSelect(user, trimmed)
+      await createPlannerAndSelect(user, trimmed, withSeed)
       setName('')
       window.location.hash = '#/'
     } catch (error) {
@@ -88,6 +89,14 @@ export function PlannersScreen({ user, planners, currentPlannerId, onSelect }: P
             {busy ? he.planners.creating : he.planners.create}
           </button>
         </form>
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={withSeed}
+            onChange={(e) => setWithSeed(e.target.checked)}
+          />
+          {he.planners.withSeed}
+        </label>
         {failed && (
           <p className="error" role="alert">
             {he.settings.error}
