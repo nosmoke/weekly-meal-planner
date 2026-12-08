@@ -1,9 +1,13 @@
 name: Release
 
-# פריסה לאתר רק משחרור גרסה מתויגת (DESIGN §10).
+# שחרור אוטומטי (DESIGN §10): בכל push ל-main, אם הגרסה ב-package.json עדיין אין לה טאג,
+# ה-workflow בונה, פורס ל-GitHub Pages ויוצר טאג ו-GitHub Release עם ה-notes מ-CHANGELOG.md.
+# אם הגרסה לא השתנתה, לא קורה כלום. כלומר, merge של PR שמעלה גרסה הוא השחרור.
+# הרצה ידנית (Actions → Release → Run workflow) עושה את אותו הדבר, לגיבוי.
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -11,14 +15,34 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: release
   cancel-in-progress: false
 
 jobs:
-  build:
+  check:
     runs-on: ubuntu-latest
     outputs:
+      release: ${{ steps.version.outputs.release }}
       version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Is this version already released?
+        id: version
+        run: |
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          echo "version=$PKG_VERSION" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$PKG_VERSION" >/dev/null; then
+            echo "v$PKG_VERSION is already released. Nothing to do."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Releasing v$PKG_VERSION."
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: check
+    if: needs.check.outputs.release == 'true'
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -26,19 +50,8 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Check tag matches package.json version
-        id: version
-        run: |
-          PKG_VERSION="$(node -p "require('./package.json').version")"
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
-          if [ "$PKG_VERSION" != "$TAG_VERSION" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $PKG_VERSION"
-            exit 1
-          fi
-          echo "version=$PKG_VERSION" >> "$GITHUB_OUTPUT"
-
       - name: Extract release notes
-        run: node scripts/release-notes.mjs "${{ steps.version.outputs.version }}" > release-notes.md
+        run: node scripts/release-notes.mjs "${{ needs.check.outputs.version }}" > release-notes.md
 
       - run: npm ci
       - run: npm run lint
@@ -66,17 +79,19 @@ jobs:
         uses: actions/deploy-pages@v5
 
   release:
-    needs: [build, deploy]
+    needs: [check, deploy]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
         with:
           name: release-notes
-      - name: Create GitHub Release
+      - name: Create tag and GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.check.outputs.version }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
+          gh release create "$TAG" \
             --repo "$GITHUB_REPOSITORY" \
-            --title "$GITHUB_REF_NAME" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
             --notes-file release-notes.md

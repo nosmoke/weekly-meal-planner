@@ -20,5 +20,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run format:check
+      - name: CHANGELOG has a section for the current version
+        run: node scripts/release-notes.mjs "$(node -p "require('./package.json').version")" > /dev/null
       - run: npm test
       - run: npm run build
