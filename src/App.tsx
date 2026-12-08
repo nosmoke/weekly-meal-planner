@@ -128,7 +128,7 @@ function SignedInApp({ user, theme, background, signOut }: SignedInProps) {
           />
         )}
       </Header>
-      <main className="app-main">
+      <main className={route === 'home' ? 'app-main wide' : 'app-main'}>
         {session.status === 'checking' && <p className="notice">{he.loading}</p>}
         {session.status === 'error' && <SessionErrorScreen error={session.error} />}
         {session.status === 'notAllowed' && (

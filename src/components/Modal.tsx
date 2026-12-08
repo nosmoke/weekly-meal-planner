@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { he } from '../i18n/he'
 
 type Props = {
@@ -15,10 +15,24 @@ type Props = {
 export function Modal({ open, title, onClose, children, footer, width = 36 }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
 
+  // החלונית בדרך כלל יורדת מהמסך יחד עם הרכיב שלה, ואז הדפדפן לא מחזיר את הפוקוס.
+  // מחזירים אותו בעצמנו לאלמנט שפתח אותה.
+  // נשמר ברינדור הראשון, לפני ש-showModal מעביר את הפוקוס לתוך החלונית
+  const [opener] = useState(() => document.activeElement)
+  useEffect(() => {
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+    }
+  }, [opener])
+
   useEffect(() => {
     const dialog = ref.current
     if (!dialog) return
-    if (open && !dialog.open) dialog.showModal()
+    if (open && !dialog.open) {
+      dialog.showModal()
+      // showModal מעביר את הפוקוס לכפתור הסגירה. שדה שסומן data-autofocus מקבל אותו במקום.
+      dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+    }
     if (!open && dialog.open) dialog.close()
   }, [open])
 

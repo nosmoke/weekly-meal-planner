@@ -132,3 +132,18 @@ test(
     }
   },
 )
+
+test(
+  'opening a dialog focuses its main field, and closing it returns focus',
+  { tag: ['@bug', '@v1.0.0'] },
+  async ({ page }) => {
+    // showModal העביר את הפוקוס לכפתור הסגירה ולא לשדה החיפוש, ובסגירה הפוקוס אבד
+    await signInToWeek(page, GUY.email, GUY.name)
+    const row = todayMeal(page, 'צהריים')
+    await row.click()
+    await expect(page.getByRole('dialog').getByLabel('חיפוש במאגר או שם חופשי')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
+    await expect(row).toBeFocused()
+  },
+)

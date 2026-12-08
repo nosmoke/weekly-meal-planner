@@ -109,6 +109,11 @@ button {
   padding: 1rem;
 }
 
+/* התפריט השבועי מתפרס על מסך רחב, כדי להציג את הימים בכמה עמודות */
+.app-main.wide {
+  max-width: 84rem;
+}
+
 .app-footer {
   padding: 1rem;
   text-align: center;
@@ -854,8 +859,10 @@ details summary {
 }
 
 .days {
-  display: flex;
-  flex-direction: column;
+  /* מסך צר: עמודה אחת. מסך רחב (טאבלט, טלפון לרוחב, מחשב): כמה עמודות לפי הרוחב */
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  align-items: start;
   gap: 0.75rem;
   margin: 0;
   padding: 0;

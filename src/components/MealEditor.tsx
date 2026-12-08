@@ -280,7 +280,7 @@ export function MealEditor({
               value={search}
               placeholder={he.mealEditor.search}
               aria-label={he.mealEditor.search}
-              autoFocus
+              data-autofocus
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={handleSearchKey}
             />
