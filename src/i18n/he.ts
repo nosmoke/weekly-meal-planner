@@ -4,6 +4,8 @@ export const he = {
   signIn: {
     title: 'ברוכים הבאים',
     subtitle: 'תכנון ארוחות לשבוע, במקום אחד ומשותף.',
+    about:
+      'בונים תפריט שבועי ממאגר המאכלים שלכם, שומרים היסטוריה ומשתפים את הלוח עם בני הבית. ההתחברות עם Google משמשת רק לזיהוי ולשמירת התכנון שלכם.',
     button: 'התחברות עם Google',
     inProgress: 'מתחבר…',
     error: 'ההתחברות נכשלה. נסו שוב.',
@@ -277,6 +279,7 @@ export const he = {
   footer: {
     builtBy: (name: string) => `נבנה על ידי ${name}`,
     version: (version: string) => `גרסה ${version}`,
+    privacy: 'מדיניות פרטיות',
   },
   modal: {
     close: 'סגירה',

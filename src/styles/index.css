@@ -215,6 +215,21 @@ code {
   padding-inline: 0.3em;
 }
 
+.app-footer .footer-link {
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.app-footer .footer-link:hover,
+.app-footer .footer-link:focus-visible {
+  text-decoration: underline;
+}
+
+.sign-in-about {
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+}
+
 .link-button {
   background: none;
   border: none;
