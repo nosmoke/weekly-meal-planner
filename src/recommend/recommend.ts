@@ -9,6 +9,7 @@ import type {
   MealType,
 } from '../data/types'
 import { addDays, daysBetween, type ISODate } from '../week/dates'
+import { leftoverItem, type Leftover } from '../week/leftovers'
 
 /**
  * המלצות מבוססות כללים (DESIGN §5). הכול כאן טהור: אותו קלט ואותו מחולל אקראי
@@ -111,7 +112,7 @@ function weightedPick<T>(options: { value: T; weight: number }[], rng: Rng): T |
 
 type KosherType = NonNullable<Food['kosherType']>
 
-function kosherOf(food: Pick<Food, 'kosherType'>): KosherType {
+function kosherOf(food: Partial<Pick<Food, 'kosherType'>>): KosherType {
   return food.kosherType ?? 'parve'
 }
 
@@ -129,6 +130,10 @@ export type RecommendInput = {
   rng: Rng
   /** פריטים נעולים: נשארים, וממלאים משבצת שהקטגוריה שלהם מתאימה לה. */
   locked?: MealItem[]
+  /** שאריות זמינות (DESIGN §5.4): מועדפות על פני הכנה חדשה באותה משבצת */
+  leftovers?: Leftover[]
+  /** מספר הסועדים, לכמות השאריות שנלקחת */
+  diners?: number
 }
 
 /** המלצה לארוחה אחת. מחזירה את הפריטים הנעולים ואחריהם את מה שנבחר. */
@@ -155,6 +160,18 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
   const picked: MealItem[] = []
   template.forEach((slot, index) => {
     if (coveredBy.has(index)) return
+    const leftover = (input.leftovers ?? []).find(
+      (l) =>
+        !chosenIds.has(l.foodId) &&
+        l.categories.some((c) => slot.categories.includes(c)) &&
+        !(kosherSeparation && clashes(kosherOf(byId.get(l.foodId) ?? {}), kosher)),
+    )
+    if (leftover) {
+      chosenIds.add(leftover.foodId)
+      kosher.add(kosherOf(byId.get(leftover.foodId) ?? {}))
+      picked.push(leftoverItem(leftover, input.diners ?? 2))
+      return
+    }
     const candidates = foods.filter(
       (f) =>
         !f.archived &&
@@ -183,21 +200,35 @@ export type PlanTarget = { date: ISODate; mealType: MealType }
  */
 export function recommendMany(
   targets: PlanTarget[],
-  base: Omit<RecommendInput, 'mealType' | 'date' | 'template' | 'locked'> & {
+  base: Omit<RecommendInput, 'mealType' | 'date' | 'template' | 'locked' | 'leftovers'> & {
     templates: MealTemplates | undefined
+    /** השאריות שזמינות לכל ארוחה, לפי מה ששמור */
+    leftoversFor?: (target: PlanTarget) => Leftover[]
   },
 ): Map<string, MealItem[]> {
   const usage: Usage = new Map([...base.usage].map(([k, v]) => [k, [...v]]))
   const result = new Map<string, MealItem[]>()
+  // שאריות שכבר שובצו בהמלצה הזו לא מוצעות שוב
+  const used = new Map<string, number>()
+  const usedKey = (foodId: string, from: string) => `${foodId}@${from}`
   for (const { date, mealType } of targets) {
+    const leftovers = (base.leftoversFor?.({ date, mealType }) ?? [])
+      .map((l) => ({ ...l, servings: l.servings - (used.get(usedKey(l.foodId, l.from)) ?? 0) }))
+      .filter((l) => l.servings > 0)
     const items = recommendMeal({
       ...base,
       usage,
       date,
       mealType,
       template: templateFor(base.templates, mealType),
+      leftovers,
     })
-    for (const item of items) if (item.foodId) addUsage(usage, item.foodId, date)
+    for (const item of items) {
+      if (item.foodId && item.leftoverFrom) {
+        const k = usedKey(item.foodId, item.leftoverFrom)
+        used.set(k, (used.get(k) ?? 0) + (item.servings ?? 0))
+      } else if (item.foodId) addUsage(usage, item.foodId, date)
+    }
     result.set(targetKey({ date, mealType }), items)
   }
   return result

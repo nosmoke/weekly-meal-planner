@@ -345,6 +345,16 @@ describe('planner subcollections', () => {
     )
   })
 
+  it('validates how many servings a food yields', async () => {
+    const db = as(env, bob)
+    const ref = doc(db, 'planners/p1/foods/f3')
+    await assertFails(setDoc(ref, { ...food(bob.uid), yieldServings: 0 }))
+    await assertFails(setDoc(ref, { ...food(bob.uid), yieldServings: 51 }))
+    await assertFails(setDoc(ref, { ...food(bob.uid), yieldServings: 2.5 }))
+    await assertFails(setDoc(ref, { ...food(bob.uid), yieldServings: '6' }))
+    await assertSucceeds(setDoc(ref, { ...food(bob.uid), yieldServings: 8 }))
+  })
+
   it('keeps createdAt fixed on update', async () => {
     const ref = doc(as(env, bob), 'planners/p1/foods/f3')
     await setDoc(ref, food(bob.uid))

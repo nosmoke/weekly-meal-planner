@@ -36,8 +36,8 @@ test(
 )
 
 test(
-  'on a wide screen, the menu stays open and can be folded',
-  { tag: '@v1.0.1' },
+  'on a computer, the menu folds into a row of icons and back',
+  { tag: ['@v1.0.1', '@v1.1.0'] },
   async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await signInToWeek(page, GUY.email, GUY.name)
@@ -48,17 +48,35 @@ test(
     // התפריט בצד ימין
     const box = (await menu.boundingBox())!
     expect(box.x + box.width).toBeGreaterThan(1200)
+    await expect(menu.locator('.nav-label', { hasText: 'מאגר' })).toBeVisible()
 
     await menu.getByRole('link', { name: 'הגדרות' }).click()
     await expect(menu).toBeVisible()
 
+    // מקופל: פס צר של אייקונים, שעדיין אפשר לנווט בו
     await toggle.click()
-    await expect(menu).toBeHidden()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(menu).toBeVisible()
+    await expect(menu.locator('.nav-label')).toHaveCount(0)
+    expect((await menu.boundingBox())!.width).toBeLessThan(90)
+    await menu.getByRole('link', { name: 'מאגר' }).click()
+    await expect(page.getByText('62 מאכלים')).toBeVisible()
+    await expect(menu).toBeVisible()
+    await expect(menu.getByRole('button', { name: 'התנתקות' })).toBeVisible()
+
     // הבחירה נשמרת
     await page.reload()
     await expect(page.locator('.app-title')).toBeVisible()
-    await expect(menu).toBeHidden()
+    await expect(menu.locator('.nav-label')).toHaveCount(0)
     await toggle.click()
-    await expect(menu).toBeVisible()
+    await expect(menu.locator('.nav-label', { hasText: 'מאגר' })).toBeVisible()
   },
 )
+
+test('on a tablet, the menu is docked too', { tag: '@v1.1.0' }, async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 })
+  await signInToWeek(page, GUY.email, GUY.name)
+  const menu = page.getByRole('complementary', { name: 'תפריט ראשי' })
+  await expect(menu).toBeVisible()
+  await expect(page.locator('.side-menu-backdrop')).toHaveCount(0)
+})

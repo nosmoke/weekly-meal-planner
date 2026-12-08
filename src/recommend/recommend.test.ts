@@ -203,3 +203,52 @@ describe('recommendMany', () => {
     expect(usageFromDays([day])).toEqual(new Map([['chicken', ['2026-12-07']]]))
   })
 })
+
+describe('leftovers in recommendations', () => {
+  const stew = {
+    foodId: 'beef',
+    name: 'בקר',
+    categories: ['protein' as const],
+    from: '2026-12-07',
+    servings: 3,
+  }
+
+  it('prefers available leftovers for a matching slot', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const items = recommendMeal(input({ rng: seededRng(seed), leftovers: [stew], diners: 2 }))
+      expect(items[0]).toMatchObject({ foodId: 'beef', leftoverFrom: '2026-12-07', servings: 2 })
+    }
+  })
+
+  it('respects meat and dairy separation for leftovers', () => {
+    const items = recommendMeal(
+      input({
+        kosherSeparation: true,
+        leftovers: [stew],
+        locked: [{ foodId: 'cheese', name: 'גבינה', categories: ['dairy'] }],
+      }),
+    )
+    expect(items.some((i) => i.leftoverFrom)).toBe(false)
+  })
+
+  it('does not hand out the same leftovers twice in one plan', () => {
+    const targets = ['2026-12-08', '2026-12-09'].map((date) => ({
+      date,
+      mealType: 'dinner' as const,
+    }))
+    const plan = recommendMany(targets, {
+      foods: FOODS,
+      usage: new Map(),
+      kosherSeparation: false,
+      rng: seededRng(1),
+      templates: undefined,
+      diners: 2,
+      leftoversFor: () => [stew],
+    })
+    const first = plan.get(targetKey(targets[0]))!
+    const second = plan.get(targetKey(targets[1]))!
+    expect(first[0]).toMatchObject({ leftoverFrom: '2026-12-07', servings: 2 })
+    // נשארה מנה אחת
+    expect(second[0]).toMatchObject({ leftoverFrom: '2026-12-07', servings: 1 })
+  })
+})

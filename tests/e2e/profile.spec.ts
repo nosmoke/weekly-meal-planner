@@ -8,7 +8,9 @@ test.beforeEach(resetEmulators)
 test('changes the display name', { tag: '@v0.3.0' }, async ({ page }) => {
   await signInToWeek(page, GUY.email, GUY.name)
   await goTo(page, '#/settings')
-  const card = page.locator('section', { has: page.getByRole('heading', { name: 'הפרופיל שלי' }) })
+  const card = page.locator('.settings-card', {
+    has: page.getByRole('heading', { name: 'הפרופיל שלי' }),
+  })
   await card.getByLabel('השם שמוצג באפליקציה').fill('גיא')
   await card.getByRole('button', { name: 'שמירה' }).click()
   await expect(card.getByText('נשמר')).toBeVisible()
@@ -21,7 +23,9 @@ test('changes the display name', { tag: '@v0.3.0' }, async ({ page }) => {
 test('rejects an empty display name', { tag: '@v0.3.0' }, async ({ page }) => {
   await signInToWeek(page, GUY.email, GUY.name)
   await goTo(page, '#/settings')
-  const card = page.locator('section', { has: page.getByRole('heading', { name: 'הפרופיל שלי' }) })
+  const card = page.locator('.settings-card', {
+    has: page.getByRole('heading', { name: 'הפרופיל שלי' }),
+  })
   await card.getByLabel('השם שמוצג באפליקציה').fill('  ')
   await expect(card.getByText(/השם צריך להכיל/)).toBeVisible()
   await expect(card.getByRole('button', { name: 'שמירה' })).toBeDisabled()

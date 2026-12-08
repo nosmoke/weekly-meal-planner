@@ -23,8 +23,8 @@ test('offers to install when the browser allows it', { tag: '@v1.0.0' }, async (
     event.userChoice = Promise.resolve({ outcome: 'accepted' })
     window.dispatchEvent(event)
   })
-  const card = page.locator('.card', { hasText: 'התקנה למסך הבית' })
-  await card.getByRole('button', { name: 'התקנה' }).click()
+  const card = page.locator('.settings-card', { hasText: 'התקנה למסך הבית' })
+  await card.getByRole('button', { name: 'התקנה', exact: true }).click()
   expect(await page.evaluate(() => (window as unknown as { __prompted: boolean }).__prompted)).toBe(
     true,
   )

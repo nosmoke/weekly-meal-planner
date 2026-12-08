@@ -67,7 +67,8 @@ type SignedInProps = {
 }
 
 const MENU_ID = 'side-menu'
-const WIDE_QUERY = '(min-width: 64rem)'
+// מחשב וטאבלט: תפריט קבוע. טלפון (גם לרוחב, כשהמסך נמוך): מגירה
+const WIDE_QUERY = '(min-width: 48rem) and (min-height: 30rem)'
 const MENU_KEY = 'menuCollapsed'
 
 function loadMenuCollapsed(): boolean {
@@ -92,7 +93,7 @@ function SignedInApp({ user, theme, background, signOut }: SignedInProps) {
   const route = parseHash(hash)
   const joinPlannerId = parseJoinHash(hash)
 
-  // תפריט הצד: במסך רחב קבוע (ואפשר לקפל אותו, והבחירה נשמרת), במסך צר מגירה
+  // תפריט הצד: במסך רחב קבוע, מלא או מקופל לפס אייקונים (הבחירה נשמרת). בטלפון מגירה
   const wide = useMediaQuery(WIDE_QUERY)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(loadMenuCollapsed)
@@ -242,29 +243,37 @@ function SignedInApp({ user, theme, background, signOut }: SignedInProps) {
             )}
             {session.status === 'ready' && route === 'settings' && (
               <div className="stack">
-                <InstallCard />
-                <SettingsScreen
-                  key={session.planner.id}
-                  planner={session.planner}
-                  role={session.role}
-                />
-                <MealTemplatesSettings
-                  key={`templates-${session.planner.id}`}
-                  planner={session.planner}
-                  role={session.role}
-                />
-                <SharingSettings
-                  uid={user.uid}
-                  displayName={session.profile.displayName}
-                  planner={session.planner}
-                  role={session.role}
-                />
-                <ProfileSettings
-                  user={{ uid: user.uid, email: user.email ?? '' }}
-                  profile={session.profile}
-                  planners={session.planners}
-                />
-                <BackgroundSettings value={background.preference} onChange={changeBackground} />
+                <section className="settings-group" aria-labelledby="settings-board">
+                  <h2 id="settings-board">{he.settingsGroups.board(session.planner.name)}</h2>
+                  <p className="muted small">{he.settingsGroups.boardHint}</p>
+                  <SettingsScreen
+                    key={session.planner.id}
+                    planner={session.planner}
+                    role={session.role}
+                  />
+                  <MealTemplatesSettings
+                    key={`templates-${session.planner.id}`}
+                    planner={session.planner}
+                    role={session.role}
+                  />
+                  <SharingSettings
+                    uid={user.uid}
+                    displayName={session.profile.displayName}
+                    planner={session.planner}
+                    role={session.role}
+                  />
+                </section>
+                <section className="settings-group" aria-labelledby="settings-personal">
+                  <h2 id="settings-personal">{he.settingsGroups.personal}</h2>
+                  <p className="muted small">{he.settingsGroups.personalHint}</p>
+                  <ProfileSettings
+                    user={{ uid: user.uid, email: user.email ?? '' }}
+                    profile={session.profile}
+                    planners={session.planners}
+                  />
+                  <BackgroundSettings value={background.preference} onChange={changeBackground} />
+                  <InstallCard />
+                </section>
               </div>
             )}
           </main>

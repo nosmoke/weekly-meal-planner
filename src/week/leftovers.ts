@@ -1,0 +1,107 @@
+/**
+ * שאריות (DESIGN §5.4): מאכל שהכנה אחת שלו מספיקה ליותר ממה שאכלו בארוחה. המנות
+ * שנשארות מוצעות בארוחות של אותו יום ושל היומיים הבאים. פונקציות טהורות.
+ */
+import type { FoodWithId } from '../data/foods'
+import { MEAL_TYPES, type Category, type Day, type MealItem, type MealType } from '../data/types'
+import { addDays, type ISODate } from './dates'
+
+/** כמה ימים אחרי ההכנה עוד מציעים את השאריות */
+export const LEFTOVER_DAYS = 2
+
+export type Leftover = {
+  foodId: string
+  name: string
+  categories: Category[]
+  /** תאריך ההכנה */
+  from: ISODate
+  /** כמה מנות נשארו */
+  servings: number
+}
+
+export type MealTarget = { date: ISODate; mealType: MealType }
+
+/** הימים שצריך לטעון כדי לחשב שאריות לתאריכים האלה */
+export function leftoverRange(from: ISODate, to: ISODate): { from: ISODate; to: ISODate } {
+  return { from: addDays(from, -LEFTOVER_DAYS), to: addDays(to, LEFTOVER_DAYS) }
+}
+
+function before(a: MealTarget, b: MealTarget): boolean {
+  return (
+    a.date < b.date ||
+    (a.date === b.date && MEAL_TYPES.indexOf(a.mealType) < MEAL_TYPES.indexOf(b.mealType))
+  )
+}
+
+/**
+ * השאריות שזמינות לארוחה. currentItems הם הפריטים שבעורך כרגע, במקום מה ששמור
+ * בארוחה עצמה.
+ */
+export function leftoversFor(
+  target: MealTarget,
+  days: Iterable<Day>,
+  foods: FoodWithId[],
+  currentItems?: MealItem[],
+): Leftover[] {
+  const byId = new Map(foods.map((f) => [f.id, f]))
+  const extra = new Map<string, Leftover>()
+  const consumed = new Map<string, number>()
+  const key = (foodId: string, from: ISODate) => `${foodId}@${from}`
+  const earliest = addDays(target.date, -LEFTOVER_DAYS)
+
+  for (const day of days) {
+    for (const mealType of MEAL_TYPES) {
+      const meal = day.meals[mealType]
+      if (!meal) continue
+      const isTarget = day.date === target.date && mealType === target.mealType
+      const items = isTarget ? (currentItems ?? meal.items) : meal.items
+      for (const item of items) {
+        if (!item.foodId) continue
+        const servings = item.servings ?? meal.diners
+        if (item.leftoverFrom) {
+          const k = key(item.foodId, item.leftoverFrom)
+          consumed.set(k, (consumed.get(k) ?? 0) + servings)
+          continue
+        }
+        const food = byId.get(item.foodId)
+        if (!food?.yieldServings || food.yieldServings <= servings) continue
+        if (day.date < earliest || !before({ date: day.date, mealType }, target)) continue
+        const k = key(item.foodId, day.date)
+        const prev = extra.get(k)
+        extra.set(k, {
+          foodId: food.id,
+          name: food.name,
+          categories: food.categories,
+          from: day.date,
+          servings: (prev?.servings ?? 0) + food.yieldServings - servings,
+        })
+      }
+    }
+  }
+
+  // פריטים שנוספו בעורך לארוחה שעוד לא נשמרה
+  const targetSaved = [...days].some((d) => d.date === target.date && d.meals[target.mealType])
+  if (currentItems && !targetSaved) {
+    for (const item of currentItems) {
+      if (!item.foodId || !item.leftoverFrom) continue
+      const k = key(item.foodId, item.leftoverFrom)
+      consumed.set(k, (consumed.get(k) ?? 0) + (item.servings ?? 1))
+    }
+  }
+
+  return [...extra.entries()]
+    .map(([k, l]) => ({ ...l, servings: l.servings - (consumed.get(k) ?? 0) }))
+    .filter((l) => l.servings > 0)
+    .sort((a, b) => b.from.localeCompare(a.from) || a.name.localeCompare(b.name, 'he'))
+}
+
+/** פריט לארוחה מתוך שאריות: עד כמה שנשאר, ולא יותר ממספר הסועדים. */
+export function leftoverItem(leftover: Leftover, diners: number): MealItem {
+  return {
+    foodId: leftover.foodId,
+    name: leftover.name,
+    categories: leftover.categories,
+    servings: Math.min(leftover.servings, diners),
+    leftoverFrom: leftover.from,
+  }
+}

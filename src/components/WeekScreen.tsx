@@ -18,6 +18,7 @@ import { MealEditor } from './MealEditor'
 import { RecommendDialog } from './RecommendDialog'
 import type { PlanTarget } from '../recommend/recommend'
 import { writeOrQueue } from '../net/offline'
+import { leftoverRange } from '../week/leftovers'
 
 type Props = {
   uid: string
@@ -72,10 +73,12 @@ export function WeekScreen({ uid, planner, role }: Props) {
 
   useEffect(() => {
     const key = `${planner.id}:${start}`
+    // כולל יומיים לפני ואחרי השבוע, בשביל שאריות (DESIGN §5.4)
+    const range = leftoverRange(start, end)
     return subscribeDays(
       planner.id,
-      start,
-      end,
+      range.from,
+      range.to,
       (d) => setLoaded({ key, days: d }),
       (e) => {
         console.error(e)
@@ -264,7 +267,12 @@ export function WeekScreen({ uid, planner, role }: Props) {
                         <span className="meal-content">
                           {entry && entry.items.length > 0 ? (
                             withCurrentFood(entry.items, foods)
-                              .map((i) => (i.servings ? `${i.name} (${i.servings})` : i.name))
+                              .map((i) => {
+                                const name = i.leftoverFrom
+                                  ? `${i.name} (${he.week.leftover})`
+                                  : i.name
+                                return i.servings ? `${name} (${i.servings})` : name
+                              })
                               .join(' · ')
                           ) : !entry?.note ? (
                             <span className="muted">{canEdit ? he.week.add : he.week.empty}</span>
@@ -310,6 +318,7 @@ export function WeekScreen({ uid, planner, role }: Props) {
           defaultDiners={defaultDiners}
           templates={planner.settings.mealTemplates}
           kosherSeparation={planner.settings.kosherSeparation}
+          days={Object.values(days ?? {})}
           onClose={() => setEditing(undefined)}
         />
       )}
@@ -323,6 +332,7 @@ export function WeekScreen({ uid, planner, role }: Props) {
           targets={recommending.targets}
           foods={foods}
           settings={planner.settings}
+          days={Object.values(days ?? {})}
           onClose={() => setRecommending(undefined)}
         />
       )}

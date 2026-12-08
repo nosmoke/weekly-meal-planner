@@ -1,5 +1,6 @@
 import { he } from '../i18n/he'
 import { BACKGROUNDS, NO_BACKGROUND, type BackgroundPreference } from '../theme/backgrounds'
+import { SettingsCard } from './SettingsCard'
 
 type Props = {
   value: BackgroundPreference
@@ -13,8 +14,7 @@ export function BackgroundSettings({ value, onChange }: Props) {
     { id: NO_BACKGROUND, label: he.background.none },
   ]
   return (
-    <section className="card">
-      <h2>{he.background.title}</h2>
+    <SettingsCard id="background" title={he.background.title}>
       <fieldset className="chips">
         <legend className="muted small">{he.background.hint}</legend>
         {options.map((option) => (
@@ -30,6 +30,6 @@ export function BackgroundSettings({ value, onChange }: Props) {
           </label>
         ))}
       </fieldset>
-    </section>
+    </SettingsCard>
   )
 }

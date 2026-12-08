@@ -94,6 +94,8 @@ export type Food = {
   tags?: string[]
   favorite?: boolean
   archived?: boolean
+  /** v1.1: כמה מנות יוצאות מהכנה אחת. מנות שנשארות הן שאריות ליומיים הבאים (DESIGN §5.4) */
+  yieldServings?: number
   /** v1.3: זמני הכנה ותנור */
   prep?: {
     activeMinutes?: number
@@ -113,6 +115,8 @@ export type MealItem = {
   name: string
   categories: Category[]
   servings?: number
+  /** v1.1: הפריט הוא שאריות מהכנה בתאריך הזה (DESIGN §5.4) */
+  leftoverFrom?: string
 }
 
 export type MealEntry = {

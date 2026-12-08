@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { saveMeals } from '../data/days'
 import type { FoodWithId } from '../data/foods'
-import type { MealItem, PlannerSettings } from '../data/types'
+import type { Day, MealItem, PlannerSettings } from '../data/types'
 import { he } from '../i18n/he'
 import { loadUsage } from '../recommend/history'
 import { recommendMany, targetKey, type PlanTarget, type Usage } from '../recommend/recommend'
@@ -9,6 +9,7 @@ import type { ISODate } from '../week/dates'
 import { formatDayTitle } from '../week/format'
 import { Modal } from './Modal'
 import { writeOrQueue } from '../net/offline'
+import { leftoversFor } from '../week/leftovers'
 
 type Props = {
   plannerId: string
@@ -19,6 +20,8 @@ type Props = {
   /** הארוחות הריקות שממליצים עליהן, לפי הסדר */
   targets: PlanTarget[]
   foods: FoodWithId[]
+  /** הימים הטעונים, לחישוב שאריות (DESIGN §5.4) */
+  days: Day[]
   settings: PlannerSettings
   onClose: () => void
 }
@@ -36,6 +39,7 @@ export function RecommendDialog({
   dates,
   targets,
   foods,
+  days,
   settings,
   onClose,
 }: Props) {
@@ -53,6 +57,8 @@ export function RecommendDialog({
         kosherSeparation: settings.kosherSeparation,
         rng: Math.random,
         templates: settings.mealTemplates,
+        diners: settings.defaultDiners,
+        leftoversFor: (t) => leftoversFor(t, days, foods),
       }),
     })
 
@@ -159,7 +165,11 @@ export function RecommendDialog({
                             <dt>{he.mealTypes[t.mealType]}</dt>
                             <dd>
                               {items.length > 0 ? (
-                                items.map((i) => i.name).join(' · ')
+                                items
+                                  .map((i) =>
+                                    i.leftoverFrom ? `${i.name} (${he.week.leftover})` : i.name,
+                                  )
+                                  .join(' · ')
                               ) : (
                                 <span className="muted">{he.recommend.noMatch}</span>
                               )}
