@@ -2,14 +2,16 @@ import { useState } from 'react'
 import { CREDIT_NAME } from '../config/credits'
 import { APP_VERSION } from '../config/release'
 import { he } from '../i18n/he'
+import { PrivacyDialog, PRIVACY_URL } from './PrivacyDialog'
 import { ReleaseNotesDialog } from './ReleaseNotesDialog'
 
-/** דף סטטי מתוך public/, נגיש גם בלי התחברות (נדרש לאימות המיתוג ב-Google, DESIGN §9). */
-const PRIVACY_URL = `${import.meta.env.BASE_URL}privacy.html`
-
-/** קרדיט, מספר גרסה וקישור למדיניות הפרטיות. לחיצה על הקרדיט פותחת את חלונית "מה חדש" (DESIGN §10). */
+/**
+ * קרדיט, מספר גרסה ומדיניות הפרטיות. לחיצה על הקרדיט פותחת את חלונית "מה חדש" (DESIGN §10).
+ * מדיניות הפרטיות נפתחת בחלונית, אבל נשארת קישור אמיתי לדף הנפרד, כדי ש-Google ימצא אותה בדף הבית.
+ */
 export function Footer() {
   const [open, setOpen] = useState(false)
+  const [privacyOpen, setPrivacyOpen] = useState(false)
 
   return (
     <footer className="app-footer">
@@ -22,9 +24,19 @@ export function Footer() {
         {he.footer.builtBy(CREDIT_NAME)} · {he.footer.version(APP_VERSION)}
       </button>
       {' · '}
-      <a className="footer-link" href={PRIVACY_URL}>
+      <a
+        className="footer-link"
+        href={PRIVACY_URL}
+        aria-haspopup="dialog"
+        onClick={(event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
+          event.preventDefault()
+          setPrivacyOpen(true)
+        }}
+      >
         {he.footer.privacy}
       </a>
+      <PrivacyDialog open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
       <ReleaseNotesDialog open={open} currentVersion={APP_VERSION} onClose={() => setOpen(false)} />
     </footer>
   )

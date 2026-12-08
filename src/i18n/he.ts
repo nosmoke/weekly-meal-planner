@@ -314,6 +314,10 @@ export const he = {
     close: 'סגירה',
     cancel: 'ביטול',
   },
+  privacy: {
+    title: 'מדיניות פרטיות',
+    openAsPage: 'פתיחה כדף נפרד',
+  },
   releaseNotes: {
     title: 'מה חדש',
     current: 'הגרסה הנוכחית',
