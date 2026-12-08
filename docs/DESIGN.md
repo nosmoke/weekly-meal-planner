@@ -367,6 +367,11 @@ function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
   - Authentication: ספק Google מופעל, דומיינים מורשים `nosmoke.github.io` ו-`localhost`.
   - Firestore: במצב production, באזור קרוב (למשל `europe-west`).
   - פריסת הכללים: בהתחלה דרך הקונסול או `firebase deploy --only firestore:rules` מהמחשב שלך. בהמשך אפשר להוסיף פריסה אוטומטית מ-CI עם Service Account שנשמר כ-GitHub Secret.
+- **מיתוג במסך ההתחברות של Google** (Google Auth Platform → Branding): שם האפליקציה והלוגו מוצגים רק אחרי ש-Google מאמת את המיתוג. הדרישות והמימוש:
+  - דף בית ציבורי: `https://nosmoke.github.io/weekly-meal-planner/`. מסך הכניסה מתאר את האפליקציה, ו-`index.html` כולל `meta description`.
+  - מדיניות פרטיות באותו דומיין: `public/privacy.html`, דף HTML סטטי שנקרא גם בלי JavaScript ובלי התחברות. התחתית של כל מסך מקשרת אליו. הטקסט שלו נמצא בדף עצמו ולא ב-`src/i18n/he.ts`, כי הוא לא חלק מהאפליקציה.
+  - דומיין מורשה: `nosmoke.github.io`, שהבעלות עליו מאומתת ב-Google Search Console כנכס מסוג URL prefix (`https://nosmoke.github.io/`). `github.io` הוא סיומת ציבורית, ולכן אין אימות DNS, וקובץ האימות חייב לשבת בשורש הדומיין. הוא נשמר בריפו נפרד, `nosmoke/nosmoke.github.io` (אתר המשתמש ב-Pages), ולא בריפו הזה, שמוגש מתחת ל-`/weekly-meal-planner/`.
+  - גם אחרי האימות, ייתכן שמסך ההתחברות עדיין יציג את `weekly-meal-planner-27213.firebaseapp.com` ("להמשך אל…"), כי ההתחברות עוברת דרך ה-`authDomain` של Firebase. העלמת הכתובת דורשת דומיין משלנו ל-`authDomain`.
 - **פריסה**: רק מגרסה מתויגת, לפי §10. merge ל-`main` לבד לא משנה את האתר.
 - **פיתוח מקומי**: `npm run dev` מול Firebase Emulator Suite, כדי לא לגעת בנתונים אמיתיים.
 

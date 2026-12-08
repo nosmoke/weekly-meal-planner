@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="מדיניות הפרטיות של מתכנן ארוחות שבועי" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <title>מדיניות פרטיות · מתכנן ארוחות שבועי</title>
+    <!--
+      דף סטטי ולא חלק מהאפליקציה, כדי שייקרא גם בלי JavaScript ובלי התחברות
+      (דרישה של Google לאימות המיתוג במסך ההתחברות, DESIGN §9).
+    -->
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f7f5f0;
+        --surface: #ffffff;
+        --text: #1f2328;
+        --muted: #5b6270;
+        --border: #e2ddd3;
+        --primary: #2f7d4f;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #15181c;
+          --surface: #1f2329;
+          --text: #e8eaed;
+          --muted: #9aa2ad;
+          --border: #343a42;
+          --primary: #5cbf86;
+        }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Arial,
+          sans-serif;
+        line-height: 1.6;
+      }
+      main {
+        max-width: 42rem;
+        margin: 1.5rem auto;
+        padding: 1.25rem 1.5rem;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+      }
+      h1 {
+        margin-top: 0;
+        font-size: 1.5rem;
+      }
+      h2 {
+        font-size: 1.125rem;
+        margin-block: 1.5rem 0.5rem;
+      }
+      a {
+        color: var(--primary);
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 0.875rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>מדיניות פרטיות</h1>
+      <p class="muted">מתכנן ארוחות שבועי · עודכן לאחרונה: 8 בדצמבר 2026</p>
+
+      <p>
+        מתכנן ארוחות שבועי היא אפליקציה פרטית וחינמית לתכנון ארוחות לשבוע, למשפחה ולאנשים שהוזמנו
+        אליה. הדף הזה מסביר איזה מידע האפליקציה שומרת, למה, ואיך אפשר למחוק אותו.
+      </p>
+
+      <h2>התחברות עם Google</h2>
+      <p>
+        ההתחברות נעשית עם חשבון Google דרך Firebase Authentication. האפליקציה מקבלת מ-Google רק את
+        השם, כתובת המייל ותמונת הפרופיל שלך (ההרשאות הבסיסיות
+        <span dir="ltr">openid, email, profile</span>). היא לא מבקשת גישה ל-Gmail, ליומן, ל-Drive או
+        לכל שירות אחר בחשבון.
+      </p>
+
+      <h2>איזה מידע נשמר</h2>
+      <ul>
+        <li>פרופיל: השם שמוצג באפליקציה, כתובת המייל והעדפות תצוגה (למשל מצב כהה).</li>
+        <li>
+          תוכן התכנון: לוחות, מאגר המאכלים, הארוחות לכל יום, והזמנות שנשלחו לאחרים כדי לשתף לוח.
+        </li>
+        <li>
+          חברי לוח משותף רואים את השם ואת כתובת המייל של החברים האחרים באותו לוח, ואת התכנון שלו.
+        </li>
+      </ul>
+      <p>
+        המידע נשמר ב-Cloud Firestore של Google, ונגיש רק למי שמחובר ומורשה לפי כללי אבטחה. הדפדפן
+        שומר גם עותק מקומי כדי שהאפליקציה תעבוד מהר ובלי חיבור.
+      </p>
+
+      <h2>מה לא נעשה עם המידע</h2>
+      <ul>
+        <li>אין פרסומות, אין כלי מעקב ואין ניתוח התנהגות.</li>
+        <li>המידע לא נמכר ולא מועבר לאף אחד.</li>
+        <li>המידע משמש רק כדי להפעיל את האפליקציה בשבילך ובשביל מי שמשתף איתך לוח.</li>
+      </ul>
+      <p>
+        השימוש במידע שמתקבל מממשקי Google עומד ב<a
+          href="https://developers.google.com/terms/api-services-user-data-policy"
+          >מדיניות נתוני המשתמש של שירותי ה-API של Google</a
+        >, כולל דרישות השימוש המוגבל (Limited Use).
+      </p>
+
+      <h2>שירותים חיצוניים</h2>
+      <p>
+        האתר מתארח ב-GitHub Pages, הנתונים נשמרים ב-Firebase של Google, והגופן נטען מ-Google Fonts.
+        כל אחד מהם רואה מידע טכני רגיל של גלישה, כמו כתובת IP, לפי מדיניות הפרטיות שלו.
+      </p>
+
+      <h2>מחיקת מידע</h2>
+      <p>
+        אפשר לעזוב לוח משותף מתוך האפליקציה. כדי למחוק את כל המידע שלך, כולל הפרופיל והלוחות, אפשר
+        לפנות דרך
+        <a href="https://github.com/nosmoke/weekly-meal-planner/issues">דף הפניות בגיטהאב</a>,
+        והמידע יימחק תוך 30 יום. אפשר גם לבטל את הגישה של האפליקציה בכל רגע ב<a
+          href="https://myaccount.google.com/connections"
+          >הגדרות חשבון Google</a
+        >.
+      </p>
+
+      <h2>שינויים במדיניות</h2>
+      <p>שינוי במדיניות יעודכן בדף הזה, עם תאריך העדכון בראשו.</p>
+
+      <p><a href="./">חזרה לאפליקציה</a></p>
+    </main>
+  </body>
+</html>

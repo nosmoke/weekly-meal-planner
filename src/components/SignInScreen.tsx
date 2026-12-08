@@ -30,6 +30,7 @@ export function SignInScreen({ onSignIn }: Props) {
     <section className="card sign-in">
       <h2>{he.signIn.title}</h2>
       <p>{he.signIn.subtitle}</p>
+      <p className="sign-in-about">{he.signIn.about}</p>
       <button type="button" className="button-primary" onClick={handleClick} disabled={busy}>
         {busy ? he.signIn.inProgress : he.signIn.button}
       </button>
