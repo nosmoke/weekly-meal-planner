@@ -21,6 +21,7 @@
 | R7 | שיתוף חשבון תפריטים בהרשאת צפייה או עריכה | §4.2, §6 |
 | R8 | בחירת היום שבו מתחיל השבוע | §4.2, §4.4 |
 | R9 | קוד מנוהל ב-GitHub, האתר רץ על GitHub Pages | §3, §9 |
+| R10 | כל גרסה מופצת עם מספר גרסה, טאג ו-release notes, וקישור אליהם בתחתית העמוד עם קרדיט | §10 |
 
 ### מחוץ להיקף (בגרסה הראשונה)
 
@@ -58,7 +59,7 @@
 | עיצוב | CSS רגיל עם CSS variables ו-logical properties | תמיכה טבעית ב-RTL בלי תלות כבדה |
 | Firebase | Firebase JS SDK (modular), גרסה אחרונה שננעלת ב-`package.json` | Tree-shaking, גודל קטן |
 | בדיקות | Vitest ללוגיקה, Firebase Emulator עם `@firebase/rules-unit-testing` לכללי האבטחה | כללי האבטחה הם החלק הקריטי ביותר ולכן נבדקים אוטומטית |
-| CI/CD | GitHub Actions: build, בדיקות, ופריסה ל-Pages בכל merge ל-`main` | |
+| CI/CD | GitHub Actions: build ובדיקות בכל PR, ופריסה ל-Pages רק כשמפרסמים גרסה (§10) | כל מה שרץ באתר הוא גרסה מתועדת |
 
 ### הגדרות Firebase בקוד
 
@@ -284,9 +285,45 @@ function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
   - Authentication: ספק Google מופעל, דומיינים מורשים `nosmoke.github.io` ו-`localhost`.
   - Firestore: במצב production, באזור קרוב (למשל `europe-west`).
   - פריסת הכללים: בהתחלה דרך הקונסול או `firebase deploy --only firestore:rules` מהמחשב שלך. בהמשך אפשר להוסיף פריסה אוטומטית מ-CI עם Service Account שנשמר כ-GitHub Secret.
+- **פריסה**: רק מגרסה מתויגת, לפי §10. merge ל-`main` לבד לא משנה את האתר.
 - **פיתוח מקומי**: `npm run dev` מול Firebase Emulator Suite, כדי לא לגעת בנתונים אמיתיים.
 
-## 10. סיכונים ושאלות פתוחות
+## 10. גרסאות ושחרורים
+
+כל גרסה שעולה לאתר היא גרסה מתועדת: יש לה מספר, טאג ב-git, ו-release notes. תחתית כל עמוד מציגה קרדיט ומספר גרסה, עם קישור לרשומות של אותה גרסה.
+
+### מספור
+
+- [SemVer](https://semver.org/lang/he/): `MAJOR.MINOR.PATCH`. עד סוף מפת הדרכים הגרסאות הן `0.x.y`, והשחרור המלא בסוף שלב 7 הוא `1.0.0`.
+- MINOR עולה בכל שלב או פיצ׳ר שמגיע לאתר, ו-PATCH בתיקוני באגים.
+- מקור האמת הוא השדה `version` ב-`package.json`. הטאג הוא אותו מספר עם `v` לפניו, למשל `v0.3.0`.
+
+### Release notes
+
+- `CHANGELOG.md` בשורש הריפו, בפורמט [Keep a Changelog](https://keepachangelog.com/he/1.1.0/), בעברית.
+- כל PR שמשנה התנהגות מוסיף שורה תחת `## [Unreleased]`.
+- בשחרור, הקטע `Unreleased` הופך ל-`## [0.3.0] - 2027-01-15`, והטקסט שלו נכנס כגוף ה-GitHub Release.
+
+### תהליך שחרור
+
+1. PR שחרור: מעלה את `version` ב-`package.json` ומעביר את `Unreleased` בקובץ `CHANGELOG.md` לכותרת של הגרסה.
+2. אחרי merge, נוצר טאג `vX.Y.Z` על הקומיט ב-`main`.
+3. Workflow ב-GitHub Actions שמופעל על push של טאג `v*`:
+   - בודק שהטאג תואם ל-`version` ב-`package.json`, ונכשל אם לא.
+   - מריץ בדיקות ו-build.
+   - יוצר GitHub Release עם ה-release notes מתוך `CHANGELOG.md`.
+   - פורס ל-GitHub Pages.
+
+כך אי אפשר שגרסה תגיע לאתר בלי טאג ו-release notes.
+
+### תחתית העמוד
+
+- רכיב `Footer` שמופיע בכל המסכים, כולל מסך הכניסה.
+- הטקסט: `נבנה על ידי Guy · גרסה 0.3.0`, והוא כולו קישור ל-`https://github.com/nosmoke/weekly-meal-planner/releases/tag/v0.3.0`.
+- מספר הגרסה מוזרק בזמן build מתוך `package.json` (Vite `define`, למשל `__APP_VERSION__`), ולכן תמיד תואם לגרסה שנפרסה. בפיתוח מקומי מוצג `dev` במקום מספר.
+- שם הקרדיט נשמר כקבוע אחד בקוד (`src/config/credits.ts`), כדי שיהיה קל לשנות אותו.
+
+## 11. סיכונים ושאלות פתוחות
 
 | נושא | הערה |
 |------|------|
@@ -295,4 +332,5 @@ function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
 | כמויות | האם לשמור כמויות או מנות לכל פריט? כרגע לא. |
 | מספר לוחות | האם משתמש צריך לנהל יותר מלוח אחד משלו? המבנה תומך. |
 | מכסות Firebase | השימוש הצפוי רחוק מאוד ממגבלות החינם (Spark). |
+| שם בקרדיט | כרגע "Guy". אפשר להחליף לשם מלא או לקישור לפרופיל. |
 | ריפו ציבורי | הקוד וה-`firebaseConfig` גלויים לכולם. זה תקין, כל עוד כללי האבטחה הדוקים. |
