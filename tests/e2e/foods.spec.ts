@@ -72,9 +72,11 @@ test('adds, edits, favorites and archives foods', { tag: '@v0.3.0' }, async ({ p
   await goTo(page, '#/')
   await page.locator('.day.today .meal-row').filter({ hasText: 'בוקר' }).click()
   await page.locator('.combobox input').fill('שקשוקה חריפה')
-  await expect(page.locator('.suggestions button', { hasText: 'שקשוקה חריפה' })).toHaveCount(1)
+  await expect(
+    page.locator('.suggestions .suggestion-name', { hasText: 'שקשוקה חריפה' }),
+  ).toHaveCount(0)
   await expect(page.locator('.suggestions .free')).toBeVisible()
-  await expect(page.locator('.suggestions button:not(.free)')).toHaveCount(0)
+  await expect(page.locator('.suggestions button:not(.free):not(.create)')).toHaveCount(0)
 })
 
 test('filters by category', { tag: '@v0.3.0' }, async ({ page }) => {
