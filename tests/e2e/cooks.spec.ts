@@ -31,8 +31,8 @@ async function addFood(page: Page, name: string, cook: string) {
 }
 
 test(
-  'recommends only what the cook of the day knows, and filters by cook',
-  { tag: '@v1.10.0' },
+  'recommends only what the cook of each meal knows, and filters by cook',
+  { tag: ['@v1.10.0', '@v1.10.1'] },
   async ({ page, browser }) => {
     await signInToWeek(page, GUY.email, GUY.name)
     await allowUser(DANA.email)
@@ -57,21 +57,29 @@ test(
     // מאכל בלי סימון: כל אחד יכול
     await expect(foodRow(page, 'פסטה')).toBeVisible()
 
-    // דנה מבשלת היום, לפי ההגדרות
+    // היום: דנה מבשלת בערב וגיא בצהריים (v1.10.1: לכל ארוחה), ובבוקר לא משנה
     const todayName = WEEK_DAYS[new Date().getDay()]
     await goTo(page, '#/settings')
-    const dayCooks = page.getByRole('group', { name: 'מי מבשל בכל יום' })
-    await dayCooks
-      .getByRole('combobox', { name: todayName, exact: true })
+    const mealCooks = page.getByRole('group', { name: 'מי מבשל בכל ארוחה' })
+    await mealCooks
+      .getByRole('combobox', { name: `מי מבשל בערב של יום ${todayName}` })
       .selectOption({ label: 'Dana' })
+    await mealCooks
+      .getByRole('combobox', { name: `מי מבשל בצהריים של יום ${todayName}` })
+      .selectOption({ label: 'Guy' })
     await page.getByRole('button', { name: 'שמירה' }).first().click()
     await expect(page.getByText('נשמר')).toBeVisible()
 
     await goTo(page, '#/')
-    await expect(page.locator('.day.today .cook-badge')).toHaveText('👩‍🍳 Dana')
-    await page.locator('.day.today .meal-row').filter({ hasText: 'ערב' }).click()
+    const meal = (m: string) => page.locator(`.day.today li[data-meal="${m}"]`)
+    await expect(meal('dinner').locator('.cook-tag')).toHaveText('👩‍🍳 Dana')
+    await expect(meal('lunch').locator('.cook-tag')).toHaveText('👩‍🍳 Guy')
+    await expect(meal('breakfast').locator('.cook-tag')).toHaveCount(0)
+
+    await meal('dinner').locator('.meal-row').click()
     const dialog = page.getByRole('dialog')
-    await expect(dialog.getByRole('combobox', { name: 'מי מבשל' })).toContainText('לפי היום (Dana)')
+    const cookSelect = dialog.getByRole('combobox', { name: 'מי מבשל' })
+    await expect(cookSelect).toContainText('ברירת מחדל (Dana)')
     for (let i = 0; i < 6; i++) {
       await dialog
         .getByRole('button', { name: /המלצה|הגרלה מחדש/ })
@@ -81,14 +89,15 @@ test(
       await expect(dialog.locator('.meal-items')).not.toContainText('בקר של גיא')
     }
 
-    // מבשל אחר לארוחה הזו: מסומן בשבוע, ומעומעם בסינון לפי דנה
-    await dialog.getByRole('combobox', { name: 'מי מבשל' }).selectOption({ label: 'Guy' })
+    // "לא משנה" בארוחה הזו גובר על ברירת המחדל
+    await cookSelect.selectOption({ label: 'לא משנה' })
     await dialog.getByRole('button', { name: 'שמירה' }).click()
     await expect(dialog).toBeHidden()
-    const dinner = page.locator('.day.today li[data-meal="dinner"]')
-    await expect(dinner.locator('.cook-tag')).toHaveText('👩‍🍳 Guy')
-    await page.getByRole('combobox', { name: 'מבשל', exact: true }).selectOption({ label: 'Dana' })
-    await expect(dinner).toHaveClass(/other-cook/)
-    await expect(page.locator('.day.today li[data-meal="lunch"]')).not.toHaveClass(/other-cook/)
+    await expect(meal('dinner').locator('.cook-tag')).toHaveCount(0)
+
+    // סינון לפי גיא: רק הצהריים לא מעומעמים
+    await page.getByRole('combobox', { name: 'מבשל', exact: true }).selectOption({ label: 'Guy' })
+    await expect(meal('lunch')).not.toHaveClass(/other-cook/)
+    await expect(meal('dinner')).toHaveClass(/other-cook/)
   },
 )

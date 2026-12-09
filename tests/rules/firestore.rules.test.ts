@@ -364,6 +364,19 @@ describe('planners: update and delete', () => {
     await assertFails(save({ dayCooks: ['alice'] }))
   })
 
+  it('validates the default cook of each meal (v1.10.1)', async () => {
+    const save = (extra: object) =>
+      updateDoc(doc(as(env, bob), 'planners', 'p1'), {
+        settings: { ...settings, ...extra },
+        updatedAt: serverTimestamp(),
+      })
+    await assertSucceeds(save({ mealCooks: { '0': { lunch: 'alice', dinner: 'bob' }, '3': {} } }))
+    await assertFails(save({ mealCooks: { '7': { lunch: 'alice' } } }))
+    await assertFails(save({ mealCooks: { '1': { brunch: 'alice' } } }))
+    await assertFails(save({ mealCooks: { '1': { lunch: '' } } }))
+    await assertFails(save({ mealCooks: { '1': 'alice' } }))
+  })
+
   it('lets the owner and editors change the name and settings', async () => {
     await assertSucceeds(updateDoc(doc(as(env, alice), 'planners', 'p1'), rename('א')))
     await assertSucceeds(

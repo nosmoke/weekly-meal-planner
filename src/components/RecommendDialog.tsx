@@ -82,9 +82,9 @@ export function RecommendDialog({
   const [step, setStep] = useState<'setup' | 'draft'>('setup')
   const targetsKey = targets.map(targetKey).join(',')
 
-  // v1.10.0: מי מבשל: מה שנקבע בארוחה, ואם לא, לפי היום (DESIGN §5.8)
+  // v1.10.0: מי מבשל: מה שנקבע בארוחה, ואם לא, ברירת המחדל (DESIGN §5.8)
   const entryOf = (t: PlanTarget) => days.find((d) => d.date === t.date)?.meals[t.mealType]
-  const cookOf = (t: PlanTarget) => cookFor(t.date, entryOf(t), settings)
+  const cookOf = (t: PlanTarget) => cookFor(t.date, t.mealType, entryOf(t), settings)
   const nameOf = (id: string) => cooks.find((c) => c.uid === id)?.name ?? '?'
   const dinersOf = (t: PlanTarget) => dinersCount(diners[targetKey(t)])
   const dinersValid = targets.every((t) => dinersOf(t) !== undefined)

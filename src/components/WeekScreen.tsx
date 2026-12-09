@@ -35,7 +35,7 @@ import { downloadWeekIcs } from '../calendar/download'
 import type { StylePreference } from '../theme/styles'
 import { onShortcut, takePending } from '../shortcuts/shortcuts'
 import { onUndone, pushUndo } from '../shortcuts/undo'
-import { cookFor, cookOptions, dayCook } from '../cooks/cooks'
+import { cookFor, cookOptions, defaultCook } from '../cooks/cooks'
 
 type Props = {
   uid: string
@@ -90,8 +90,10 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
   const cooks = useMemo(() => cookOptions(planner), [planner])
   const [cookFilter, setCookFilter] = useState('')
   const nameOf = (id: string) => cooks.find((c) => c.uid === id)?.name ?? '?'
-  const otherCook = (date: ISODate, entry: MealEntry | undefined) =>
-    Boolean(cookFilter) && cookFor(date, entry, planner.settings) !== cookFilter
+  const cookOf = (date: ISODate, mealType: MealType, entry: MealEntry | undefined) =>
+    cookFor(date, mealType, entry, planner.settings)
+  const otherCook = (date: ISODate, mealType: MealType, entry: MealEntry | undefined) =>
+    Boolean(cookFilter) && cookOf(date, mealType, entry) !== cookFilter
   const [copying, setCopying] = useState<Copying>()
   const [clearing, setClearing] = useState<Clearing>()
   const [undo, setUndo] = useState<{
@@ -409,11 +411,6 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                   {quickLimit(date, day, planner.settings) !== undefined && (
                     <span className="badge quick-badge">{he.quick.badge}</span>
                   )}
-                  {dayCook(planner.settings, dayOfWeek(date)) && (
-                    <span className="badge cook-badge">
-                      {he.cooks.badge(nameOf(dayCook(planner.settings, dayOfWeek(date))!))}
-                    </span>
-                  )}
                   {canEdit && (
                     <div className="day-actions push-end">
                       <button
@@ -514,20 +511,18 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                           entry.diners !== dinersFor(planner.settings, mealType) && (
                             <span className="tag">{he.week.dinersBadge(entry.diners)}</span>
                           )}
-                        {entry?.cook &&
-                          !entry.skipped &&
-                          entry.cook !== dayCook(planner.settings, dayOfWeek(date)) && (
-                            <span className="tag cook-tag">
-                              {he.cooks.badge(nameOf(entry.cook))}
-                            </span>
-                          )}
+                        {cooks.length > 1 && !entry?.skipped && cookOf(date, mealType, entry) && (
+                          <span className="tag cook-tag">
+                            {he.cooks.badge(nameOf(cookOf(date, mealType, entry)!))}
+                          </span>
+                        )}
                       </>
                     )
                     return (
                       <li
                         key={mealType}
                         data-meal={mealType}
-                        className={otherCook(date, entry) ? 'other-cook' : undefined}
+                        className={otherCook(date, mealType, entry) ? 'other-cook' : undefined}
                         data-filled={
                           entry && !entry.skipped && entry.items.length > 0 ? 'true' : undefined
                         }
@@ -606,7 +601,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                   'lane-cell',
                   filled ? 'filled' : 'empty',
                   date === todayDate ? 'today' : '',
-                  otherCook(date, entry) ? 'other-cook' : '',
+                  otherCook(date, mealType, entry) ? 'other-cook' : '',
                 ].join(' ')
                 return canEdit ? (
                   <button
@@ -649,7 +644,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
           days={Object.values(days ?? {})}
           quickMinutes={quickLimit(editing.date, days?.[editing.date], planner.settings)}
           cooks={cooks}
-          dayCook={dayCook(planner.settings, dayOfWeek(editing.date))}
+          defaultCook={defaultCook(planner.settings, dayOfWeek(editing.date), editing.mealType)}
           onClose={() => setEditing(undefined)}
         />
       )}
