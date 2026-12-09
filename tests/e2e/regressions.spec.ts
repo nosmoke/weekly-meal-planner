@@ -228,3 +228,31 @@ test(
     expect(segment.width).toBeGreaterThan(10)
   },
 )
+
+test(
+  'the active tab in the Night bottom bar stays inside the bar',
+  { tag: '@v2.2.0' },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await signInToWeek(page, GUY.email, GUY.name)
+    await goTo(page, '#/settings')
+    await page.getByRole('radio', { name: 'לילה' }).check()
+    const bar = page.getByRole('navigation', { name: 'ניווט' })
+    const box = (await bar.boundingBox())!
+    for (const name of ['תפריט', 'מאגר', 'הלוחות שלי', 'הגדרות']) {
+      await bar.getByRole('link', { name }).click()
+      const link = bar.getByRole('link', { name })
+      await expect(link).toHaveAttribute('aria-current', 'page')
+      const tab = (await link.boundingBox())!
+      expect(tab.x).toBeGreaterThanOrEqual(box.x)
+      expect(tab.x + tab.width).toBeLessThanOrEqual(box.x + box.width)
+    }
+    // ולא מתחת לכפתור ההמלצה שבמרכז
+    await bar.getByRole('link', { name: 'תפריט' }).click()
+    const fab = (await page.locator('.week-fab').boundingBox())!
+    for (const name of ['מאגר', 'הלוחות שלי']) {
+      const tab = (await bar.getByRole('link', { name }).boundingBox())!
+      expect(tab.x + tab.width <= fab.x || tab.x >= fab.x + fab.width).toBe(true)
+    }
+  },
+)

@@ -2287,10 +2287,20 @@ a.recipe-link {
     box-shadow: var(--shadow);
   }
 
+  /* v2.2.0: ארבעה טורים שווים ורווח באמצע לכפתור ההמלצה, כך שהסימון של הטאב
+     הפעיל לא חורג מהסרגל גם במסך צר */
   :root[data-layout='night'] .bottom-nav ul {
-    /* מקום לכפתור ההמלצה במרכז */
-    column-gap: 3.5rem;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: 1fr 1fr 4rem 1fr 1fr;
+    justify-items: center;
+  }
+
+  :root[data-layout='night'] .bottom-nav li:nth-child(3) {
+    grid-column: 4;
+  }
+
+  :root[data-layout='night'] .bottom-nav li:nth-child(4) {
+    grid-column: 5;
   }
 
   :root[data-layout='night'] .app,
@@ -3842,5 +3852,44 @@ kbd {
 
   :root[data-layout='night'] .days > .day:not(.today) .day-header h3 {
     font-size: 1.125rem;
+  }
+}
+
+/* v2.2.0: הודעה על גרסה חדשה */
+.update-prompt {
+  position: fixed;
+  inset-inline: 0.75rem;
+  inset-block-start: calc(env(safe-area-inset-top, 0px) + 0.75rem);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 32rem;
+  margin-inline: auto;
+  padding-block: 0.625rem;
+  padding-inline: 1rem 0.5rem;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow);
+  animation: update-in 0.25s ease-out;
+}
+
+.update-prompt-text {
+  flex: 1;
+  font-weight: 600;
+}
+
+@keyframes update-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.75rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-prompt {
+    animation: none;
   }
 }
