@@ -1,7 +1,8 @@
 import { he } from '../i18n/he'
 import { routeHref, type Route } from '../routing/useHashRoute'
 import type { StylePreference } from '../theme/styles'
-import { NAV, NAV_ICONS } from './nav'
+import { NAV } from './nav'
+import { NavIcon } from './NavIcon'
 
 /** סגנונות שהפריסה שלהם בטלפון כוללת סרגל ניווט תחתון (DESIGN §7.3) */
 const WITH_BOTTOM_NAV: readonly StylePreference[] = ['night', 'pastel']
@@ -17,9 +18,7 @@ export function BottomNav({ layout, route }: Props) {
         {NAV.map((r) => (
           <li key={r}>
             <a href={routeHref(r)} aria-current={route === r ? 'page' : undefined}>
-              <span className="nav-icon" aria-hidden="true">
-                {NAV_ICONS[r]}
-              </span>
+              <NavIcon route={r} />
               <span className="bottom-nav-label">{he.nav[r]}</span>
             </a>
           </li>

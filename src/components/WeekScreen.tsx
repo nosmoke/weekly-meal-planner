@@ -31,6 +31,15 @@ type Props = {
   layout?: StylePreference
 }
 
+/** אייקון לכל ארוחה, בטבלת הפסטל */
+const MEAL_ICONS: Record<MealType, string> = {
+  breakfast: '☀️',
+  morningSnack: '🍎',
+  lunch: '🍲',
+  afternoonSnack: '🍪',
+  dinner: '🌙',
+}
+
 /** פריסות שמציגות סיכום של כמה ארוחות כבר מתוכננות */
 const WITH_PROGRESS: readonly StylePreference[] = ['pop', 'pastel']
 
@@ -132,6 +141,11 @@ export function WeekScreen({ uid, planner, role, layout = 'classic' }: Props) {
   return (
     <section className="week">
       <header className="week-header card">
+        {/* כותרת גדולה, רק בפריסות של הסגנונות (DESIGN §7.3) */}
+        <div className="week-heading" aria-hidden="true">
+          <span className="week-heading-board">{planner.name}</span>
+          <span className="week-heading-title">{he.week.title}</span>
+        </div>
         <div className="week-nav">
           <button
             type="button"
@@ -223,7 +237,20 @@ export function WeekScreen({ uid, planner, role, layout = 'classic' }: Props) {
       {!days && !error && <p className="notice">{he.loading}</p>}
 
       {days && WITH_PROGRESS.includes(layout) && (
-        <WeekProgress {...weekProgress(days, dates, mealTypes)} />
+        <WeekProgress
+          {...weekProgress(days, dates, mealTypes)}
+          slots={dates.flatMap((date) =>
+            mealTypes.map((mealType) => {
+              const entry = days[date]?.meals[mealType]
+              return {
+                key: `${date}-${mealType}`,
+                mealType,
+                filled: Boolean(entry && !entry.skipped && (entry.items.length > 0 || entry.note)),
+              }
+            }),
+          )}
+          mealTypes={mealTypes}
+        />
       )}
 
       {days && focused && (
@@ -240,7 +267,13 @@ export function WeekScreen({ uid, planner, role, layout = 'classic' }: Props) {
                   hasMeals ? 'has-meals' : '',
                 ].join(' ')}
                 aria-pressed={date === focusDate}
-                onClick={() => setPicked({ start, date })}
+                onClick={() => {
+                  setPicked({ start, date })
+                  // במחשב כל הימים מוצגים: גוללים אל היום
+                  document
+                    .getElementById(`day-${date}`)
+                    ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+                }}
               >
                 <span className="day-chip-name" aria-hidden="true">
                   {weekdayShort(date)}
@@ -249,6 +282,13 @@ export function WeekScreen({ uid, planner, role, layout = 'classic' }: Props) {
                   {Number(date.slice(8))}
                 </span>
                 <span className="visually-hidden">{formatDayTitle(date)}</span>
+                <span className="day-chip-bars" aria-hidden="true">
+                  {mealTypes.map((m) => {
+                    const entry = days[date]?.meals[m]
+                    const filled = Boolean(entry && !entry.skipped && entry.items.length > 0)
+                    return <span key={m} data-meal={m} className={filled ? 'filled' : ''} />
+                  })}
+                </span>
               </button>
             )
           })}
@@ -264,6 +304,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic' }: Props) {
             return (
               <li
                 key={date}
+                id={`day-${date}`}
                 className={[
                   'day card',
                   isToday ? 'today' : '',
@@ -345,7 +386,13 @@ export function WeekScreen({ uid, planner, role, layout = 'classic' }: Props) {
                       </>
                     )
                     return (
-                      <li key={mealType} data-meal={mealType}>
+                      <li
+                        key={mealType}
+                        data-meal={mealType}
+                        data-filled={
+                          entry && !entry.skipped && entry.items.length > 0 ? 'true' : undefined
+                        }
+                      >
                         {canEdit ? (
                           <button
                             type="button"
@@ -365,6 +412,80 @@ export function WeekScreen({ uid, planner, role, layout = 'classic' }: Props) {
             )
           })}
         </ol>
+      )}
+
+      {days && layout === 'pastel' && (
+        <div className="meal-lanes" role="group" aria-label={he.week.title}>
+          <div className="lane-days" aria-hidden="true">
+            <span />
+            {dates.map((date) => (
+              <span key={date} className={date === todayDate ? 'lane-day today' : 'lane-day'}>
+                <span className="lane-day-name">{weekdayName(date)}</span>
+                <span className="lane-day-date">{Number(date.slice(8))}</span>
+              </span>
+            ))}
+          </div>
+          {mealTypes.map((mealType) => (
+            <section
+              key={mealType}
+              className="lane"
+              data-meal={mealType}
+              aria-label={he.mealTypes[mealType]}
+            >
+              <div className="lane-label">
+                <span className="lane-icon" aria-hidden="true">
+                  {MEAL_ICONS[mealType]}
+                </span>
+                <span>{he.mealTypes[mealType]}</span>
+              </div>
+              {dates.map((date) => {
+                const entry = days[date]?.meals[mealType]
+                const items = entry && !entry.skipped ? withCurrentFood(entry.items, foods) : []
+                const filled = items.length > 0 || Boolean(entry?.note) || Boolean(entry?.skipped)
+                const label = `${he.mealTypes[mealType]}, ${formatDayTitle(date)}`
+                const body = filled ? (
+                  <>
+                    <span className="visually-hidden">{label}: </span>
+                    {entry?.skipped && <span className="muted">{he.week.skipped}</span>}
+                    {items.map((i, n) => (
+                      <span key={n} className="lane-item">
+                        {i.name}
+                        {i.leftoverFrom && <span className="tag">{he.week.leftover}</span>}
+                      </span>
+                    ))}
+                    {entry?.note && <span className="meal-note">{entry.note}</span>}
+                  </>
+                ) : (
+                  <>
+                    <span aria-hidden="true">+</span>
+                    <span className="visually-hidden">
+                      {canEdit ? he.week.add : he.week.empty}: {label}
+                    </span>
+                  </>
+                )
+                const className = [
+                  'lane-cell',
+                  filled ? 'filled' : 'empty',
+                  date === todayDate ? 'today' : '',
+                ].join(' ')
+                return canEdit ? (
+                  <button
+                    key={date}
+                    type="button"
+                    className={className}
+                    onClick={() => setEditing({ date, mealType })}
+                  >
+                    {body}
+                  </button>
+                ) : (
+                  <div key={date} className={className}>
+                    {body}
+                  </div>
+                )
+              })}
+            </section>
+          ))}
+        </div>
       )}
 
       {canEdit && days && focused && (
@@ -442,13 +563,41 @@ export function WeekScreen({ uid, planner, role, layout = 'classic' }: Props) {
   )
 }
 
-/** כמה ארוחות בשבוע כבר מתוכננות, עם פס התקדמות (פופ ופסטל) */
-function WeekProgress({ planned, total }: { planned: number; total: number }) {
+type Slot = { key: string; mealType: MealType; filled: boolean }
+
+/**
+ * כמה ארוחות בשבוע כבר מתוכננות (פופ ופסטל). בפופ: פס מחולק, משבצת לכל ארוחה בצבע
+ * שלה, עם מקרא. בפסטל: פס התקדמות רציף.
+ */
+function WeekProgress({
+  planned,
+  total,
+  slots,
+  mealTypes,
+}: {
+  planned: number
+  total: number
+  slots: Slot[]
+  mealTypes: MealType[]
+}) {
   return (
     <div className="week-progress card" role="status">
       <span className="week-progress-title">{he.week.progressLabel}</span>
       <progress max={Math.max(total, 1)} value={planned} aria-label={he.week.progressLabel} />
-      <span className="small">{he.week.progress(planned, total)}</span>
+      <span className="week-segments" aria-hidden="true">
+        {slots.map((s) => (
+          <span key={s.key} data-meal={s.mealType} className={s.filled ? 'filled' : ''} />
+        ))}
+      </span>
+      <span className="small week-progress-count">{he.week.progress(planned, total)}</span>
+      <span className="week-legend" aria-hidden="true">
+        {mealTypes.map((m) => (
+          <span key={m} data-meal={m}>
+            <i />
+            {he.mealTypes[m]}
+          </span>
+        ))}
+      </span>
     </div>
   )
 }

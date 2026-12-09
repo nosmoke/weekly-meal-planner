@@ -4,7 +4,8 @@ import { he } from '../i18n/he'
 import { routeHref, type Route } from '../routing/useHashRoute'
 import type { ThemePreference } from '../theme/theme'
 import { ThemeToggle } from './ThemeToggle'
-import { NAV, NAV_ICONS as ICONS } from './nav'
+import { NAV } from './nav'
+import { NavIcon } from './NavIcon'
 
 type Props = {
   id: string
@@ -101,9 +102,7 @@ export function SideMenu(props: Props) {
                     title={rail ? he.nav[r] : undefined}
                     onClick={closeIfDrawer}
                   >
-                    <span className="nav-icon" aria-hidden="true">
-                      {ICONS[r]}
-                    </span>
+                    <NavIcon route={r} />
                     <span className={rail ? 'visually-hidden' : 'nav-label'}>{he.nav[r]}</span>
                   </a>
                 </li>
