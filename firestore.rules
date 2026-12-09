@@ -118,6 +118,42 @@ service cloud.firestore {
       allow list, delete: if false;
     }
 
+    // ---------- מעקב כניסות (v1.6.0, DESIGN §6.5) ----------
+
+    // מנהל: מי שיש לו מסמך ב-admins/{uid}. נוצר מהקונסול בלבד, ואין בקוד אף אימייל.
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    match /admins/{uid} {
+      // כל משתמש יכול לבדוק רק אם הוא עצמו מנהל
+      allow get: if authenticated() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    function validSignin(d) {
+      return d.keys().hasOnly(['email', 'count', 'firstAt', 'lastAt'])
+        && d.keys().hasAll(['email', 'count', 'firstAt', 'lastAt'])
+        && d.email == request.auth.token.email
+        && d.count is int
+        && d.lastAt == request.time;
+    }
+
+    // מונה אחד לכל משתמש: כל משתמש מעלה את המונה של עצמו באחד, ורק המנהל קורא.
+    match /signins/{uid} {
+      allow get, list: if isAdmin();
+      allow create: if signedIn() && request.auth.uid == uid
+        && validSignin(request.resource.data)
+        && request.resource.data.count == 1
+        && request.resource.data.firstAt == request.time;
+      allow update: if signedIn() && request.auth.uid == uid
+        && validSignin(request.resource.data)
+        && request.resource.data.count == resource.data.count + 1
+        && request.resource.data.firstAt == resource.data.firstAt;
+      allow delete: if false;
+    }
+
     // ---------- לוחות ----------
 
     function validSettings(s) {

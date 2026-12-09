@@ -18,6 +18,7 @@ import { formatDayTitle } from '../week/format'
 import { suggestFoods, withCurrentFood } from '../week/meals'
 import { Modal } from './Modal'
 import { writeOrQueue } from '../net/offline'
+import { pushUndo, snapshotOf } from '../shortcuts/undo'
 import { defaultServings, leftoverItem, leftoversFor, plannedServings } from '../week/leftovers'
 import { weekdayName } from '../week/format'
 
@@ -203,7 +204,9 @@ export function MealEditor({
     setBusy(true)
     setFailed(false)
     try {
+      const before = snapshotOf(days, [date])
       await writeOrQueue(saveMeal(plannerId, uid, date, mealType, next))
+      pushUndo({ kind: 'meal', plannerId, uid, days: before })
       onClose()
     } catch (error) {
       console.error(error)

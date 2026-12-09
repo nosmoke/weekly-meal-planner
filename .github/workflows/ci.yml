@@ -41,9 +41,14 @@ jobs:
       - run: npm ci
       - run: npm run test:rules
 
-  e2e:
-    name: End-to-end tests
+  # בדיקות מקצה לקצה בארבע מכונות במקביל (DESIGN §12)
+  e2e-shard:
+    name: End-to-end tests (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -57,11 +62,23 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+        env:
+          PW_SHARD: ${{ matrix.shard }}/4
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report
             test-results
           retention-days: 14
+
+  # בדיקה אחת בשם הקבוע, שעוברת רק כשכל החלקים עברו
+  e2e:
+    name: End-to-end tests
+    needs: e2e-shard
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: All shards passed
+        run: test "${{ needs.e2e-shard.result }}" = success

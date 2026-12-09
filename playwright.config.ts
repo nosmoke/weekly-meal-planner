@@ -6,12 +6,17 @@ import { defineConfig, devices } from '@playwright/test'
  */
 const PORT = 5174
 
+// CI מחלק את הבדיקות לכמה מכונות במקביל (PW_SHARD=1/4), לכל אחת Emulators משלה
+const shard = /^(\d+)\/(\d+)$/.exec(process.env.PW_SHARD ?? '')
+
 export default defineConfig({
   testDir: 'tests/e2e',
-  // כל הבדיקות חולקות Emulator אחד ומנקות אותו לפני כל בדיקה, לכן ברצף
+  // כל הבדיקות חולקות Emulator אחד ומנקות אותו לפני כל בדיקה, לכן ברצף (worker אחד).
+  // fullyParallel רק כדי שהחלוקה למכונות תהיה לפי בדיקה ולא לפי קובץ, וכך שווה יותר
   workers: 1,
-  fullyParallel: false,
+  fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
+  shard: shard ? { current: Number(shard[1]), total: Number(shard[2]) } : null,
   retries: 0,
   timeout: 60_000,
   expect: { timeout: 10_000 },

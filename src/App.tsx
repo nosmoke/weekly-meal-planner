@@ -40,7 +40,12 @@ import {
   type StylePreference,
 } from './theme/styles'
 import { BottomNav } from './components/BottomNav'
+import { SigninsScreen } from './components/SigninsScreen'
+import { countSignin, isAdmin } from './data/signins'
 import { StyleSettings } from './components/StyleSettings'
+import { ShortcutsDialog } from './components/ShortcutsDialog'
+import { actionFor, emitShortcut, isTyping } from './shortcuts/shortcuts'
+import { clearUndo, undoLast } from './shortcuts/undo'
 import type { BackgroundPreference } from './theme/backgrounds'
 
 export function App() {
@@ -167,6 +172,66 @@ function SignedInApp({ user, theme, style, background, signOut }: SignedInProps)
     if (profileLayout !== style.layoutPreference) style.setLayoutPreference(profileLayout)
   }, [profileLayout, style])
 
+  // מעקב כניסות (DESIGN §6.1): כל פתיחה נספרת פעם אחת, ובודקים פעם אחת אם המשתמש מנהל
+  const ready = session.status === 'ready' || session.status === 'noPlanner'
+  const [admin, setAdmin] = useState(false)
+  useEffect(() => {
+    if (!ready) return
+    countSignin(user.uid, user.email ?? '').catch(console.error)
+    let active = true
+    isAdmin(user.uid).then((a) => active && setAdmin(a))
+    return () => {
+      active = false
+    }
+  }, [ready, user.uid, user.email])
+
+  // קיצורי מקלדת (DESIGN §8.1): מאזין אחד לכל האפליקציה, והמסכים מאזינים לפעולות
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [toast, setToast] = useState<string>()
+  useEffect(() => {
+    if (!toast) return
+    const id = window.setTimeout(() => setToast(undefined), 3000)
+    return () => window.clearTimeout(id)
+  }, [toast])
+  const plannerId = session.status === 'ready' ? session.planner.id : undefined
+  // ביטול חל רק על הלוח שבו נעשתה הפעולה
+  useEffect(() => clearUndo(), [plannerId])
+  const routeRef = useRef(route)
+  useEffect(() => {
+    routeRef.current = route
+  }, [route])
+  useEffect(() => {
+    if (!plannerId) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || (event.repeat && event.code === 'KeyZ')) return
+      if (isTyping(event.target) || document.querySelector('dialog[open]')) return
+      const action = actionFor(event)
+      if (!action) return
+      const current = routeRef.current
+      if ((action === 'prevWeek' || action === 'nextWeek') && current !== 'home') return
+      event.preventDefault()
+      if (action === 'help') {
+        setShortcutsOpen(true)
+        return
+      }
+      if (action === 'undo') {
+        undoLast().then(
+          (kind) => setToast(kind ? he.shortcuts.undone[kind] : he.shortcuts.nothingToUndo),
+          (error) => {
+            console.error(error)
+            setToast(he.shortcuts.undoFailed)
+          },
+        )
+        return
+      }
+      const target = action === 'search' ? 'foods' : 'home'
+      if (current !== target) window.location.hash = target === 'foods' ? '#/foods' : '#/'
+      emitShortcut(action)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [plannerId])
+
   const changeLayout = (pref: LayoutPreference) => {
     style.setLayoutPreference(pref)
     if (session.status === 'ready' || session.status === 'noPlanner') {
@@ -231,6 +296,7 @@ function SignedInApp({ user, theme, style, background, signOut }: SignedInProps)
                 }
               : undefined
           }
+          admin={admin}
           theme={theme.preference}
           onThemeChange={changeTheme}
           onSignOut={signOut}
@@ -279,6 +345,7 @@ function SignedInApp({ user, theme, style, background, signOut }: SignedInProps)
                 layout={style.layout}
               />
             )}
+            {admin && route === 'signins' && <SigninsScreen />}
             {session.status === 'ready' && route === 'foods' && (
               <FoodsScreen
                 uid={user.uid}
@@ -344,6 +411,12 @@ function SignedInApp({ user, theme, style, background, signOut }: SignedInProps)
           <Footer />
         </div>
       </div>
+      {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
+      {toast && (
+        <div className="toast" role="status">
+          {toast}
+        </div>
+      )}
       {session.status === 'ready' && !wide && <BottomNav layout={style.layout} route={route} />}
     </div>
   )

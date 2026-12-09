@@ -17,6 +17,8 @@ type Props = {
   route: Route
   /** הלוחות, כשיש לוח פתוח */
   planners?: { list: PlannerWithId[]; currentId: string; onSelect: (id: string) => void }
+  /** מנהל: מסך הכניסות מופיע בתפריט (DESIGN §6.1) */
+  admin?: boolean
   theme: ThemePreference
   onThemeChange: (pref: ThemePreference) => void
   onSignOut: () => void
@@ -24,7 +26,8 @@ type Props = {
 
 /** תפריט הצד (DESIGN §8): ניווט, בחירת לוח, תצוגה והתנתקות. */
 export function SideMenu(props: Props) {
-  const { id, docked, open, onClose, route, planners, theme, onThemeChange, onSignOut } = props
+  const { id, docked, open, onClose, route, planners, admin, theme, onThemeChange, onSignOut } =
+    props
   const ref = useRef<HTMLElement>(null)
   const drawer = !docked
 
@@ -94,7 +97,7 @@ export function SideMenu(props: Props) {
         {planners && (
           <nav className="app-nav">
             <ul className="app-nav-links">
-              {NAV.map((r) => (
+              {(admin ? [...NAV, 'signins' as const] : NAV).map((r) => (
                 <li key={r}>
                   <a
                     href={routeHref(r)}

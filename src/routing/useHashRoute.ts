@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 /** ניתוב לפי hash (#/settings), כי GitHub Pages לא תומך בניתוב SPA (DESIGN §3). */
-export type Route = 'home' | 'foods' | 'planners' | 'settings' | 'join'
+export type Route = 'home' | 'foods' | 'planners' | 'settings' | 'signins' | 'join'
 
 const ROUTES: Record<string, Route> = {
   '': 'home',
@@ -9,6 +9,7 @@ const ROUTES: Record<string, Route> = {
   '/foods': 'foods',
   '/planners': 'planners',
   '/settings': 'settings',
+  '/signins': 'signins',
 }
 
 const JOIN = /^#?\/join\/([A-Za-z0-9_-]{1,128})$/

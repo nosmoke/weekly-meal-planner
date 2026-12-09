@@ -17,6 +17,7 @@ import type { ISODate } from '../week/dates'
 import { formatDayTitle, formatShort, weekdayName } from '../week/format'
 import { Modal } from './Modal'
 import { writeOrQueue } from '../net/offline'
+import { pushUndo, snapshotOf } from '../shortcuts/undo'
 import { leftoversFor } from '../week/leftovers'
 
 type Props = {
@@ -137,7 +138,12 @@ export function RecommendDialog({
           },
         })),
       ]
+      const before = snapshotOf(
+        days,
+        entries.map((e) => e.date),
+      )
       await writeOrQueue(saveMeals(plannerId, uid, entries))
+      pushUndo({ kind: 'recommend', plannerId, uid, days: before })
       onClose()
     } catch (error) {
       console.error(error)

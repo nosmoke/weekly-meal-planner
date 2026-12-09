@@ -116,7 +116,7 @@ export type Food = {
   archived?: boolean
   /** v1.1: כמה מנות יוצאות מהכנה אחת. מנות שנשארות הן שאריות ליומיים הבאים (DESIGN §5.4) */
   yieldServings?: number
-  /** v1.6: זמני הכנה ותנור */
+  /** v1.7: זמני הכנה ותנור */
   prep?: {
     activeMinutes?: number
     cookMinutes?: number
@@ -146,7 +146,7 @@ export type MealEntry = {
   diners: number
   note?: string
   source: 'manual' | 'recommended'
-  /** v1.6: שעת הגשה רצויה, "HH:MM" */
+  /** v1.7: שעת הגשה רצויה, "HH:MM" */
   serveTime?: string
   /** v1.2.0: ארוחה לא רלוונטית (לא אוכלים בבית). בלי פריטים, ולא מקבלת המלצה */
   skipped?: true

@@ -14,6 +14,8 @@ import {
   doc,
   getDoc,
   getDocs,
+  increment,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -150,6 +152,74 @@ describe('users/{uid}', () => {
     await assertFails(updateDoc(ref, { 'preferences.background': 'x'.repeat(33) }))
     await assertFails(updateDoc(ref, { 'preferences.background': 3 }))
     await assertFails(updateDoc(ref, { 'preferences.font': 'big' }))
+  })
+})
+
+describe('signins (v1.6.0)', () => {
+  const makeAdmin = (user: { uid: string }) =>
+    seed(env, async (db) => {
+      await setDoc(doc(db, 'admins', user.uid), {})
+    })
+  const first = (user: { email: string }) => ({
+    email: user.email,
+    count: 1,
+    firstAt: serverTimestamp(),
+    lastAt: serverTimestamp(),
+  })
+  const next = (user: { email: string }) => ({
+    email: user.email,
+    count: increment(1),
+    lastAt: serverTimestamp(),
+  })
+
+  it('lets each user count only their own sign-ins, one at a time', async () => {
+    const db = as(env, alice)
+    await assertSucceeds(setDoc(doc(db, 'signins', alice.uid), first(alice)))
+    await assertSucceeds(updateDoc(doc(db, 'signins', alice.uid), next(alice)))
+    await assertSucceeds(updateDoc(doc(db, 'signins', alice.uid), next(alice)))
+    // לא יותר מאחד בכל פעם, ולא מספר אחר
+    await assertFails(updateDoc(doc(db, 'signins', alice.uid), { count: increment(2) }))
+    await assertFails(updateDoc(doc(db, 'signins', alice.uid), { count: 100 }))
+    // לא אימייל של מישהו אחר, ולא זמן מזויף
+    await assertFails(
+      updateDoc(doc(db, 'signins', alice.uid), { ...next(alice), email: bob.email }),
+    )
+    await assertFails(
+      updateDoc(doc(db, 'signins', alice.uid), { ...next(alice), lastAt: Timestamp.now() }),
+    )
+    await assertFails(
+      updateDoc(doc(db, 'signins', alice.uid), { ...next(alice), firstAt: serverTimestamp() }),
+    )
+    await assertFails(updateDoc(doc(db, 'signins', alice.uid), { ...next(alice), extra: 1 }))
+    // לא המונה של משתמש אחר, ולא מונה שמתחיל ביותר מאחד
+    await assertFails(setDoc(doc(db, 'signins', bob.uid), first(alice)))
+    await assertFails(setDoc(doc(as(env, bob), 'signins', bob.uid), { ...first(bob), count: 5 }))
+    await assertFails(deleteDoc(doc(db, 'signins', alice.uid)))
+    // מי שלא ברשימת המורשים לא נספר
+    await assertFails(setDoc(doc(as(env, mallory), 'signins', mallory.uid), first(mallory)))
+  })
+
+  it('lets only an admin read the sign-ins', async () => {
+    await assertSucceeds(setDoc(doc(as(env, alice), 'signins', alice.uid), first(alice)))
+    await assertSucceeds(setDoc(doc(as(env, bob), 'signins', bob.uid), first(bob)))
+    // משתמש רגיל לא קורא, גם לא את המונה של עצמו
+    await assertFails(getDoc(doc(as(env, alice), 'signins', alice.uid)))
+    await assertFails(getDocs(collection(as(env, alice), 'signins')))
+
+    await makeAdmin(carol)
+    const admin = as(env, carol)
+    await assertSucceeds(getDocs(query(collection(admin, 'signins'), orderBy('lastAt', 'desc'))))
+    await assertSucceeds(getDoc(doc(admin, 'signins', alice.uid)))
+  })
+
+  it('lets a user check only whether they are an admin, and nobody can become one', async () => {
+    await makeAdmin(carol)
+    await assertSucceeds(getDoc(doc(as(env, carol), 'admins', carol.uid)))
+    await assertSucceeds(getDoc(doc(as(env, alice), 'admins', alice.uid)))
+    await assertFails(getDoc(doc(as(env, alice), 'admins', carol.uid)))
+    await assertFails(getDocs(collection(as(env, alice), 'admins')))
+    await assertFails(setDoc(doc(as(env, alice), 'admins', alice.uid), {}))
+    await assertFails(setDoc(doc(as(env, carol), 'admins', alice.uid), {}))
   })
 })
 
