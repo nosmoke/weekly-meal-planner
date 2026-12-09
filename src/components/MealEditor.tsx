@@ -36,7 +36,6 @@ type Props = {
   foods: FoodWithId[]
   defaultDiners: number
   templates?: MealTemplates
-  kosherSeparation: boolean
   /** הימים הטעונים סביב התאריך, לחישוב שאריות (DESIGN §5.4) */
   days: Day[]
   /** v1.7.0: יום עם מעט זמן: ההמלצה בוחרת מאכלים עד כמה דקות */
@@ -59,7 +58,6 @@ export function MealEditor({
   foods,
   defaultDiners,
   templates,
-  kosherSeparation,
   days,
   quickMinutes,
   cooks = [],
@@ -136,12 +134,6 @@ export function MealEditor({
     [date, mealType, days, foods, items],
   )
   const foodById = useMemo(() => new Map(foods.map((f) => [f.id, f])), [foods])
-  const kosherClash = useMemo(() => {
-    if (!kosherSeparation) return false
-    const byId = new Map(foods.map((f) => [f.id, f]))
-    const kinds = new Set(items.map((i) => (i.foodId ? byId.get(i.foodId)?.kosherType : undefined)))
-    return kinds.has('meat') && kinds.has('dairy')
-  }, [kosherSeparation, foods, items])
   const trimmedSearch = search.trim().replace(/\s+/g, ' ')
   const exactMatch = suggestions.some((f) => f.name === trimmedSearch)
 
@@ -261,7 +253,6 @@ export function MealEditor({
         date,
         template: templateFor(templates, mealType),
         usage: history,
-        kosherSeparation,
         rng: Math.random,
         locked: keep,
         leftovers: leftoversFor({ date, mealType }, days, foods, keep),
@@ -476,11 +467,6 @@ export function MealEditor({
                   </ul>
                 )}
                 <p className="muted small">{he.mealEditor.servingsHint}</p>
-                {kosherClash && (
-                  <p className="warning" role="status">
-                    {he.mealEditor.kosherClash}
-                  </p>
-                )}
               </div>
 
               {leftovers.length > 0 && (

@@ -49,7 +49,6 @@ function input(extra: Partial<RecommendInput> = {}): RecommendInput {
     date: '2026-12-08',
     template: DEFAULT_MEAL_TEMPLATES.dinner,
     usage: new Map(),
-    kosherSeparation: false,
     rng: seededRng(1),
     ...extra,
   }
@@ -116,25 +115,7 @@ describe('recommendMeal', () => {
     expect(items[2].categories).toContain('carb')
   })
 
-  it('keeps meat and dairy apart when kosher separation is on', () => {
-    const template = [{ categories: ['protein' as const] }, { categories: ['dairy' as const] }]
-    for (let seed = 0; seed < 30; seed++) {
-      const items = recommendMeal(input({ template, kosherSeparation: true, rng: seededRng(seed) }))
-      const hasMeat = ids(items).some((id) => id === 'chicken' || id === 'beef')
-      expect(hasMeat && ids(items).includes('cheese')).toBe(false)
-    }
-    // נעול בשרי: אין חלבי
-    const items = recommendMeal(
-      input({
-        template,
-        kosherSeparation: true,
-        locked: [{ foodId: 'beef', name: 'בקר', categories: ['protein'] }],
-      }),
-    )
-    expect(ids(items)).toEqual(['beef'])
-  })
-
-  it('allows meat and dairy together when separation is off', () => {
+  it('ignores the old meat and dairy marks (v2.4.0)', () => {
     const template = [{ categories: ['protein' as const] }, { categories: ['dairy' as const] }]
     const items = recommendMeal(
       input({ template, locked: [{ foodId: 'beef', name: 'בקר', categories: ['protein'] }] }),
@@ -174,7 +155,6 @@ describe('recommendMany', () => {
       {
         foods: FOODS,
         usage: new Map(),
-        kosherSeparation: false,
         rng: seededRng(3),
         templates: undefined,
       },
@@ -220,17 +200,6 @@ describe('leftovers in recommendations', () => {
     }
   })
 
-  it('respects meat and dairy separation for leftovers', () => {
-    const items = recommendMeal(
-      input({
-        kosherSeparation: true,
-        leftovers: [stew],
-        locked: [{ foodId: 'cheese', name: 'גבינה', categories: ['dairy'] }],
-      }),
-    )
-    expect(items.some((i) => i.leftoverFrom)).toBe(false)
-  })
-
   it('does not hand out the same leftovers twice in one plan', () => {
     const targets = ['2026-12-08', '2026-12-09'].map((date) => ({
       date,
@@ -239,7 +208,6 @@ describe('leftovers in recommendations', () => {
     const plan = recommendMany(targets, {
       foods: FOODS,
       usage: new Map(),
-      kosherSeparation: false,
       rng: seededRng(1),
       templates: undefined,
       diners: 2,
@@ -263,7 +231,6 @@ describe('servings in recommendations', () => {
     const plan = recommendMany(targets, {
       foods,
       usage: new Map(),
-      kosherSeparation: false,
       rng: seededRng(2),
       templates: undefined,
       diners: 2,
@@ -284,7 +251,6 @@ describe('leftovers and quick days in a weekly plan (v1.7.0)', () => {
   const only = (foods: FoodWithId[]) => ({
     foods,
     usage: new Map(),
-    kosherSeparation: true,
     rng: seededRng(5),
     templates: {
       lunch: [{ categories: ['protein' as const] }],
@@ -377,7 +343,6 @@ describe('cook (v1.10.0)', () => {
       {
         foods,
         usage: new Map(),
-        kosherSeparation: false,
         rng: seededRng(3),
         templates: { dinner: template },
         cookFor: (t) => (t.date === '2026-12-08' ? 'dana' : 'yossi'),

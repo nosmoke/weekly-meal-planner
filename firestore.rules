@@ -203,10 +203,11 @@ service cloud.firestore {
     function validSettings(s) {
       return s is map
         && s.keys().hasOnly(['weekStartDay', 'snacksEnabled', 'kosherSeparation', 'defaultDiners', 'mealDiners', 'mealTemplates', 'quickDays', 'quickMaxMinutes', 'dayCooks', 'mealCooks'])
-        && s.keys().hasAll(['weekStartDay', 'snacksEnabled', 'kosherSeparation', 'defaultDiners'])
+        && s.keys().hasAll(['weekStartDay', 'snacksEnabled', 'defaultDiners'])
         && isIntBetween(s.weekStartDay, 0, 6)
         && s.snacksEnabled is bool
-        && s.kosherSeparation is bool
+        // v2.4.0: הפרדת בשרי וחלבי ירדה. מתקבל רק בשביל לוחות שכבר שמרו אותו
+        && (!('kosherSeparation' in s) || s.kosherSeparation is bool)
         && isIntBetween(s.defaultDiners, 1, 30)
         // v1.7.0: ימים קבועים עם מעט זמן, ומה נחשב זריז
         && (!('quickDays' in s) || (s.quickDays is list && s.quickDays.size() <= 7

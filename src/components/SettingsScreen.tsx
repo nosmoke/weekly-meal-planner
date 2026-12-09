@@ -28,7 +28,6 @@ export function SettingsScreen({ planner, role }: Props) {
   const [name, setName] = useState(planner.name)
   const [weekStartDay, setWeekStartDay] = useState<WeekDay>(planner.settings.weekStartDay)
   const [snacksEnabled, setSnacksEnabled] = useState(planner.settings.snacksEnabled)
-  const [kosherSeparation, setKosherSeparation] = useState(planner.settings.kosherSeparation)
   // v1.4.0: אין יותר מספר סועדים כללי. כל ארוחה מקבלת מספר משלה, וארוחה שעוד
   // אין לה מתחילה מהמספר הכללי הישן (dinersFor)
   const [mealDiners, setMealDiners] = useState<Record<MealType, string>>(
@@ -83,7 +82,12 @@ export function SettingsScreen({ planner, role }: Props) {
     if (readOnly || !nameValid || !mealDinersValid || !quickMaxValid) return
     setStatus('saving')
     try {
-      const { dayCooks: _legacy, mealCooks: _old, ...rest } = planner.settings
+      const {
+        dayCooks: _legacy,
+        mealCooks: _old,
+        kosherSeparation: _removed,
+        ...rest
+      } = planner.settings
       const chosenCooks = Object.fromEntries(
         Object.entries(mealCooks).filter(([, meals]) => Object.keys(meals).length > 0),
       )
@@ -95,7 +99,6 @@ export function SettingsScreen({ planner, role }: Props) {
           weekStartDay,
           mealDiners: Object.fromEntries(MEAL_TYPES.map((m) => [m, Number(mealDiners[m])])),
           snacksEnabled,
-          kosherSeparation,
           quickDays: quickDays.map(Number).sort() as WeekDay[],
           quickMaxMinutes: quickMaxNumber,
         },
@@ -188,21 +191,6 @@ export function SettingsScreen({ planner, role }: Props) {
             <span>
               {he.settings.snacks}
               <small className="muted block">{he.settings.snacksHint}</small>
-            </span>
-          </label>
-
-          <label className="checkbox">
-            <input
-              type="checkbox"
-              checked={kosherSeparation}
-              onChange={(e) => {
-                setKosherSeparation(e.target.checked)
-                setStatus('idle')
-              }}
-            />
-            <span>
-              {he.settings.kosher}
-              <small className="muted block">{he.settings.kosherHint}</small>
             </span>
           </label>
 
