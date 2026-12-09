@@ -24,6 +24,46 @@ export const STYLE_SWATCHES: Record<StylePreference, readonly string[]> = {
 }
 
 const STORAGE_KEY = 'style'
+const LAYOUT_KEY = 'layout'
+
+/**
+ * פריסה (DESIGN §7.3, v1.5.0): "style" היא הפריסה של הסגנון שנבחר, ו-"standard" היא
+ * הפריסה הרגילה (של הקלאסי) בכל סגנון.
+ */
+export const LAYOUTS = ['style', 'standard'] as const
+export type LayoutPreference = (typeof LAYOUTS)[number]
+export const DEFAULT_LAYOUT: LayoutPreference = 'style'
+
+/** הפריסה שבפועל: הסגנון שהפריסה שלו מוצגת */
+export function effectiveLayout(style: StylePreference, layout: LayoutPreference): StylePreference {
+  return layout === 'standard' ? 'classic' : style
+}
+
+export function isLayoutPreference(value: unknown): value is LayoutPreference {
+  return typeof value === 'string' && (LAYOUTS as readonly string[]).includes(value)
+}
+
+export function loadLayoutPreference(): LayoutPreference {
+  try {
+    const stored = localStorage.getItem(LAYOUT_KEY)
+    return isLayoutPreference(stored) ? stored : DEFAULT_LAYOUT
+  } catch {
+    return DEFAULT_LAYOUT
+  }
+}
+
+export function saveLayoutPreference(pref: LayoutPreference): void {
+  try {
+    if (pref === DEFAULT_LAYOUT) localStorage.removeItem(LAYOUT_KEY)
+    else localStorage.setItem(LAYOUT_KEY, pref)
+  } catch {
+    // localStorage לא זמין
+  }
+}
+
+export function applyLayout(layout: StylePreference): void {
+  document.documentElement.dataset.layout = layout
+}
 
 export function isStylePreference(value: unknown): value is StylePreference {
   return typeof value === 'string' && (STYLES as readonly string[]).includes(value)

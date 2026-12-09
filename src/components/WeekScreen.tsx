@@ -4,9 +4,11 @@ import { subscribeFoods, type FoodWithId } from '../data/foods'
 import { dinersFor, type Day, type MealType, type PlannerWithId, type Role } from '../data/types'
 import { he } from '../i18n/he'
 import { addDays, startOfWeek, today, weekDates, type ISODate } from '../week/dates'
-import { formatDayMonth, formatDayTitle, weekdayName } from '../week/format'
+import { formatDayMonth, formatDayTitle, weekdayName, weekdayShort } from '../week/format'
 import {
+  defaultFocusDate,
   mealCount,
+  weekProgress,
   visibleMealTypes,
   weeksBetween,
   withCurrentFood,
@@ -19,12 +21,18 @@ import { RecommendDialog } from './RecommendDialog'
 import type { PlanTarget } from '../recommend/recommend'
 import { writeOrQueue } from '../net/offline'
 import { leftoverRange } from '../week/leftovers'
+import type { StylePreference } from '../theme/styles'
 
 type Props = {
   uid: string
   planner: PlannerWithId
   role: Role
+  /** הפריסה שמוצגת (DESIGN §7.3). קלאסי: כל הימים ברשימה */
+  layout?: StylePreference
 }
+
+/** פריסות שמציגות סיכום של כמה ארוחות כבר מתוכננות */
+const WITH_PROGRESS: readonly StylePreference[] = ['pop', 'pastel']
 
 type Editing = { date: ISODate; mealType: MealType }
 type Copying = { kind: 'day'; date: ISODate } | { kind: 'week' }
@@ -33,7 +41,7 @@ type Clearing = { title: string; days: ClearedDays }
 /** כמה זמן מוצג "ביטול" אחרי ניקוי */
 const UNDO_MS = 10_000
 
-export function WeekScreen({ uid, planner, role }: Props) {
+export function WeekScreen({ uid, planner, role, layout = 'classic' }: Props) {
   const canEdit = role !== 'viewer'
   const { weekStartDay } = planner.settings
   const todayDate = today()
@@ -41,6 +49,11 @@ export function WeekScreen({ uid, planner, role }: Props) {
   const start = addDays(startOfWeek(todayDate, weekStartDay), offset * 7)
   const dates = weekDates(start)
   const end = dates[6]
+
+  // פריסה של יום אחד בכל פעם (DESIGN §7.3): היום שנבחר בפס הימים, לכל שבוע בנפרד
+  const focused = layout !== 'classic'
+  const [picked, setPicked] = useState<{ start: ISODate; date: ISODate }>()
+  const focusDate = picked?.start === start ? picked.date : defaultFocusDate(dates, todayDate)
 
   const rangeKey = `${planner.id}:${start}`
   const [loaded, setLoaded] = useState<{ key: string; days: Record<ISODate, Day> }>()
@@ -150,7 +163,7 @@ export function WeekScreen({ uid, planner, role }: Props) {
           {canEdit && days && (
             <button
               type="button"
-              className="button-secondary small"
+              className="button-secondary small recommend-week"
               onClick={() => openRecommend('week', dates)}
             >
               {he.recommend.week}
@@ -209,14 +222,54 @@ export function WeekScreen({ uid, planner, role }: Props) {
       )}
       {!days && !error && <p className="notice">{he.loading}</p>}
 
+      {days && WITH_PROGRESS.includes(layout) && (
+        <WeekProgress {...weekProgress(days, dates, mealTypes)} />
+      )}
+
+      {days && focused && (
+        <div className="day-strip" role="group" aria-label={he.week.dayStrip}>
+          {dates.map((date) => {
+            const hasMeals = Object.keys(days[date]?.meals ?? {}).length > 0
+            return (
+              <button
+                key={date}
+                type="button"
+                className={[
+                  'day-chip',
+                  date === todayDate ? 'today' : '',
+                  hasMeals ? 'has-meals' : '',
+                ].join(' ')}
+                aria-pressed={date === focusDate}
+                onClick={() => setPicked({ start, date })}
+              >
+                <span className="day-chip-name" aria-hidden="true">
+                  {weekdayShort(date)}
+                </span>
+                <span className="day-chip-date" aria-hidden="true">
+                  {Number(date.slice(8))}
+                </span>
+                <span className="visually-hidden">{formatDayTitle(date)}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+
       {days && (
-        <ol className="days">
+        <ol className={focused ? 'days focus' : 'days'}>
           {dates.map((date) => {
             const day = days[date]
             const isToday = date === todayDate
             const hasMeals = Boolean(day && Object.keys(day.meals).length > 0)
             return (
-              <li key={date} className={isToday ? 'day card today' : 'day card'}>
+              <li
+                key={date}
+                className={[
+                  'day card',
+                  isToday ? 'today' : '',
+                  focused && date === focusDate ? 'selected' : '',
+                ].join(' ')}
+              >
                 <div className="day-header">
                   <h3>
                     {weekdayName(date)}
@@ -292,7 +345,7 @@ export function WeekScreen({ uid, planner, role }: Props) {
                       </>
                     )
                     return (
-                      <li key={mealType}>
+                      <li key={mealType} data-meal={mealType}>
                         {canEdit ? (
                           <button
                             type="button"
@@ -312,6 +365,13 @@ export function WeekScreen({ uid, planner, role }: Props) {
             )
           })}
         </ol>
+      )}
+
+      {canEdit && days && focused && (
+        <button type="button" className="week-fab" onClick={() => openRecommend('week', dates)}>
+          <span aria-hidden="true">✦</span>
+          <span className="week-fab-label">{he.recommend.week}</span>
+        </button>
       )}
 
       {editing && (
@@ -379,5 +439,16 @@ export function WeekScreen({ uid, planner, role }: Props) {
         />
       )}
     </section>
+  )
+}
+
+/** כמה ארוחות בשבוע כבר מתוכננות, עם פס התקדמות (פופ ופסטל) */
+function WeekProgress({ planned, total }: { planned: number; total: number }) {
+  return (
+    <div className="week-progress card" role="status">
+      <span className="week-progress-title">{he.week.progressLabel}</span>
+      <progress max={Math.max(total, 1)} value={planned} aria-label={he.week.progressLabel} />
+      <span className="small">{he.week.progress(planned, total)}</span>
+    </div>
   )
 }

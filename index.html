@@ -30,6 +30,10 @@
           var style = localStorage.getItem('style')
           document.documentElement.dataset.style =
             ['pop', 'night', 'pastel'].indexOf(style) >= 0 ? style : 'classic'
+          document.documentElement.dataset.layout =
+            localStorage.getItem('layout') === 'standard'
+              ? 'classic'
+              : document.documentElement.dataset.style
         } catch (e) {
           document.documentElement.dataset.theme = 'light'
         }

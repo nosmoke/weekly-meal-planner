@@ -74,3 +74,30 @@ export type ClearedDays = { meals: Day['meals']; to: ISODate }[]
 export function mealCount(days: ClearedDays): number {
   return days.reduce((sum, d) => sum + Object.keys(d.meals).length, 0)
 }
+
+/**
+ * כמה ארוחות בשבוע כבר מתוכננות (DESIGN §7.3, v1.5.0). ארוחה שסומנה כלא רלוונטית
+ * לא נספרת בכלל, וארוחה עם מאכלים או הערה נחשבת מתוכננת.
+ */
+export function weekProgress(
+  days: Record<ISODate, Day>,
+  dates: ISODate[],
+  mealTypes: MealType[],
+): { planned: number; total: number } {
+  let planned = 0
+  let total = 0
+  for (const date of dates) {
+    for (const mealType of mealTypes) {
+      const entry = days[date]?.meals[mealType]
+      if (entry?.skipped) continue
+      total++
+      if (entry && (entry.items.length > 0 || entry.note)) planned++
+    }
+  }
+  return { planned, total }
+}
+
+/** היום שנבחר כברירת מחדל בפריסה של יום אחד: היום, אם הוא בשבוע, אחרת היום הראשון */
+export function defaultFocusDate(dates: ISODate[], todayDate: ISODate): ISODate {
+  return dates.includes(todayDate) ? todayDate : dates[0]
+}

@@ -4,6 +4,7 @@ import { he } from '../i18n/he'
 import { routeHref, type Route } from '../routing/useHashRoute'
 import type { ThemePreference } from '../theme/theme'
 import { ThemeToggle } from './ThemeToggle'
+import { NAV, NAV_ICONS as ICONS } from './nav'
 
 type Props = {
   id: string
@@ -18,15 +19,6 @@ type Props = {
   theme: ThemePreference
   onThemeChange: (pref: ThemePreference) => void
   onSignOut: () => void
-}
-
-const NAV = ['home', 'foods', 'planners', 'settings'] as const satisfies readonly Route[]
-
-const ICONS: Record<(typeof NAV)[number], string> = {
-  home: '📅',
-  foods: '🥕',
-  planners: '📋',
-  settings: '⚙️',
 }
 
 /** תפריט הצד (DESIGN §8): ניווט, בחירת לוח, תצוגה והתנתקות. */
@@ -61,7 +53,13 @@ export function SideMenu(props: Props) {
 
   return (
     <>
-      {drawer && open && <div className="side-menu-backdrop" onClick={onClose} />}
+      {drawer && (
+        <div
+          className={open ? 'side-menu-backdrop open' : 'side-menu-backdrop'}
+          onClick={onClose}
+          aria-hidden="true"
+        />
+      )}
       <aside
         id={id}
         ref={ref}

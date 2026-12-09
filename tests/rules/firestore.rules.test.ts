@@ -133,6 +133,11 @@ describe('users/{uid}', () => {
     await assertSucceeds(updateDoc(ref, { 'preferences.style': 'pastel' }))
     await assertFails(updateDoc(ref, { 'preferences.style': 'retro' }))
     await assertFails(updateDoc(ref, { 'preferences.style': 3 }))
+    // v1.5.0: הפריסה
+    await assertSucceeds(updateDoc(ref, { 'preferences.layout': 'standard' }))
+    await assertSucceeds(updateDoc(ref, { 'preferences.layout': 'style' }))
+    await assertFails(updateDoc(ref, { 'preferences.layout': 'grid' }))
+    await assertFails(updateDoc(ref, { 'preferences.layout': true }))
   })
 
   it('lets the user choose a background id or none, and nothing else', async () => {

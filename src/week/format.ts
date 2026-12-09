@@ -12,6 +12,10 @@ export function formatShort(date: ISODate): string {
   return dayMonthShort.format(parseISODate(date))
 }
 
+export function weekdayShort(date: ISODate): string {
+  return he.weekDaysShort[dayOfWeek(date)]
+}
+
 export function weekdayName(date: ISODate): string {
   return he.weekDays[dayOfWeek(date)]
 }
