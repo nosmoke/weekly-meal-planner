@@ -19,6 +19,7 @@ import { Modal } from './Modal'
 import { writeOrQueue } from '../net/offline'
 import { pushUndo, snapshotOf } from '../shortcuts/undo'
 import { leftoversFor } from '../week/leftovers'
+import { quickLimit } from '../prep/prep'
 
 type Props = {
   plannerId: string
@@ -87,6 +88,12 @@ export function RecommendDialog({
         diners: settings.defaultDiners,
         dinersFor: (t) => dinersOf(t) ?? dinersFor(settings, t.mealType),
         leftoversFor: (t) => leftoversFor(t, days, foods),
+        maxMinutesFor: (t) =>
+          quickLimit(
+            t.date,
+            days.find((d) => d.date === t.date),
+            settings,
+          ),
       }),
     })
 

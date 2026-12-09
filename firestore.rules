@@ -158,12 +158,16 @@ service cloud.firestore {
 
     function validSettings(s) {
       return s is map
-        && s.keys().hasOnly(['weekStartDay', 'snacksEnabled', 'kosherSeparation', 'defaultDiners', 'mealDiners', 'mealTemplates'])
+        && s.keys().hasOnly(['weekStartDay', 'snacksEnabled', 'kosherSeparation', 'defaultDiners', 'mealDiners', 'mealTemplates', 'quickDays', 'quickMaxMinutes'])
         && s.keys().hasAll(['weekStartDay', 'snacksEnabled', 'kosherSeparation', 'defaultDiners'])
         && isIntBetween(s.weekStartDay, 0, 6)
         && s.snacksEnabled is bool
         && s.kosherSeparation is bool
         && isIntBetween(s.defaultDiners, 1, 30)
+        // v1.7.0: ימים קבועים עם מעט זמן, ומה נחשב זריז
+        && (!('quickDays' in s) || (s.quickDays is list && s.quickDays.size() <= 7
+          && s.quickDays.hasOnly([0, 1, 2, 3, 4, 5, 6])))
+        && (!('quickMaxMinutes' in s) || isIntBetween(s.quickMaxMinutes, 5, 240))
         && (!('mealDiners' in s) || validMealDiners(s.mealDiners))
         && (!('mealTemplates' in s) || validTemplates(s.mealTemplates));
     }
@@ -240,6 +244,24 @@ service cloud.firestore {
         && (!('url' in e) || validRecipeUrl(e.url));
     }
 
+    // v1.7.0: זמני הכנה (DESIGN §5.5)
+    function validPrep(p) {
+      return p is map
+        && p.keys().hasOnly(['activeMinutes', 'cookMinutes', 'oven', 'advance'])
+        && (!('activeMinutes' in p) || isIntBetween(p.activeMinutes, 1, 600))
+        && (!('cookMinutes' in p) || isIntBetween(p.cookMinutes, 1, 600))
+        && (!('oven' in p) || (p.oven is map
+          && p.oven.keys().hasOnly(['tempC', 'minutes'])
+          && p.oven.keys().hasAll(['tempC', 'minutes'])
+          && isIntBetween(p.oven.tempC, 50, 300)
+          && isIntBetween(p.oven.minutes, 1, 600)))
+        && (!('advance' in p) || (p.advance is map
+          && p.advance.keys().hasOnly(['kind', 'hoursBefore'])
+          && p.advance.keys().hasAll(['kind', 'hoursBefore'])
+          && p.advance.kind in ['thaw', 'soak', 'marinate', 'other']
+          && isIntBetween(p.advance.hoursBefore, 1, 72)));
+    }
+
     function validFood(f) {
       return f.keys().hasOnly(['name', 'categories', 'mealTypes', 'kosherType', 'tags', 'favorite', 'archived', 'yieldServings', 'prep', 'recipe', 'external', 'createdAt', 'updatedAt', 'updatedBy'])
         && f.keys().hasAll(['name', 'categories', 'mealTypes', 'createdAt', 'updatedAt', 'updatedBy'])
@@ -253,7 +275,7 @@ service cloud.firestore {
         && (!('favorite' in f) || f.favorite is bool)
         && (!('archived' in f) || f.archived is bool)
         && (!('yieldServings' in f) || isIntBetween(f.yieldServings, 1, 50))
-        && (!('prep' in f) || f.prep is map)
+        && (!('prep' in f) || validPrep(f.prep))
         && (!('recipe' in f) || validRecipe(f.recipe))
         && (!('external' in f) || validExternal(f.external))
         && f.updatedBy == request.auth.uid
@@ -280,8 +302,10 @@ service cloud.firestore {
     }
 
     function validDay(d, date) {
-      return d.keys().hasOnly(['date', 'meals', 'updatedAt', 'updatedBy'])
+      return d.keys().hasOnly(['date', 'meals', 'quick', 'updatedAt', 'updatedBy'])
         && d.date == date
+        // v1.7.0: יום עם מעט זמן
+        && (!('quick' in d) || d.quick == true)
         && d.meals is map
         && d.meals.keys().hasOnly(['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'])
         && validMealIfPresent(d.meals, 'breakfast')

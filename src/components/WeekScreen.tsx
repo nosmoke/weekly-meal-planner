@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { copyDays, subscribeDays } from '../data/days'
 import { subscribeFoods, type FoodWithId } from '../data/foods'
 import { dinersFor, type Day, type MealType, type PlannerWithId, type Role } from '../data/types'
 import { he } from '../i18n/he'
-import { addDays, startOfWeek, today, weekDates, type ISODate } from '../week/dates'
+import { addDays, dayOfWeek, startOfWeek, today, weekDates, type ISODate } from '../week/dates'
 import { formatDayMonth, formatDayTitle, weekdayName, weekdayShort } from '../week/format'
 import {
   defaultFocusDate,
@@ -21,6 +21,8 @@ import { RecommendDialog } from './RecommendDialog'
 import type { PlanTarget } from '../recommend/recommend'
 import { writeOrQueue } from '../net/offline'
 import { leftoverRange } from '../week/leftovers'
+import { advanceTasks, formatTime, quickLimit, type AdvanceTask } from '../prep/prep'
+import { setDayQuick } from '../data/days'
 import type { StylePreference } from '../theme/styles'
 import { onShortcut, takePending } from '../shortcuts/shortcuts'
 import { onUndone, pushUndo } from '../shortcuts/undo'
@@ -117,6 +119,15 @@ export function WeekScreen({ uid, planner, role, layout = 'classic' }: Props) {
     const timer = setTimeout(() => setUndo(undefined), UNDO_MS)
     return () => clearTimeout(timer)
   }, [undo])
+
+  // מה להכין מראש, לפי היום שבו עושים את זה (DESIGN §5.5)
+  const tasksByDate = useMemo(
+    () =>
+      days
+        ? advanceTasks(Object.values(days), new Map(foods.map((f) => [f.id, f])))
+        : new Map<ISODate, AdvanceTask[]>(),
+    [days, foods],
+  )
 
   const daysWithMeals = (forDates: ISODate[]): ClearedDays =>
     forDates
@@ -341,8 +352,29 @@ export function WeekScreen({ uid, planner, role, layout = 'classic' }: Props) {
                     <span className="muted small"> {formatDayMonth(date)}</span>
                   </h3>
                   {isToday && <span className="badge">{he.week.today}</span>}
+                  {quickLimit(date, day, planner.settings) !== undefined && (
+                    <span className="badge quick-badge">{he.quick.badge}</span>
+                  )}
                   {canEdit && (
                     <div className="day-actions push-end">
+                      <button
+                        type="button"
+                        className="link-button small"
+                        aria-pressed={day?.quick === true}
+                        disabled={(planner.settings.quickDays ?? []).includes(dayOfWeek(date))}
+                        title={
+                          (planner.settings.quickDays ?? []).includes(dayOfWeek(date))
+                            ? he.quick.fixedHint
+                            : undefined
+                        }
+                        onClick={() =>
+                          writeOrQueue(
+                            setDayQuick(planner.id, uid, date, day?.quick !== true),
+                          ).catch(console.error)
+                        }
+                      >
+                        {he.quick.toggle}
+                      </button>
                       <button
                         type="button"
                         className="link-button small"
@@ -374,6 +406,22 @@ export function WeekScreen({ uid, planner, role, layout = 'classic' }: Props) {
                         </button>
                       )}
                     </div>
+                  )}
+                  {(tasksByDate.get(date) ?? []).length > 0 && (
+                    <ul className="advance-tasks" aria-label={he.schedule.aheadTitle}>
+                      {tasksByDate.get(date)!.map((t, k) => (
+                        <li key={k}>
+                          {he.schedule.ahead(
+                            formatTime(t.at),
+                            he.prep.advanceKinds[t.kind],
+                            t.name,
+                            t.mealDate === date
+                              ? he.mealTypes[t.mealType]
+                              : `${he.mealTypes[t.mealType]} של ${weekdayName(t.mealDate)}`,
+                          )}
+                        </li>
+                      ))}
+                    </ul>
                   )}
                 </div>
                 <ul className="meals">
@@ -531,6 +579,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic' }: Props) {
           templates={planner.settings.mealTemplates}
           kosherSeparation={planner.settings.kosherSeparation}
           days={Object.values(days ?? {})}
+          quickMinutes={quickLimit(editing.date, days?.[editing.date], planner.settings)}
           onClose={() => setEditing(undefined)}
         />
       )}

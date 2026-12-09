@@ -12,6 +12,8 @@ import {
 } from '../data/types'
 import { he } from '../i18n/he'
 import { SettingsCard } from './SettingsCard'
+import { ChipGroup } from './ChipGroup'
+import { DEFAULT_QUICK_MAX_MINUTES } from '../prep/prep'
 
 type Props = {
   planner: PlannerWithId
@@ -34,6 +36,13 @@ export function SettingsScreen({ planner, role }: Props) {
         MEAL_TYPES.map((m) => [m, String(dinersFor(planner.settings, m))]),
       ) as Record<MealType, string>,
   )
+  // v1.7.0: ימים קבועים עם מעט זמן (DESIGN §5.5)
+  const [quickDays, setQuickDays] = useState<string[]>(
+    (planner.settings.quickDays ?? []).map(String),
+  )
+  const [quickMax, setQuickMax] = useState(
+    String(planner.settings.quickMaxMinutes ?? DEFAULT_QUICK_MAX_MINUTES),
+  )
   const [status, setStatus] = useState<Status>('idle')
 
   const trimmed = name.trim()
@@ -44,11 +53,14 @@ export function SettingsScreen({ planner, role }: Props) {
     return Number.isInteger(n) && n >= LIMITS.dinersMin && n <= LIMITS.dinersMax
   }
   const mealDinersValid = MEAL_TYPES.every((m) => validCount(mealDiners[m]))
+  const quickMaxNumber = Number(quickMax)
+  const quickMaxValid =
+    Number.isInteger(quickMaxNumber) && quickMaxNumber >= 5 && quickMaxNumber <= 240
   const shownMeals = MEAL_TYPES.filter((m) => snacksEnabled || !SNACK_MEAL_TYPES.includes(m))
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
-    if (readOnly || !nameValid || !mealDinersValid) return
+    if (readOnly || !nameValid || !mealDinersValid || !quickMaxValid) return
     setStatus('saving')
     try {
       await updatePlanner(planner.id, {
@@ -59,6 +71,8 @@ export function SettingsScreen({ planner, role }: Props) {
           mealDiners: Object.fromEntries(MEAL_TYPES.map((m) => [m, Number(mealDiners[m])])),
           snacksEnabled,
           kosherSeparation,
+          quickDays: quickDays.map(Number).sort() as WeekDay[],
+          quickMaxMinutes: quickMaxNumber,
         },
       })
       setStatus('saved')
@@ -167,12 +181,41 @@ export function SettingsScreen({ planner, role }: Props) {
             </span>
           </label>
 
+          <div className="field quick-settings">
+            <ChipGroup
+              label={he.quick.settingsTitle}
+              options={he.weekDays.map((d, i) => ({ value: String(i), label: d }))}
+              selected={quickDays}
+              onChange={(next) => {
+                setQuickDays(next)
+                setStatus('idle')
+              }}
+            />
+            <small className="muted">{he.quick.settingsHint}</small>
+            <label className="field">
+              <span>{he.quick.maxMinutes}</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={5}
+                max={240}
+                value={quickMax}
+                onChange={(e) => {
+                  setQuickMax(e.target.value)
+                  setStatus('idle')
+                }}
+                aria-invalid={!quickMaxValid}
+              />
+              {!quickMaxValid && <small className="error">{he.quick.invalidMax}</small>}
+            </label>
+          </div>
+
           {!readOnly && (
             <div className="form-actions">
               <button
                 type="submit"
                 className="button-primary"
-                disabled={!nameValid || !mealDinersValid}
+                disabled={!nameValid || !mealDinersValid || !quickMaxValid}
               >
                 {status === 'saving' ? he.settings.saving : he.settings.save}
               </button>

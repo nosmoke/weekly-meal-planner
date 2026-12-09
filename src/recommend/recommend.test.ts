@@ -273,8 +273,77 @@ describe('servings in recommendations', () => {
       const diners = t.mealType === 'lunch' ? 2 : 3
       for (const item of plan.get(targetKey(t))!) {
         const food = foods.find((f) => f.id === item.foodId)
-        expect(item.servings).toBe(food?.yieldServings ?? diners)
+        if (item.leftoverFrom) expect(item.servings).toBeLessThanOrEqual(diners)
+        else expect(item.servings).toBe(food?.yieldServings ?? diners)
       }
     }
+  })
+})
+
+describe('leftovers and quick days in a weekly plan (v1.7.0)', () => {
+  const only = (foods: FoodWithId[]) => ({
+    foods,
+    usage: new Map(),
+    kosherSeparation: true,
+    rng: seededRng(5),
+    templates: {
+      lunch: [{ categories: ['protein' as const] }],
+      dinner: [{ categories: ['protein' as const] }],
+    },
+    diners: 2,
+  })
+
+  it('plans the leftovers of a dish it picked into the next fitting meals', () => {
+    const foods = [food('stew', 'תבשיל', { yieldServings: 6 })]
+    const targets = [
+      { date: '2026-12-06', mealType: 'dinner' as const },
+      { date: '2026-12-07', mealType: 'lunch' as const },
+      { date: '2026-12-07', mealType: 'dinner' as const },
+      { date: '2026-12-10', mealType: 'dinner' as const },
+    ]
+    // בסדר הפוך, כדי לוודא שהחישוב לפי הזמן
+    const plan = recommendMany([...targets].reverse(), only(foods))
+    const at = (i: number) => plan.get(targetKey(targets[i]))![0]
+    expect(at(0)).toMatchObject({ foodId: 'stew', servings: 6 })
+    expect(at(0).leftoverFrom).toBeUndefined()
+    expect(at(1)).toMatchObject({ foodId: 'stew', leftoverFrom: '2026-12-06', servings: 2 })
+    expect(at(2)).toMatchObject({ foodId: 'stew', leftoverFrom: '2026-12-06', servings: 2 })
+    // אחרי יותר מיומיים: הכנה חדשה
+    expect(at(3).leftoverFrom).toBeUndefined()
+  })
+
+  it('offers leftovers only to meals the food fits', () => {
+    const foods = [
+      food('stew', 'תבשיל', { yieldServings: 6, mealTypes: ['dinner'] }),
+      food('egg', 'ביצה', { mealTypes: ['lunch'] }),
+    ]
+    const plan = recommendMany(
+      [
+        { date: '2026-12-06', mealType: 'dinner' },
+        { date: '2026-12-07', mealType: 'lunch' },
+      ],
+      only(foods),
+    )
+    expect(plan.get('2026-12-07:lunch')![0].foodId).toBe('egg')
+  })
+
+  it('picks quick dishes on a quick day, and falls back when there are none', () => {
+    const foods = [
+      food('roast', 'צלי', { prep: { activeMinutes: 20, oven: { tempC: 180, minutes: 120 } } }),
+      food('omelet', 'חביתה', { prep: { activeMinutes: 10 } }),
+    ]
+    for (let seed = 1; seed < 20; seed++) {
+      const plan = recommendMany([{ date: '2026-12-06', mealType: 'dinner' }], {
+        ...only(foods),
+        rng: seededRng(seed),
+        maxMinutesFor: () => 30,
+      })
+      expect(plan.get('2026-12-06:dinner')![0].foodId).toBe('omelet')
+    }
+    const slow = recommendMany([{ date: '2026-12-06', mealType: 'dinner' }], {
+      ...only([foods[0]]),
+      maxMinutesFor: () => 30,
+    })
+    expect(slow.get('2026-12-06:dinner')![0].foodId).toBe('roast')
   })
 })
