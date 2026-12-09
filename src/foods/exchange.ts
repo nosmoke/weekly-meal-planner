@@ -2,13 +2,31 @@
  * ייצוא וייבוא של מאגר מאכלים כקובץ JSON (DESIGN §4.3). פונקציות טהורות, בלי Firestore.
  */
 import { CATEGORIES, MEAL_TYPES, type Category, type Food, type MealType } from '../data/types'
+import { safeUrl, sanitizeRecipe } from './recipe'
+
+function sanitizeExternal(raw: unknown): Food['external'] {
+  if (typeof raw !== 'object' || raw === null) return undefined
+  const r = raw as Record<string, unknown>
+  if (r.source !== 'paprika' || typeof r.id !== 'string' || !r.id || r.id.length > 100) {
+    return undefined
+  }
+  const url = safeUrl(r.url)
+  return { source: 'paprika', id: r.id, ...(url ? { url } : {}) }
+}
 
 /** השדות של מאכל שעוברים בין לוחות, בלי מזהים ושדות מערכת. */
 export type FoodFields = Pick<Food, 'name' | 'categories' | 'mealTypes'> &
   Partial<
     Pick<
       Food,
-      'kosherType' | 'tags' | 'favorite' | 'archived' | 'yieldServings' | 'prep' | 'external'
+      | 'kosherType'
+      | 'tags'
+      | 'favorite'
+      | 'archived'
+      | 'yieldServings'
+      | 'prep'
+      | 'recipe'
+      | 'external'
     >
   >
 
@@ -35,6 +53,7 @@ const FIELD_KEYS = [
   'archived',
   'yieldServings',
   'prep',
+  'recipe',
   'external',
 ] as const
 
@@ -97,7 +116,10 @@ export function sanitizeFood(raw: unknown): FoodFields | undefined {
     food.yieldServings = raw.yieldServings
   }
   if (isPlainObject(raw.prep)) food.prep = raw.prep as FoodFields['prep']
-  if (isPlainObject(raw.external)) food.external = raw.external as FoodFields['external']
+  const recipe = sanitizeRecipe(raw.recipe)
+  if (recipe) food.recipe = recipe
+  const external = sanitizeExternal(raw.external)
+  if (external) food.external = external
   return food
 }
 

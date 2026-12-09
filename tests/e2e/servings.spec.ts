@@ -92,6 +92,24 @@ test('each meal has its own default diners', { tag: '@v1.2.0' }, async ({ page }
 })
 
 test(
+  'board settings have only diners per meal, starting from the old general number',
+  { tag: '@v1.4.0' },
+  async ({ page }) => {
+    await signInToWeek(page, GUY.email, GUY.name)
+    await goTo(page, '#/settings')
+    const board = page.locator('.settings-card', {
+      has: page.getByRole('heading', { name: 'הגדרות הלוח' }),
+    })
+    await expect(board.getByText('מספר סועדים ברירת מחדל')).toHaveCount(0)
+    const perMeal = board.getByRole('group', { name: 'סועדים בכל ארוחה' })
+    // לוח קיים בלי מספר לכל ארוחה מתחיל מהמספר הכללי (2)
+    for (const meal of ['בוקר', 'צהריים', 'ערב']) {
+      await expect(perMeal.getByLabel(meal, { exact: true })).toHaveValue('2')
+    }
+  },
+)
+
+test(
   'the week recommendation asks how many eat at each meal',
   { tag: '@v1.2.0' },
   async ({ page }) => {

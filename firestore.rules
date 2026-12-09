@@ -179,8 +179,31 @@ service cloud.firestore {
 
     // ---------- מאכלים (DESIGN §4.3) ----------
 
+    // v1.4.0: איפה המתכון. קישור רק http או https
+    function validRecipeUrl(u) {
+      return isShortString(u, 500) && u.matches('^https?://.+');
+    }
+
+    function validRecipe(r) {
+      return r is map
+        && r.keys().hasOnly(['kind', 'title', 'page', 'url', 'note'])
+        && r.kind in ['book', 'app', 'link', 'note']
+        && (!('title' in r) || isShortString(r.title, 100))
+        && (!('page' in r) || isShortString(r.page, 20))
+        && (!('url' in r) || validRecipeUrl(r.url))
+        && (!('note' in r) || isShortString(r.note, 300));
+    }
+
+    function validExternal(e) {
+      return e is map
+        && e.keys().hasOnly(['source', 'id', 'url'])
+        && e.source == 'paprika'
+        && isShortString(e.id, 100)
+        && (!('url' in e) || validRecipeUrl(e.url));
+    }
+
     function validFood(f) {
-      return f.keys().hasOnly(['name', 'categories', 'mealTypes', 'kosherType', 'tags', 'favorite', 'archived', 'yieldServings', 'prep', 'external', 'createdAt', 'updatedAt', 'updatedBy'])
+      return f.keys().hasOnly(['name', 'categories', 'mealTypes', 'kosherType', 'tags', 'favorite', 'archived', 'yieldServings', 'prep', 'recipe', 'external', 'createdAt', 'updatedAt', 'updatedBy'])
         && f.keys().hasAll(['name', 'categories', 'mealTypes', 'createdAt', 'updatedAt', 'updatedBy'])
         && isShortString(f.name, 100)
         && f.categories is list && f.categories.size() >= 1 && f.categories.size() <= 7
@@ -193,7 +216,8 @@ service cloud.firestore {
         && (!('archived' in f) || f.archived is bool)
         && (!('yieldServings' in f) || isIntBetween(f.yieldServings, 1, 50))
         && (!('prep' in f) || f.prep is map)
-        && (!('external' in f) || f.external is map)
+        && (!('recipe' in f) || validRecipe(f.recipe))
+        && (!('external' in f) || validExternal(f.external))
         && f.updatedBy == request.auth.uid
         && f.updatedAt == request.time;
     }
