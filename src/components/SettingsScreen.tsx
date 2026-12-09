@@ -254,7 +254,7 @@ export function SettingsScreen({ planner, role }: Props) {
                             >
                               <option value="">{he.cooks.any}</option>
                               {cooks.map((c) => (
-                                <option key={c.uid} value={c.uid}>
+                                <option key={c.id} value={c.id}>
                                   {c.name}
                                 </option>
                               ))}

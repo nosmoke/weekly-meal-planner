@@ -799,6 +799,82 @@ describe('sharing: members', () => {
     await assertFails(updateDoc(doc(as(env, bob), 'planners', 'p1'), removeMember('alice')))
     await assertSucceeds(updateDoc(doc(as(env, bob), 'planners', 'p1'), removeMember('bob')))
   })
+
+  it('lets a leaving member stay on as a cook without an account (v2.5.0)', async () => {
+    const leave = (uid: string, extra: object) => ({ ...removeMember(uid), ...extra })
+    const db = as(env, carol)
+    await assertFails(
+      updateDoc(
+        doc(db, 'planners', 'p1'),
+        leave('carol', { 'settings.guestCooks.bob': { name: 'x' } }),
+      ),
+    )
+    await assertFails(
+      updateDoc(
+        doc(db, 'planners', 'p1'),
+        leave('carol', { 'settings.guestCooks.carol': { name: '' } }),
+      ),
+    )
+    await assertFails(
+      updateDoc(
+        doc(db, 'planners', 'p1'),
+        leave('carol', { 'settings.guestCooks.carol': { name: 'קרול', role: 'x' } }),
+      ),
+    )
+    await assertFails(
+      updateDoc(doc(db, 'planners', 'p1'), leave('carol', { 'settings.snacksEnabled': true })),
+    )
+    await assertSucceeds(
+      updateDoc(
+        doc(db, 'planners', 'p1'),
+        leave('carol', { 'settings.guestCooks.carol': { name: 'קרול' } }),
+      ),
+    )
+    // גם הבעלים שמסיר חבר משאיר אותו כמבשל
+    await assertSucceeds(
+      updateDoc(
+        doc(as(env, alice), 'planners', 'p1'),
+        leave('bob', { 'settings.guestCooks.bob': { name: 'בוב' } }),
+      ),
+    )
+  })
+
+  it('lets editors manage cooks without an account (v2.5.0)', async () => {
+    const db = as(env, bob)
+    await assertSucceeds(
+      updateDoc(doc(db, 'planners', 'p1'), {
+        'settings.guestCooks.g_1': { name: 'נועה' },
+        updatedAt: serverTimestamp(),
+      }),
+    )
+    await assertSucceeds(
+      updateDoc(doc(db, 'planners', 'p1'), {
+        'settings.guestCooks.g_1.uid': 'carol',
+        updatedAt: serverTimestamp(),
+      }),
+    )
+    await assertFails(
+      updateDoc(doc(as(env, carol), 'planners', 'p1'), {
+        'settings.guestCooks.g_2': { name: 'x' },
+        updatedAt: serverTimestamp(),
+      }),
+    )
+    await assertFails(
+      updateDoc(doc(db, 'planners', 'p1'), {
+        'settings.guestCooks': 'נועה',
+        updatedAt: serverTimestamp(),
+      }),
+    )
+    const many = Object.fromEntries(
+      Array.from({ length: 31 }, (_, i) => [`g_${i}`, { name: `${i}` }]),
+    )
+    await assertFails(
+      updateDoc(doc(db, 'planners', 'p1'), {
+        'settings.guestCooks': many,
+        updatedAt: serverTimestamp(),
+      }),
+    )
+  })
 })
 
 describe('sharing: invites', () => {

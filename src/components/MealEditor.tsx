@@ -25,7 +25,7 @@ import { defaultServings, leftoverItem, leftoversFor, plannedServings } from '..
 import { weekdayName } from '../week/format'
 import { CATEGORY_ICONS, neededCategories, recentFoods, searchFoods } from '../search/foodSearch'
 import { DEFAULT_SERVE_TIMES, advanceFor, formatTime, planSchedule } from '../prep/prep'
-import { ANY_COOK } from '../cooks/cooks'
+import { ANY_COOK, type CookOption } from '../cooks/cooks'
 
 type Props = {
   plannerId: string
@@ -41,7 +41,7 @@ type Props = {
   /** v1.7.0: יום עם מעט זמן: ההמלצה בוחרת מאכלים עד כמה דקות */
   quickMinutes?: number
   /** v1.10.0: חברי הלוח, לבחירת מבשל, והמבשל הקבוע של הארוחה ביום הזה (DESIGN §5.8) */
-  cooks?: { uid: string; name: string }[]
+  cooks?: CookOption[]
   defaultCook?: string
   onClose: () => void
 }
@@ -83,7 +83,7 @@ export function MealEditor({
   const [cook, setCook] = useState(entry?.cook ?? '')
   const [cookGap, setCookGap] = useState(false)
   const activeCook = cook === ANY_COOK ? undefined : cook || defaultCook
-  const nameOf = (id: string) => cooks.find((c) => c.uid === id)?.name ?? '?'
+  const nameOf = (id: string) => cooks.find((c) => c.id === id)?.name ?? '?'
 
   // חיפוש חכם (DESIGN §5.7, v1.9.0)
   const [chip, setChip] = useState<Category>()
@@ -629,7 +629,7 @@ export function MealEditor({
                 </option>
                 {defaultCook && <option value={ANY_COOK}>{he.cooks.any}</option>}
                 {cooks.map((c) => (
-                  <option key={c.uid} value={c.uid}>
+                  <option key={c.id} value={c.id}>
                     {c.name}
                   </option>
                 ))}

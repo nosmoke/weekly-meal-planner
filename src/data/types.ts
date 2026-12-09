@@ -57,7 +57,12 @@ export type PlannerSettings = {
   dayCooks?: Partial<Record<`${WeekDay}`, string>>
   /** v1.10.1: מי מבשל בדרך כלל בכל ארוחה, לפי יום בשבוע ('0' = ראשון) -> סוג ארוחה -> uid (DESIGN §5.8) */
   mealCooks?: Partial<Record<`${WeekDay}`, Partial<Record<MealType, string>>>>
+  /** v2.5.0: מבשלים בלי חשבון, לפי מזהה (DESIGN §5.8) */
+  guestCooks?: Record<string, GuestCook>
 }
+
+/** v2.5.0: מבשל בלי חשבון. `uid`: החשבון שחובר אליו, אם חובר */
+export type GuestCook = { name: string; uid?: string }
 
 /** כמה סועדים בדרך כלל בארוחה הזו */
 export function dinersFor(settings: PlannerSettings, mealType: MealType): number {
@@ -192,6 +197,8 @@ export const DEFAULT_SETTINGS: PlannerSettings = {
 }
 
 export const LIMITS = {
+  guestCookNameMax: 40,
+  guestCooksMax: 30,
   plannerNameMax: 60,
   dinersMin: 1,
   dinersMax: 30,

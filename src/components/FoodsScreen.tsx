@@ -236,7 +236,7 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
                   >
                     <option value="">{he.cooks.filterAll}</option>
                     {cooks.map((c) => (
-                      <option key={c.uid} value={c.uid}>
+                      <option key={c.id} value={c.id}>
                         {c.name}
                       </option>
                     ))}
@@ -281,7 +281,7 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
                         <span className="tag cook-tag">
                           {he.cooks.badge(
                             food.cooks
-                              .map((c) => cooks.find((m) => m.uid === c)?.name)
+                              .map((c) => cooks.find((m) => m.id === c)?.name)
                               .filter(Boolean)
                               .join(', '),
                           )}

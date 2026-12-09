@@ -1,5 +1,5 @@
 import { calendarEvents, type IcsEvent, type IcsLabels } from '../calendar/ics'
-import { cookFor } from '../cooks/cooks'
+import { cookAccount, cookFor } from '../cooks/cooks'
 import type {
   Day,
   Food,
@@ -84,7 +84,7 @@ export type Reminder = {
 export type PlannerReminderInput = {
   plannerId: string
   plannerName: string
-  settings: Pick<PlannerSettings, 'mealCooks' | 'weekStartDay' | 'snacksEnabled'>
+  settings: Pick<PlannerSettings, 'mealCooks' | 'guestCooks' | 'weekStartDay' | 'snacksEnabled'>
   /** הימים מאתמול עד מחר, לפחות */
   days: Pick<Day, 'date' | 'meals'>[]
   foodById: Map<string, Pick<Food, 'name' | 'prep'>>
@@ -128,7 +128,7 @@ export function dueReminders(
   const mine = (e: IcsEvent) => {
     const entry = input.days.find((d) => d.date === e.meal.date)?.meals[e.meal.mealType]
     const cook = cookFor(e.meal.date, e.meal.mealType, entry, input.settings)
-    return !cook || cook === recipient.uid
+    return !cook || cookAccount(input.settings, cook) === recipient.uid
   }
   const reminders: Reminder[] = events
     .filter((e) => mine(e) && isDue(now, e.date, e.start - e.alarmBefore))

@@ -16,6 +16,7 @@ import {
 } from 'firebase/firestore'
 import { getDb } from '../firebase/app'
 import type { ThemePreference } from '../theme/theme'
+import { guestForLeavingMember } from '../cooks/cooks'
 import type { Invite, PlannerWithId, Role } from './types'
 
 /** שיתוף לוחות (DESIGN §6, "זרימת שיתוף"). */
@@ -167,16 +168,21 @@ export async function changeMemberRole(
   )
 }
 
-/** הבעלים מסיר חבר, או חבר שעוזב את הלוח בעצמו. */
-export async function removeMember(plannerId: string, uid: string): Promise<void> {
+/**
+ * הבעלים מסיר חבר, או חבר שעוזב את הלוח בעצמו. v2.5.0: הוא נשאר מבשל בלי חשבון עם
+ * אותו השם ובאותו מזהה, כדי שהסימונים שלו במאכלים ובארוחות יישארו (DESIGN §5.8).
+ */
+export async function removeMember(planner: PlannerWithId, uid: string): Promise<void> {
+  const guest = guestForLeavingMember(planner, uid)
   await updateDoc(
-    plannerRef(plannerId),
+    plannerRef(planner.id),
     new FieldPath('members', uid),
     deleteField(),
     'memberIds',
     arrayRemove(uid),
     new FieldPath('memberInfo', uid),
     deleteField(),
+    ...(guest ? [new FieldPath('settings', 'guestCooks', guest.id), { name: guest.name }] : []),
     'updatedAt',
     serverTimestamp(),
   )

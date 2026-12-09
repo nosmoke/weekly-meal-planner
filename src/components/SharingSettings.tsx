@@ -51,7 +51,7 @@ export function SharingSettings({ uid, displayName, planner, role }: Props) {
 
   const leave = () =>
     run(async () => {
-      await removeMember(planner.id, uid)
+      await removeMember(planner, uid)
       window.location.hash = '#/'
     })
 
@@ -77,7 +77,7 @@ export function SharingSettings({ uid, displayName, planner, role }: Props) {
                   <button
                     type="button"
                     className="button-danger small"
-                    onClick={() => (isMe ? leave() : run(() => removeMember(planner.id, m.uid)))}
+                    onClick={() => (isMe ? leave() : run(() => removeMember(planner, m.uid)))}
                   >
                     {isMe ? he.sharing.yesLeave : he.sharing.yesRemove}
                   </button>

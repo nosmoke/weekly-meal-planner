@@ -1,3 +1,4 @@
+import type { CookOption } from '../cooks/cooks'
 import { useState, type FormEvent } from 'react'
 import { addFood, patchFood, saveFood, type EditableFood, type FoodWithId } from '../data/foods'
 import {
@@ -24,7 +25,7 @@ type Props = {
   allFoods: FoodWithId[]
   snacksEnabled: boolean
   /** v1.10.0: חברי הלוח, לבחירת מי יודע להכין */
-  cooks?: { uid: string; name: string }[]
+  cooks?: CookOption[]
   onClose: () => void
 }
 
@@ -171,7 +172,7 @@ export function FoodEditor({
     if (yieldText.trim()) fields.yieldServings = Number(yieldText)
     // רק חברים שעדיין בלוח. אף אחד: כל אחד יכול. בלי בחירה מוצגת: בלי שינוי
     const known =
-      cooks.length > 1 ? foodCooks.filter((c) => cooks.some((m) => m.uid === c)) : foodCooks
+      cooks.length > 1 ? foodCooks.filter((c) => cooks.some((m) => m.id === c)) : foodCooks
     if (known.length > 0) fields.cooks = known
     void run(() =>
       food ? saveFood(plannerId, uid, food.id, fields, food) : addFood(plannerId, uid, fields),
@@ -245,7 +246,7 @@ export function FoodEditor({
             <div className="field">
               <ChipGroup
                 label={he.cooks.foodTitle}
-                options={cooks.map((c) => ({ value: c.uid, label: c.name }))}
+                options={cooks.map((c) => ({ value: c.id, label: c.name }))}
                 selected={foodCooks}
                 onChange={setFoodCooks}
               />
