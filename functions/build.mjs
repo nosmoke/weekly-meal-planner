@@ -11,4 +11,7 @@ await build({
   // מותקנים בענן לפי package.json
   external: ['firebase-admin', 'firebase-functions', 'nodemailer'],
   logLevel: 'info',
+  // המייל מופעל רק כשסודות ה-SMTP קיימים (functions.yml בודק ומגדיר EMAIL_ENABLED).
+  // בלי הסודות הפריסה הייתה נכשלת, ולכן הם לא נקשרים לפונקציה בכלל
+  define: { __EMAIL_ENABLED__: JSON.stringify(process.env.EMAIL_ENABLED === 'true') },
 })

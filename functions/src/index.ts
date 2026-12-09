@@ -7,7 +7,7 @@ import { initializeApp } from 'firebase-admin/app'
 import { FieldValue, getFirestore, type Firestore } from 'firebase-admin/firestore'
 import { getMessaging } from 'firebase-admin/messaging'
 import { logger } from 'firebase-functions'
-import { defineSecret, defineString } from 'firebase-functions/params'
+import { defineSecret } from 'firebase-functions/params'
 import { onSchedule } from 'firebase-functions/scheduler'
 import nodemailer, { type Transporter } from 'nodemailer'
 import type { Day, Food, Planner, UserProfile } from '../../src/data/types'
@@ -22,12 +22,17 @@ import {
 
 initializeApp()
 
-/** חשבון Gmail ששולח את המיילים, וסיסמת אפליקציה שלו (Secret Manager) */
-const SMTP_USER = defineSecret('SMTP_USER')
-const SMTP_PASS = defineSecret('SMTP_PASS')
-const APP_URL = defineString('APP_URL', {
-  default: 'https://nosmoke.github.io/weekly-meal-planner/',
-})
+/** נקבע בבנייה (build.mjs): האם סודות המייל קיימים */
+declare const __EMAIL_ENABLED__: boolean
+
+/**
+ * חשבון Gmail ששולח את המיילים, וסיסמת אפליקציה שלו (Secret Manager). מוגדרים רק
+ * כשהם קיימים, כי ה-CLI דורש כל סוד שמוגדר, וכך אפשר לפרוס לפני שהוגדר Gmail
+ */
+const SMTP_USER = __EMAIL_ENABLED__ ? defineSecret('SMTP_USER') : undefined
+const SMTP_PASS = __EMAIL_ENABLED__ ? defineSecret('SMTP_PASS') : undefined
+
+const APP_URL = 'https://nosmoke.github.io/weekly-meal-planner/'
 
 type Profile = UserProfile & { uid: string }
 
@@ -36,7 +41,7 @@ export const sendReminders = onSchedule(
     schedule: `every ${RUN_EVERY_MINUTES} minutes`,
     timeZone: 'UTC',
     region: 'europe-west1',
-    secrets: [SMTP_USER, SMTP_PASS],
+    secrets: SMTP_USER && SMTP_PASS ? [SMTP_USER, SMTP_PASS] : [],
     memory: '256MiB',
     maxInstances: 1,
     retryCount: 0,
@@ -72,7 +77,7 @@ export const sendReminders = onSchedule(
             days: data.days,
             foodById: data.foodById,
             labels: reminderLabels(data.planner.name),
-            appUrl: APP_URL.value(),
+            appUrl: APP_URL,
           },
           {
             uid: user.uid,
@@ -131,8 +136,10 @@ async function claim(db: Firestore, reminder: Reminder): Promise<boolean> {
 
 async function deliver(db: Firestore, user: Profile, reminder: Reminder) {
   const prefs = user.preferences.notifications!
-  if (prefs.push) await sendPush(db, user.uid, reminder)
-  if (prefs.email && user.email) await sendEmail(user.email, reminder)
+  // כל ערוץ בנפרד: כישלון באחד לא עוצר את השני
+  if (prefs.push) await sendPush(db, user.uid, reminder).catch((e: unknown) => logger.error(e))
+  if (prefs.email && user.email && __EMAIL_ENABLED__)
+    await sendEmail(user.email, reminder).catch((e: unknown) => logger.error(e))
 }
 
 async function sendPush(db: Firestore, uid: string, reminder: Reminder) {
@@ -159,11 +166,10 @@ async function sendPush(db: Firestore, uid: string, reminder: Reminder) {
 let transport: Transporter | undefined
 
 async function sendEmail(to: string, reminder: Reminder) {
-  if (!SMTP_USER.value() || !SMTP_PASS.value()) return
-  transport ??= nodemailer.createTransport({
-    service: 'gmail',
-    auth: { user: SMTP_USER.value(), pass: SMTP_PASS.value() },
-  })
+  const user = SMTP_USER?.value()
+  const pass = SMTP_PASS?.value()
+  if (!user || !pass) return
+  transport ??= nodemailer.createTransport({ service: 'gmail', auth: { user, pass } })
   const html = `<div dir="rtl" style="font-family:sans-serif">
 <p style="font-size:18px"><strong>${escapeHtml(reminder.title)}</strong></p>
 <p>${escapeHtml(reminder.body)}</p>
@@ -171,7 +177,7 @@ async function sendEmail(to: string, reminder: Reminder) {
 <p style="color:#888;font-size:12px">${escapeHtml(he.notify.emailFooter)}</p>
 </div>`
   await transport.sendMail({
-    from: { name: he.appName, address: SMTP_USER.value() },
+    from: { name: he.appName, address: user },
     to,
     subject: reminder.title,
     text: `${reminder.body}\n\n${reminder.link}\n\n${he.notify.emailFooter}`,

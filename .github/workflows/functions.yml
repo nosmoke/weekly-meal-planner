@@ -1,0 +1,54 @@
+name: Deploy functions
+
+# v2.0.0: פריסת ה-Cloud Functions (DESIGN §5.9). רצה מתוך שחרור (release.yml), או ידנית
+# (Actions → Deploy functions → Run workflow), למשל אחרי שהוגדרו סודות המייל.
+# המייל מופעל רק אם הסודות SMTP_USER ו-SMTP_PASS קיימים ב-Secret Manager.
+on:
+  workflow_call:
+    secrets:
+      FIREBASE_SERVICE_ACCOUNT:
+        required: false
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: functions
+  cancel-in-progress: false
+
+env:
+  PROJECT: weekly-meal-planner-27213
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Deploy Cloud Functions
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SERVICE_ACCOUNT" ]; then
+            echo "::notice::FIREBASE_SERVICE_ACCOUNT is not set. Skipping the Cloud Functions deploy."
+            exit 0
+          fi
+          printf '%s' "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/sa.json" --quiet
+          if gcloud secrets describe SMTP_USER --project "$PROJECT" >/dev/null 2>&1 &&
+             gcloud secrets describe SMTP_PASS --project "$PROJECT" >/dev/null 2>&1; then
+            echo "Email secrets found. Email reminders are on."
+            export EMAIL_ENABLED=true
+          else
+            echo "::notice::SMTP_USER or SMTP_PASS is missing in Secret Manager. Deploying with email off."
+            export EMAIL_ENABLED=false
+          fi
+          npm ci
+          npm --prefix functions ci
+          npx firebase deploy --only functions --project "$PROJECT" --non-interactive --force

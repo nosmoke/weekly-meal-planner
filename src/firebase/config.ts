@@ -24,4 +24,5 @@ export const appCheckSiteKey = '6LdHvUIuAAAAAORlNMW4J-3z9gTnBGCKW1_WJbc5'
  * נוצר בקונסול: Project settings → Cloud Messaging → Web Push certificates.
  * כל עוד הוא ריק, התראות בטלפון כבויות (המייל עובד בלעדיו).
  */
-export const webPushVapidKey = ''
+export const webPushVapidKey =
+  'BC2rNdMPwIzLer-M7hK6tyOrDm5DZYAIsLUndZXBgHKCA44ldJGG7c6C8dUQXezPN5_Kugj0IF1zX_ENi9jRDRI'
