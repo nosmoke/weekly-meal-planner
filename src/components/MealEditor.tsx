@@ -43,6 +43,8 @@ type Props = {
   /** v1.10.0: חברי הלוח, לבחירת מבשל, והמבשל הקבוע של הארוחה ביום הזה (DESIGN §5.8) */
   cooks?: CookOption[]
   defaultCook?: string
+  /** v2.7.0: היום נעול: רואים את הארוחה, בלי לשנות ובלי תיבות להוספת אוכל */
+  readOnly?: boolean
   onClose: () => void
 }
 
@@ -62,6 +64,7 @@ export function MealEditor({
   quickMinutes,
   cooks = [],
   defaultCook,
+  readOnly = false,
   onClose,
 }: Props) {
   const [items, setItems] = useState<MealItem[]>(() => withCurrentFood(entry?.items ?? [], foods))
@@ -313,6 +316,7 @@ export function MealEditor({
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
+    if (readOnly) return
     const trimmedNote = note.trim().slice(0, NOTE_MAX)
     if (skipped) {
       // ארוחה לא רלוונטית: בלי פריטים, ולא מקבלת המלצה
@@ -360,33 +364,40 @@ export function MealEditor({
       width={32}
       variant="sheet"
       footer={
-        <>
-          <button
-            type="submit"
-            form="meal-editor"
-            className="button-primary"
-            disabled={busy || (!skipped && !dinersValid)}
-          >
-            {busy ? he.mealEditor.saving : he.mealEditor.save}
-          </button>
+        readOnly ? (
           <button type="button" className="button-secondary" onClick={onClose}>
-            {he.modal.cancel}
+            {he.modal.close}
           </button>
-          {entry && (
+        ) : (
+          <>
             <button
-              type="button"
-              className="button-secondary push-end"
-              disabled={busy}
-              onClick={() => persist(null)}
+              type="submit"
+              form="meal-editor"
+              className="button-primary"
+              disabled={busy || (!skipped && !dinersValid)}
             >
-              {he.mealEditor.clear}
+              {busy ? he.mealEditor.saving : he.mealEditor.save}
             </button>
-          )}
-        </>
+            <button type="button" className="button-secondary" onClick={onClose}>
+              {he.modal.cancel}
+            </button>
+            {entry && (
+              <button
+                type="button"
+                className="button-secondary push-end"
+                disabled={busy}
+                onClick={() => persist(null)}
+              >
+                {he.mealEditor.clear}
+              </button>
+            )}
+          </>
+        )
       }
     >
+      {readOnly && <p className="notice-inline locked-notice">{he.lock.editorNotice}</p>}
       <form id="meal-editor" className="form" onSubmit={handleSubmit}>
-        <fieldset disabled={busy}>
+        <fieldset disabled={busy || readOnly}>
           <label className="checkbox">
             <input
               type="checkbox"
@@ -404,18 +415,20 @@ export function MealEditor({
               <div className="field">
                 <div className="field-title-row">
                   <span>{he.mealEditor.items}</span>
-                  <button
-                    type="button"
-                    className="button-secondary small"
-                    disabled={recommending}
-                    onClick={recommend}
-                  >
-                    {recommending
-                      ? he.mealEditor.recommending
-                      : items.length === 0
-                        ? he.mealEditor.recommend
-                        : he.mealEditor.reroll}
-                  </button>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      className="button-secondary small"
+                      disabled={recommending}
+                      onClick={recommend}
+                    >
+                      {recommending
+                        ? he.mealEditor.recommending
+                        : items.length === 0
+                          ? he.mealEditor.recommend
+                          : he.mealEditor.reroll}
+                    </button>
+                  )}
                 </div>
                 {noMatch && <p className="muted small">{he.mealEditor.noMatch}</p>}
                 {cookGap && activeCook && (
@@ -467,34 +480,40 @@ export function MealEditor({
                             onChange={(e) => setServings(index, e.target.value)}
                           />
                         </label>
-                        <button
-                          type="button"
-                          className={
-                            locked.has(itemKey(item)) ? 'icon-button lock on' : 'icon-button lock'
-                          }
-                          aria-label={he.mealEditor.lock(item.name)}
-                          aria-pressed={locked.has(itemKey(item))}
-                          title={he.mealEditor.lockHint}
-                          onClick={() => toggleLock(item)}
-                        >
-                          {locked.has(itemKey(item)) ? '🔒' : '🔓'}
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-button"
-                          aria-label={he.mealEditor.remove(item.name)}
-                          onClick={() => setItems((list) => list.filter((_, i) => i !== index))}
-                        >
-                          ✕
-                        </button>
+                        {!readOnly && (
+                          <>
+                            <button
+                              type="button"
+                              className={
+                                locked.has(itemKey(item))
+                                  ? 'icon-button lock on'
+                                  : 'icon-button lock'
+                              }
+                              aria-label={he.mealEditor.lock(item.name)}
+                              aria-pressed={locked.has(itemKey(item))}
+                              title={he.mealEditor.lockHint}
+                              onClick={() => toggleLock(item)}
+                            >
+                              {locked.has(itemKey(item)) ? '🔒' : '🔓'}
+                            </button>
+                            <button
+                              type="button"
+                              className="icon-button"
+                              aria-label={he.mealEditor.remove(item.name)}
+                              onClick={() => setItems((list) => list.filter((_, i) => i !== index))}
+                            >
+                              ✕
+                            </button>
+                          </>
+                        )}
                       </li>
                     ))}
                   </ul>
                 )}
-                <p className="muted small">{he.mealEditor.servingsHint}</p>
+                {!readOnly && <p className="muted small">{he.mealEditor.servingsHint}</p>}
               </div>
 
-              {leftovers.length > 0 && (
+              {!readOnly && leftovers.length > 0 && (
                 <div className="field leftovers">
                   <span>{he.mealEditor.leftoversTitle}</span>
                   <ul className="chip-row">
@@ -515,109 +534,117 @@ export function MealEditor({
                 </div>
               )}
 
-              <div className="field combobox">
-                <input
-                  type="search"
-                  value={search}
-                  placeholder={he.mealEditor.search}
-                  aria-label={he.mealEditor.search}
-                  data-autofocus
-                  onChange={(e) => setSearch(e.target.value)}
-                  onKeyDown={handleSearchKey}
-                />
-                {chipOptions.length > 0 && (
-                  <div className="chip-row search-chips" role="group" aria-label={he.search.chips}>
-                    <button
-                      type="button"
-                      className="chip"
-                      aria-pressed={chip === undefined}
-                      onClick={() => setChip(undefined)}
+              {!readOnly && (
+                <div className="field combobox">
+                  <input
+                    type="search"
+                    value={search}
+                    placeholder={he.mealEditor.search}
+                    aria-label={he.mealEditor.search}
+                    data-autofocus
+                    onChange={(e) => setSearch(e.target.value)}
+                    onKeyDown={handleSearchKey}
+                  />
+                  {chipOptions.length > 0 && (
+                    <div
+                      className="chip-row search-chips"
+                      role="group"
+                      aria-label={he.search.chips}
                     >
-                      {he.search.all}
-                    </button>
-                    {chipOptions.map((c) => (
                       <button
-                        key={c}
                         type="button"
-                        className={needed.includes(c) ? 'chip needed' : 'chip'}
-                        aria-pressed={chip === c}
-                        onClick={() => setChip(chip === c ? undefined : c)}
+                        className="chip"
+                        aria-pressed={chip === undefined}
+                        onClick={() => setChip(undefined)}
                       >
-                        {CATEGORY_ICONS[c]} {he.categories[c]}
-                        {needed.includes(c) && (
-                          <span className="visually-hidden"> {he.search.missing}</span>
-                        )}
+                        {he.search.all}
                       </button>
-                    ))}
-                  </div>
-                )}
-                {recent.length > 0 && (
-                  <div className="recent-foods">
-                    <span className="muted small">{he.search.recent}</span>
-                    <ul className="chip-row">
-                      {recent.map((food) => (
-                        <li key={food.id}>
-                          <button type="button" className="chip" onClick={() => addFood(food)}>
-                            + {food.name}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {!trimmedSearch && results.length > 0 && (
-                  <span className="muted small">{he.search.suggested}</span>
-                )}
-                {(trimmedSearch || results.length > 0) && (
-                  <ul className="suggestions" aria-label={he.search.results}>
-                    {results.map(({ food, daysAgo }) => {
-                      const minutes = totalMinutes(food.prep)
-                      return (
-                        <li key={food.id}>
-                          <button type="button" onClick={() => addFood(food)}>
-                            <span className="food-icon" aria-hidden>
-                              {CATEGORY_ICONS[food.categories[0] ?? 'other']}
-                            </span>
-                            <span className="suggestion-text">
-                              <span className="suggestion-name">
-                                {food.favorite && <span aria-hidden>★ </span>}
-                                {food.name}
-                              </span>
-                              <span className="muted small suggestion-meta">
-                                {[
-                                  food.categories.map((c) => he.categories[c]).join(', '),
-                                  minutes !== undefined ? he.prep.minutes(minutes) : '',
-                                  food.yieldServings ? he.search.servings(food.yieldServings) : '',
-                                  he.search.lastServed(daysAgo),
-                                ]
-                                  .filter(Boolean)
-                                  .join(' · ')}
-                              </span>
-                            </span>
-                          </button>
-                        </li>
-                      )
-                    })}
-                    {trimmedSearch && !exactMatch && (
-                      <li>
-                        <button type="button" className="create" onClick={createAndAdd}>
-                          {he.search.create(
-                            trimmedSearch,
-                            he.categories[chip ?? needed[0] ?? 'other'],
+                      {chipOptions.map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          className={needed.includes(c) ? 'chip needed' : 'chip'}
+                          aria-pressed={chip === c}
+                          onClick={() => setChip(chip === c ? undefined : c)}
+                        >
+                          {CATEGORY_ICONS[c]} {he.categories[c]}
+                          {needed.includes(c) && (
+                            <span className="visually-hidden"> {he.search.missing}</span>
                           )}
                         </button>
-                      </li>
-                    )}
-                    {trimmedSearch && !exactMatch && (
-                      <li>
-                        <button type="button" className="free" onClick={addFree}>
-                          {he.mealEditor.addFree(trimmedSearch)}
-                        </button>
-                      </li>
-                    )}
-                  </ul>
-                )}
-              </div>
+                      ))}
+                    </div>
+                  )}
+                  {recent.length > 0 && (
+                    <div className="recent-foods">
+                      <span className="muted small">{he.search.recent}</span>
+                      <ul className="chip-row">
+                        {recent.map((food) => (
+                          <li key={food.id}>
+                            <button type="button" className="chip" onClick={() => addFood(food)}>
+                              + {food.name}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {!trimmedSearch && results.length > 0 && (
+                    <span className="muted small">{he.search.suggested}</span>
+                  )}
+                  {(trimmedSearch || results.length > 0) && (
+                    <ul className="suggestions" aria-label={he.search.results}>
+                      {results.map(({ food, daysAgo }) => {
+                        const minutes = totalMinutes(food.prep)
+                        return (
+                          <li key={food.id}>
+                            <button type="button" onClick={() => addFood(food)}>
+                              <span className="food-icon" aria-hidden>
+                                {CATEGORY_ICONS[food.categories[0] ?? 'other']}
+                              </span>
+                              <span className="suggestion-text">
+                                <span className="suggestion-name">
+                                  {food.favorite && <span aria-hidden>★ </span>}
+                                  {food.name}
+                                </span>
+                                <span className="muted small suggestion-meta">
+                                  {[
+                                    food.categories.map((c) => he.categories[c]).join(', '),
+                                    minutes !== undefined ? he.prep.minutes(minutes) : '',
+                                    food.yieldServings
+                                      ? he.search.servings(food.yieldServings)
+                                      : '',
+                                    he.search.lastServed(daysAgo),
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                                </span>
+                              </span>
+                            </button>
+                          </li>
+                        )
+                      })}
+                      {trimmedSearch && !exactMatch && (
+                        <li>
+                          <button type="button" className="create" onClick={createAndAdd}>
+                            {he.search.create(
+                              trimmedSearch,
+                              he.categories[chip ?? needed[0] ?? 'other'],
+                            )}
+                          </button>
+                        </li>
+                      )}
+                      {trimmedSearch && !exactMatch && (
+                        <li>
+                          <button type="button" className="free" onClick={addFree}>
+                            {he.mealEditor.addFree(trimmedSearch)}
+                          </button>
+                        </li>
+                      )}
+                    </ul>
+                  )}
+                </div>
+              )}
 
               <label className="field">
                 <span>{he.mealEditor.diners}</span>
@@ -676,16 +703,18 @@ export function MealEditor({
             </div>
           )}
 
-          <label className="field">
-            <span>{he.mealEditor.note}</span>
-            <input
-              type="text"
-              value={note}
-              maxLength={NOTE_MAX}
-              placeholder={he.mealEditor.notePlaceholder}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </label>
+          {(!readOnly || note) && (
+            <label className="field">
+              <span>{he.mealEditor.note}</span>
+              <input
+                type="text"
+                value={note}
+                maxLength={NOTE_MAX}
+                placeholder={he.mealEditor.notePlaceholder}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </label>
+          )}
 
           {failed && (
             <p className="error" role="alert">

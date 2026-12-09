@@ -113,6 +113,7 @@ test(
     await (await dayMenuItem(day, 'מעט זמן')).click()
     await expect(await dayMenuItem(day, 'מעט זמן')).toHaveAttribute('aria-checked', 'true')
     await expect(day.locator('.quick-badge')).toBeVisible()
+    await page.keyboard.press('Escape')
     for (let i = 0; i < 4; i++) {
       const dialog = await planMeal(page, 2, 'ערב', [])
       await dialog.getByRole('button', { name: /המלצה/ }).first().click()

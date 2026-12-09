@@ -186,6 +186,8 @@ export type Day = {
   meals: Partial<Record<MealType, MealEntry>>
   /** v1.7.0: יום עם מעט זמן */
   quick?: true
+  /** v2.7.0: יום נעול. אי אפשר לשנות את הארוחות עד שפותחים */
+  locked?: true
   updatedAt: Timestamp
   updatedBy: string
 }

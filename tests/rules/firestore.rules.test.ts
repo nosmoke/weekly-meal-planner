@@ -643,6 +643,51 @@ describe('planner subcollections', () => {
     await assertFails(setDoc(doc(db, 'planners/p1/days/2026-12-10'), { ...day, quick: false }))
   })
 
+  it('keeps the meals of a locked day as they are until it is unlocked (v2.7.0)', async () => {
+    const db = as(env, bob)
+    const ref = doc(db, 'planners/p1/days/2026-12-11')
+    const meals = {
+      dinner: { items: [{ name: 'פסטה', categories: ['carb'] }], diners: 2, source: 'manual' },
+    }
+    const day = { date: '2026-12-11', updatedAt: serverTimestamp(), updatedBy: bob.uid }
+    await assertFails(setDoc(ref, { ...day, meals, locked: false }))
+    await assertSucceeds(setDoc(ref, { ...day, meals, locked: true }))
+    // שינוי ארוחה, מחיקת היום ושמירה מעליו נחסמים
+    await assertFails(
+      updateDoc(ref, {
+        'meals.lunch': meals.dinner,
+        updatedAt: serverTimestamp(),
+        updatedBy: bob.uid,
+      }),
+    )
+    await assertFails(
+      updateDoc(ref, { meals: {}, updatedAt: serverTimestamp(), updatedBy: bob.uid }),
+    )
+    await assertFails(deleteDoc(ref))
+    await assertFails(setDoc(ref, { ...day, meals: {}, locked: true }))
+    // "מעט זמן" מותר, וגם פתיחה
+    await assertSucceeds(
+      updateDoc(ref, { quick: true, updatedAt: serverTimestamp(), updatedBy: bob.uid }),
+    )
+    await assertSucceeds(
+      updateDoc(ref, { locked: deleteField(), updatedAt: serverTimestamp(), updatedBy: bob.uid }),
+    )
+    // אחרי הפתיחה אפשר לשנות
+    await assertSucceeds(
+      updateDoc(ref, { meals: {}, updatedAt: serverTimestamp(), updatedBy: bob.uid }),
+    )
+    await assertSucceeds(deleteDoc(ref))
+    // צופה לא נועל
+    await assertFails(
+      setDoc(doc(as(env, carol), 'planners/p1/days/2026-12-12'), {
+        ...day,
+        date: '2026-12-12',
+        meals: {},
+        locked: true,
+      }),
+    )
+  })
+
   it('keeps createdAt fixed on update', async () => {
     const ref = doc(as(env, bob), 'planners/p1/foods/f3')
     await setDoc(ref, food(bob.uid))

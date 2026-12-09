@@ -92,6 +92,38 @@ export async function setDayQuick(
   )
 }
 
+/**
+ * v2.7.0: נועל ימים או פותח אותם. יום שקיים מתעדכן בלי לגעת בארוחות. יום שעוד לא קיים
+ * נוצר ריק ונעול, כדי שאי אפשר יהיה להוסיף לו ארוחות.
+ */
+export async function setDaysLocked(
+  plannerId: string,
+  uid: string,
+  dates: { date: ISODate; exists: boolean }[],
+  locked: boolean,
+): Promise<void> {
+  const batch = writeBatch(getDb())
+  for (const { date, exists } of dates) {
+    const ref = doc(daysCollection(plannerId), date)
+    if (exists) {
+      batch.update(ref, {
+        locked: locked ? true : deleteField(),
+        updatedAt: serverTimestamp(),
+        updatedBy: uid,
+      })
+    } else if (locked) {
+      batch.set(ref, {
+        date,
+        meals: {},
+        locked: true,
+        updatedAt: serverTimestamp(),
+        updatedBy: uid,
+      })
+    }
+  }
+  await batch.commit()
+}
+
 /** מעתיק ימים: כל יום יעד מקבל בדיוק את הארוחות של יום המקור. */
 export async function copyDays(
   plannerId: string,
@@ -100,12 +132,12 @@ export async function copyDays(
 ): Promise<void> {
   const batch = writeBatch(getDb())
   for (const { meals, to } of copies) {
-    batch.set(doc(daysCollection(plannerId), to), {
-      date: to,
-      meals,
-      updatedAt: serverTimestamp(),
-      updatedBy: uid,
-    })
+    // v2.7.0: רק התאריך והארוחות. "מעט זמן" והנעילה של היעד נשארים
+    batch.set(
+      doc(daysCollection(plannerId), to),
+      { date: to, meals, updatedAt: serverTimestamp(), updatedBy: uid },
+      { mergeFields: ['date', 'meals', 'updatedAt', 'updatedBy'] },
+    )
   }
   await batch.commit()
 }
