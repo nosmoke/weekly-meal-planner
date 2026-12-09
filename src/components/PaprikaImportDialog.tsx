@@ -19,12 +19,15 @@ import {
 } from '../foods/paprika'
 import { he } from '../i18n/he'
 import { Modal } from './Modal'
+import { decodeBase64File, shortcutUrl } from '../foods/shortcut'
 
 type Props = {
   plannerId: string
   uid: string
   existing: FoodWithId[]
   snacksEnabled: boolean
+  /** v1.11.0: נפתח מהקיצור של פפריקה, והמתכונים בלוח ההעתקה */
+  fromShortcut?: boolean
   onClose: () => void
 }
 
@@ -43,11 +46,22 @@ const MAX_FILE_BYTES = 50 * 1024 * 1024
  * הקטגוריות, הארוחות שהמאכלים מתאימים להן, ובחירת המתכונים. מתכון שכבר יובא
  * (לפי ה-uid שלו בפפריקה) לא מיובא שוב.
  */
-export function PaprikaImportDialog({ plannerId, uid, existing, snacksEnabled, onClose }: Props) {
+export function PaprikaImportDialog({
+  plannerId,
+  uid,
+  existing,
+  snacksEnabled,
+  fromShortcut,
+  onClose,
+}: Props) {
   const [step, setStep] = useState<Step>({ kind: 'pick' })
   const [mapping, setMapping] = useState<CategoryMapping>({})
   const [mealTypes, setMealTypes] = useState<MealType[]>(['lunch', 'dinner'])
   const [selected, setSelected] = useState<Set<string>>(new Set())
+
+  const [pasting, setPasting] = useState(false)
+  const [urlCopied, setUrlCopied] = useState(false)
+  const url = shortcutUrl(window.location)
 
   const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -56,7 +70,33 @@ export function PaprikaImportDialog({ plannerId, uid, existing, snacksEnabled, o
       setStep({ kind: 'pick', error: he.paprika.errors.tooBig })
       return
     }
-    const result = parsePaprikaArchive(new Uint8Array(await file.arrayBuffer()))
+    review(new Uint8Array(await file.arrayBuffer()))
+  }
+
+  // v1.11.0: הקיצור העתיק את הקובץ כ-Base64. קריאת הלוח דורשת לחיצה, וב-Safari גם "הדבקה"
+  const handlePaste = async () => {
+    setPasting(true)
+    try {
+      const text = await navigator.clipboard.readText()
+      const decoded = decodeBase64File(text, MAX_FILE_BYTES)
+      if (!decoded.ok) setStep({ kind: 'pick', error: he.paprika.pasteErrors[decoded.reason] })
+      else review(decoded.bytes)
+    } catch (error) {
+      console.error(error)
+      setStep({ kind: 'pick', error: he.paprika.pasteErrors.denied })
+    } finally {
+      setPasting(false)
+    }
+  }
+
+  const copyUrl = () =>
+    navigator.clipboard
+      .writeText(url)
+      .then(() => setUrlCopied(true))
+      .catch((error: unknown) => console.error(error))
+
+  const review = (bytes: Uint8Array) => {
+    const result = parsePaprikaArchive(bytes)
     if (!result.ok) {
       setStep({ kind: 'pick', error: he.paprika.errors[result.reason] })
       return
@@ -129,7 +169,16 @@ export function PaprikaImportDialog({ plannerId, uid, existing, snacksEnabled, o
     >
       {step.kind === 'pick' && (
         <div className="stack-sm">
-          <p>{he.paprika.chooseFile}</p>
+          {fromShortcut && <p>{he.paprika.fromShortcut}</p>}
+          <button
+            type="button"
+            className={fromShortcut ? 'button-primary' : 'button-secondary'}
+            disabled={pasting}
+            onClick={handlePaste}
+          >
+            {pasting ? he.paprika.pasting : he.paprika.paste}
+          </button>
+          <p>{fromShortcut ? he.paprika.orFile : he.paprika.chooseFile}</p>
           <input
             type="file"
             accept=".paprikarecipes"
@@ -141,6 +190,30 @@ export function PaprikaImportDialog({ plannerId, uid, existing, snacksEnabled, o
               {step.error}
             </p>
           )}
+          <details className="shortcut-help">
+            <summary>{he.paprika.shortcutTitle}</summary>
+            <p className="small">{he.paprika.shortcutIntro}</p>
+            <ol className="small">
+              {he.paprika.shortcutSteps.map((text) => (
+                <li key={text}>{text}</li>
+              ))}
+            </ol>
+            <div className="link-actions">
+              <input
+                type="text"
+                readOnly
+                dir="ltr"
+                value={url}
+                aria-label={he.paprika.shortcutUrl}
+                onFocus={(e) => e.target.select()}
+              />
+              <button type="button" className="button-secondary small" onClick={copyUrl}>
+                {urlCopied ? he.paprika.copied : he.paprika.copyUrl}
+              </button>
+            </div>
+            <p className="small">{he.paprika.shortcutUse}</p>
+            <p className="muted small">{he.paprika.shortcutSafari}</p>
+          </details>
         </div>
       )}
 

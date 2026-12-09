@@ -10,6 +10,7 @@ import { FoodEditor } from './FoodEditor'
 import { FoodImportDialog } from './FoodImportDialog'
 import { PaprikaImportDialog } from './PaprikaImportDialog'
 import { cookOptions } from '../cooks/cooks'
+import { PAPRIKA_SHORTCUT_HASH } from '../foods/shortcut'
 
 type Props = {
   uid: string
@@ -60,6 +61,20 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
   const [filter, setFilter] = useState<FoodFilter>(EMPTY_FILTER)
   const [editing, setEditing] = useState<Editing>()
   const [importing, setImporting] = useState<'file' | 'planner' | 'paprika'>()
+  // v1.11.0: הקיצור של פפריקה פותח את #/foods/paprika: מסך הייבוא, מהלוח
+  const [fromShortcut, setFromShortcut] = useState(false)
+  useEffect(() => {
+    const check = () => {
+      if (window.location.hash !== PAPRIKA_SHORTCUT_HASH) return
+      window.history.replaceState(null, '', '#/foods')
+      if (!canEdit) return
+      setFromShortcut(true)
+      setImporting('paprika')
+    }
+    check()
+    window.addEventListener('hashchange', check)
+    return () => window.removeEventListener('hashchange', check)
+  }, [canEdit])
   const [seeding, setSeeding] = useState(false)
   const cooks = useMemo(() => cookOptions(planner), [planner])
 
@@ -314,7 +329,11 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
           uid={uid}
           existing={foods}
           snacksEnabled={planner.settings.snacksEnabled}
-          onClose={() => setImporting(undefined)}
+          fromShortcut={fromShortcut}
+          onClose={() => {
+            setImporting(undefined)
+            setFromShortcut(false)
+          }}
         />
       )}
 

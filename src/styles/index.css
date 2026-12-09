@@ -3535,3 +3535,20 @@ kbd {
 .other-cook {
   opacity: 0.35;
 }
+
+/* שיתוף מפפריקה באייפון (v1.11.0) */
+.shortcut-help {
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.shortcut-help summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.shortcut-help ol {
+  padding-inline-start: 1.25rem;
+  margin: 0.5rem 0;
+}

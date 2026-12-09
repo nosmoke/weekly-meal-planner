@@ -7,6 +7,8 @@ const ROUTES: Record<string, Route> = {
   '': 'home',
   '/': 'home',
   '/foods': 'foods',
+  // v1.11.0: הקיצור של פפריקה פותח את המאגר עם מסך הייבוא
+  '/foods/paprika': 'foods',
   '/planners': 'planners',
   '/settings': 'settings',
   '/signins': 'signins',
