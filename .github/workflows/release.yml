@@ -128,31 +128,13 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v5
 
-  # v2.0.0: הפונקציות בענן (DESIGN §5.9). רק אם הוגדר הסוד FIREBASE_SERVICE_ACCOUNT;
-  # בלעדיו האתר משתחרר כרגיל, והשלב מדלג עם הודעה.
+  # v2.0.0: הפונקציות בענן (DESIGN §5.9), ב-functions.yml. רק אם הוגדר הסוד
+  # FIREBASE_SERVICE_ACCOUNT; בלעדיו האתר משתחרר כרגיל, והשלב מדלג עם הודעה.
   functions:
     needs: [check, deploy]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-      - name: Deploy Cloud Functions
-        env:
-          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: |
-          if [ -z "$SERVICE_ACCOUNT" ]; then
-            echo "::notice::FIREBASE_SERVICE_ACCOUNT is not set. Skipping the Cloud Functions deploy."
-            exit 0
-          fi
-          npm ci
-          npm --prefix functions ci
-          printf '%s' "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
-          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          npx firebase deploy --only functions --project weekly-meal-planner-27213 --non-interactive --force
-          rm -f "$RUNNER_TEMP/sa.json"
+    uses: ./.github/workflows/functions.yml
+    secrets:
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
 
   release:
     needs: [check, deploy]
