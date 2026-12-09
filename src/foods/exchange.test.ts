@@ -3,7 +3,7 @@ import { normalizeName, parseImportFile, planImport, sanitizeFood, toExportFile 
 import { SEED_FOODS } from './seed'
 
 describe('toExportFile and parseImportFile', () => {
-  it('round-trips foods without system fields', () => {
+  it('round-trips foods without system fields or the old kosher mark', () => {
     const file = toExportFile(
       [
         {
@@ -11,6 +11,7 @@ describe('toExportFile and parseImportFile', () => {
           categories: ['carb'],
           mealTypes: ['lunch'],
           favorite: true,
+          kosherType: 'parve',
           updatedBy: 'u1',
         },
       ],
@@ -55,7 +56,7 @@ describe('sanitizeFood', () => {
         name: '  עוף   בתנור ',
         categories: ['protein', 'candy', 'protein'],
         mealTypes: ['dinner'],
-        kosherType: 'kosher',
+        kosherType: 'meat',
         price: 5,
       }),
     ).toEqual({ name: 'עוף בתנור', categories: ['protein'], mealTypes: ['dinner'] })

@@ -1,13 +1,5 @@
 import type { FoodWithId } from '../data/foods'
-import type {
-  Category,
-  Day,
-  Food,
-  MealItem,
-  MealSlot,
-  MealTemplates,
-  MealType,
-} from '../data/types'
+import type { Category, Day, MealItem, MealSlot, MealTemplates, MealType } from '../data/types'
 import { addDays, daysBetween, type ISODate } from '../week/dates'
 import { LEFTOVER_DAYS, defaultServings, leftoverItem, type Leftover } from '../week/leftovers'
 import { isQuick } from '../prep/prep'
@@ -113,23 +105,12 @@ function weightedPick<T>(options: { value: T; weight: number }[], rng: Rng): T |
   return options[options.length - 1]?.value
 }
 
-type KosherType = NonNullable<Food['kosherType']>
-
-function kosherOf(food: Partial<Pick<Food, 'kosherType'>>): KosherType {
-  return food.kosherType ?? 'parve'
-}
-
-function clashes(kind: KosherType, chosen: Set<KosherType>): boolean {
-  return (kind === 'meat' && chosen.has('dairy')) || (kind === 'dairy' && chosen.has('meat'))
-}
-
 export type RecommendInput = {
   foods: FoodWithId[]
   mealType: MealType
   date: ISODate
   template: MealSlot[]
   usage: Usage
-  kosherSeparation: boolean
   rng: Rng
   /** פריטים נעולים: נשארים, וממלאים משבצת שהקטגוריה שלהם מתאימה לה. */
   locked?: MealItem[]
@@ -145,15 +126,9 @@ export type RecommendInput = {
 
 /** המלצה לארוחה אחת. מחזירה את הפריטים הנעולים ואחריהם את מה שנבחר. */
 export function recommendMeal(input: RecommendInput): MealItem[] {
-  const { foods, mealType, date, template, usage, kosherSeparation, rng } = input
+  const { foods, mealType, date, template, usage, rng } = input
   const locked = input.locked ?? []
-  const byId = new Map(foods.map((f) => [f.id, f]))
   const chosenIds = new Set(locked.flatMap((i) => (i.foodId ? [i.foodId] : [])))
-  const kosher = new Set<KosherType>()
-  for (const item of locked) {
-    const food = item.foodId ? byId.get(item.foodId) : undefined
-    if (food) kosher.add(kosherOf(food))
-  }
 
   // כל פריט נעול מכסה משבצת אחת שמתאימה לו
   const coveredBy = new Set<number>()
@@ -168,14 +143,10 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
   template.forEach((slot, index) => {
     if (coveredBy.has(index)) return
     const leftover = (input.leftovers ?? []).find(
-      (l) =>
-        !chosenIds.has(l.foodId) &&
-        l.categories.some((c) => slot.categories.includes(c)) &&
-        !(kosherSeparation && clashes(kosherOf(byId.get(l.foodId) ?? {}), kosher)),
+      (l) => !chosenIds.has(l.foodId) && l.categories.some((c) => slot.categories.includes(c)),
     )
     if (leftover) {
       chosenIds.add(leftover.foodId)
-      kosher.add(kosherOf(byId.get(leftover.foodId) ?? {}))
       picked.push(leftoverItem(leftover, input.diners ?? 2))
       return
     }
@@ -185,8 +156,7 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
         !chosenIds.has(f.id) &&
         f.mealTypes.includes(mealType) &&
         canCook(f, input.cook) &&
-        f.categories.some((c: Category) => slot.categories.includes(c)) &&
-        !(kosherSeparation && clashes(kosherOf(f), kosher)),
+        f.categories.some((c: Category) => slot.categories.includes(c)),
     )
     // ביום עם מעט זמן רק מאכלים זריזים, אלא אם אין כאלה למשבצת
     const max = input.maxMinutes
@@ -198,7 +168,6 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
     )
     if (!food) return
     chosenIds.add(food.id)
-    kosher.add(kosherOf(food))
     picked.push({
       foodId: food.id,
       name: food.name,

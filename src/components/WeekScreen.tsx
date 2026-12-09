@@ -661,7 +661,6 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
           foods={foods}
           defaultDiners={dinersFor(planner.settings, editing.mealType)}
           templates={planner.settings.mealTemplates}
-          kosherSeparation={planner.settings.kosherSeparation}
           days={Object.values(days ?? {})}
           quickMinutes={quickLimit(editing.date, days?.[editing.date], planner.settings)}
           cooks={cooks}

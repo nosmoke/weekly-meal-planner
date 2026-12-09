@@ -5,7 +5,6 @@ import {
   MEAL_TYPES,
   SNACK_MEAL_TYPES,
   type Category,
-  type Food,
   type MealType,
   type RecipeSource,
 } from '../data/types'
@@ -58,7 +57,6 @@ export function FoodEditor({
   const [categories, setCategories] = useState<Category[]>(food?.categories ?? [])
   const [mealTypes, setMealTypes] = useState<MealType[]>(food?.mealTypes ?? [])
   const [favorite, setFavorite] = useState(food?.favorite ?? false)
-  const [kosherType, setKosherType] = useState<Food['kosherType'] | ''>(food?.kosherType ?? '')
   const [yieldText, setYieldText] = useState(food?.yieldServings ? String(food.yieldServings) : '')
   const [recipeKind, setRecipeKind] = useState<RecipeSource['kind'] | ''>(food?.recipe?.kind ?? '')
   const [recipeTitle, setRecipeTitle] = useState(food?.recipe?.title ?? '')
@@ -160,7 +158,6 @@ export function FoodEditor({
       favorite,
     }
     // שדות אופציונליים: ריק מוחק את הערך הקודם
-    delete fields.kosherType
     delete fields.yieldServings
     delete fields.recipe
     delete fields.prep
@@ -171,7 +168,6 @@ export function FoodEditor({
     if (advanceKind) prep.advance = { kind: advanceKind, hoursBefore: Number(advanceHours) }
     if (Object.keys(prep).length > 0) fields.prep = prep
     if (recipe) fields.recipe = recipe
-    if (kosherType) fields.kosherType = kosherType
     if (yieldText.trim()) fields.yieldServings = Number(yieldText)
     // רק חברים שעדיין בלוח. אף אחד: כל אחד יכול. בלי בחירה מוצגת: בלי שינוי
     const known =
@@ -256,21 +252,6 @@ export function FoodEditor({
               <small className="muted">{he.cooks.foodHint}</small>
             </div>
           )}
-
-          <label className="field">
-            <span>{he.foodEditor.kosher}</span>
-            <select
-              value={kosherType}
-              onChange={(e) => setKosherType(e.target.value as Food['kosherType'] | '')}
-            >
-              <option value="">{he.foodEditor.kosherUnset}</option>
-              {(['parve', 'meat', 'dairy'] as const).map((k) => (
-                <option key={k} value={k}>
-                  {he.foodEditor.kosherTypes[k]}
-                </option>
-              ))}
-            </select>
-          </label>
 
           <label className="field">
             <span>{he.foodEditor.yieldServings}</span>

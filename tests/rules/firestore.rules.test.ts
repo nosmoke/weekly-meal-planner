@@ -406,6 +406,17 @@ describe('planners: update and delete', () => {
     await assertFails(save({ quickMaxMinutes: 1000 }))
   })
 
+  it('keeps accepting the old meat and dairy setting, but does not need it (v2.4.0)', async () => {
+    const save = (extra: object) =>
+      updateDoc(doc(as(env, bob), 'planners', 'p1'), {
+        settings: { ...settings, ...extra },
+        updatedAt: serverTimestamp(),
+      })
+    await assertSucceeds(save({}))
+    await assertSucceeds(save({ kosherSeparation: true }))
+    await assertFails(save({ kosherSeparation: 'yes' }))
+  })
+
   it('validates the cook of each weekday (v1.10.0)', async () => {
     const save = (extra: object) =>
       updateDoc(doc(as(env, bob), 'planners', 'p1'), {
@@ -548,8 +559,10 @@ describe('planner subcollections', () => {
     await assertFails(setDoc(ref, { ...food(bob.uid), kosherType: 'kosher' }))
     await assertFails(setDoc(ref, { ...food(bob.uid), name: 'x'.repeat(101) }))
     await assertFails(setDoc(ref, { ...food(bob.uid), price: 3 }))
+    await assertSucceeds(setDoc(ref, { ...food(bob.uid), favorite: true, archived: false }))
+    // v2.4.0: מאכלים ישנים עם סימון כשרות עדיין נשמרים
     await assertSucceeds(
-      setDoc(ref, { ...food(bob.uid), kosherType: 'meat', favorite: true, archived: false }),
+      setDoc(doc(db, 'planners/p1/foods/f3'), { ...food(bob.uid), kosherType: 'meat' }),
     )
   })
 

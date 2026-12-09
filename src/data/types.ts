@@ -42,7 +42,8 @@ export type MealTemplates = Partial<Record<MealType, MealSlot[]>>
 export type PlannerSettings = {
   weekStartDay: WeekDay
   snacksEnabled: boolean
-  kosherSeparation: boolean
+  /** v2.4.0: לא בשימוש. נשאר בכללים רק בשביל לוחות שכבר שמרו אותו */
+  kosherSeparation?: boolean
   /** v1.4.0: לא מוצג יותר בהגדרות. נשאר רק לגיבוי ללוחות ישנים שאין להם mealDiners */
   defaultDiners: number
   /** v1.2.0: מספר סועדים ברירת מחדל לכל ארוחה. מ-v1.4.0 נשמר לכל הארוחות */
@@ -127,6 +128,7 @@ export type Food = {
   name: string
   categories: Category[]
   mealTypes: MealType[]
+  /** v2.4.0: לא בשימוש. נשאר בכללים רק בשביל מאכלים שכבר שמרו אותו */
   kosherType?: 'meat' | 'dairy' | 'parve'
   tags?: string[]
   favorite?: boolean
@@ -186,7 +188,6 @@ export type Day = {
 export const DEFAULT_SETTINGS: PlannerSettings = {
   weekStartDay: 0,
   snacksEnabled: false,
-  kosherSeparation: false,
   defaultDiners: 2,
 }
 

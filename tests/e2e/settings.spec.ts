@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { GUY, goTo, resetEmulators, signInToWeek, todayMeal } from './helpers'
 
-// v1.1.0: הגדרות הלוח מול הגדרות אישיות, קוביות מתקפלות, ביניים והפרדת בשרי וחלבי
+// v1.1.0: הגדרות הלוח מול הגדרות אישיות, קוביות מתקפלות וביניים
+// v2.4.0: אין יותר שום דבר שקשור לכשרות
 
 test.beforeEach(resetEmulators)
 
@@ -62,10 +63,22 @@ test('snacks add two meals to every day', { tag: '@v1.1.0' }, async ({ page }) =
   await expect(todayMeal(page, 'ביניים של בוקר')).toBeVisible()
 })
 
-test('warns when a meal mixes meat and dairy', { tag: '@v1.1.0' }, async ({ page }) => {
+test('nothing about kashrut is left in the app', { tag: '@v2.4.0' }, async ({ page }) => {
   await signInToWeek(page, GUY.email, GUY.name)
   await goTo(page, '#/settings')
-  await saveBoardSettings(page, 'הפרדת בשרי וחלבי')
+  await expect(card(page, 'הגדרות הלוח').getByText(/בשרי|חלבי|כשרות/)).toHaveCount(0)
+
+  // שמירת הגדרות הלוח עדיין עובדת בלי השדה הישן
+  await saveBoardSettings(page, 'ארוחות ביניים')
+
+  await goTo(page, '#/foods')
+  await page.getByRole('button', { name: 'הוספת מאכל' }).click()
+  const editor = page.getByRole('dialog')
+  await expect(editor.getByLabel('שם')).toBeVisible()
+  await expect(editor.getByText(/כשרות|בשרי|חלבי|פרווה/)).toHaveCount(0)
+  await editor.getByRole('button', { name: 'ביטול' }).click()
+
+  // בשר וגבינה באותה ארוחה בלי אזהרה
   await goTo(page, '#/')
   await todayMeal(page, 'ערב').click()
   const dialog = page.getByRole('dialog')
@@ -74,7 +87,15 @@ test('warns when a meal mixes meat and dairy', { tag: '@v1.1.0' }, async ({ page
     await search.fill(food)
     await dialog.locator('.suggestions button', { hasText: food }).first().click()
   }
-  await expect(dialog.locator('.warning')).toHaveText('יש בארוחה גם בשרי וגם חלבי.')
-  await dialog.getByRole('button', { name: `הסרת קוטג'` }).click()
+  await expect(dialog.getByRole('button', { name: "הסרת קוטג'" })).toBeVisible()
   await expect(dialog.locator('.warning')).toHaveCount(0)
+  await expect(dialog.getByText(/בשרי|חלבי/)).toHaveCount(0)
+})
+
+test('the guide does not mention kashrut', { tag: '@v2.4.0' }, async ({ page }) => {
+  await page.goto('')
+  await page.locator('.app-footer').getByRole('button', { name: 'מדריך' }).click()
+  const dialog = page.getByRole('dialog', { name: 'מדריך קצר' })
+  await expect(dialog.getByRole('heading', { name: 'המלצות' })).toBeVisible()
+  await expect(dialog).not.toContainText(/בשרי|חלבי|פרווה|כשרות/)
 })

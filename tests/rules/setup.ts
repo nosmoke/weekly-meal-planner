@@ -48,7 +48,6 @@ export async function allow(env: RulesTestEnvironment, ...users: TestUser[]) {
 export const settings = {
   weekStartDay: 0,
   snacksEnabled: false,
-  kosherSeparation: false,
   defaultDiners: 2,
 }
 

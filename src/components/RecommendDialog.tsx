@@ -97,7 +97,6 @@ export function RecommendDialog({
       plan: recommendMany(active, {
         foods,
         usage: history,
-        kosherSeparation: settings.kosherSeparation,
         rng: Math.random,
         templates: settings.mealTemplates,
         diners: settings.defaultDiners,
