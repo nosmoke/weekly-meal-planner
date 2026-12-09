@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { PlannerWithId } from '../data/types'
 import { he } from '../i18n/he'
 import { routeHref, type Route } from '../routing/useHashRoute'
@@ -6,6 +6,7 @@ import type { ThemePreference } from '../theme/theme'
 import { ThemeToggle } from './ThemeToggle'
 import { NAV } from './nav'
 import { NavIcon } from './NavIcon'
+import { Modal } from './Modal'
 
 type Props = {
   id: string
@@ -30,6 +31,8 @@ export function SideMenu(props: Props) {
     props
   const ref = useRef<HTMLElement>(null)
   const drawer = !docked
+  // v2.1.0: התנתקות רק אחרי אישור
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false)
 
   // במגירה: Esc סוגר, והפוקוס עובר לתפריט כשהוא נפתח
   useEffect(() => {
@@ -121,17 +124,45 @@ export function SideMenu(props: Props) {
               className="icon-button"
               aria-label={he.signOut}
               title={he.signOut}
-              onClick={onSignOut}
+              onClick={() => setConfirmingSignOut(true)}
             >
               <span aria-hidden="true">⎋</span>
             </button>
           ) : (
-            <button type="button" className="button-secondary" onClick={onSignOut}>
+            <button
+              type="button"
+              className="button-secondary"
+              onClick={() => setConfirmingSignOut(true)}
+            >
               {he.signOut}
             </button>
           )}
         </div>
       </aside>
+      {confirmingSignOut && (
+        <Modal
+          open
+          title={he.signOutConfirm.title}
+          width={24}
+          onClose={() => setConfirmingSignOut(false)}
+          footer={
+            <>
+              <button type="button" className="button-primary" onClick={onSignOut}>
+                {he.signOutConfirm.confirm}
+              </button>
+              <button
+                type="button"
+                className="button-secondary"
+                onClick={() => setConfirmingSignOut(false)}
+              >
+                {he.modal.cancel}
+              </button>
+            </>
+          }
+        >
+          <p>{he.signOutConfirm.question}</p>
+        </Modal>
+      )}
     </>
   )
 }

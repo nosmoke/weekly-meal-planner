@@ -128,6 +128,16 @@ describe('users/{uid}', () => {
     await assertFails(updateDoc(doc(db, 'users', alice.uid), { createdAt: serverTimestamp() }))
   })
 
+  it('accepts "by style" and keeps the old "by device" value valid (v2.1.0)', async () => {
+    const db = as(env, alice)
+    const ref = doc(db, 'users', alice.uid)
+    // פרופיל ישן עם 'system' עדיין מתעדכן
+    await setDoc(ref, profile(alice))
+    await assertSucceeds(updateDoc(ref, { 'preferences.style': 'night' }))
+    await assertSucceeds(updateDoc(ref, { 'preferences.theme': 'style' }))
+    await assertFails(updateDoc(ref, { 'preferences.theme': 'device' }))
+  })
+
   it('lets the user choose one of the styles, and nothing else', async () => {
     const db = as(env, alice)
     const ref = doc(db, 'users', alice.uid)

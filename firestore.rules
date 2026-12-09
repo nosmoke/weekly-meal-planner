@@ -84,7 +84,8 @@ service cloud.firestore {
     // ---------- פרופיל משתמש ----------
 
     function validTheme(value) {
-      return value in ['system', 'light', 'dark'];
+      // 'system' מלפני v2.1.0 נשאר תקף, ונקרא כ-'style'
+      return value in ['style', 'system', 'light', 'dark'];
     }
 
     function validUserProfile(data) {

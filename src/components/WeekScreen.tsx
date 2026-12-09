@@ -12,7 +12,13 @@ import {
 } from '../data/types'
 import { he } from '../i18n/he'
 import { addDays, dayOfWeek, startOfWeek, today, weekDates, type ISODate } from '../week/dates'
-import { formatDayMonth, formatDayTitle, weekdayName, weekdayShort } from '../week/format'
+import {
+  formatDayMonth,
+  formatDayTitle,
+  formatMonth,
+  weekdayName,
+  weekdayShort,
+} from '../week/format'
 import {
   defaultFocusDate,
   mealCount,
@@ -36,6 +42,7 @@ import type { StylePreference } from '../theme/styles'
 import { onShortcut, takePending } from '../shortcuts/shortcuts'
 import { onUndone, pushUndo } from '../shortcuts/undo'
 import { cookFor, cookOptions, defaultCook } from '../cooks/cooks'
+import { MealIcon } from './MealIcon'
 
 type Props = {
   uid: string
@@ -48,12 +55,15 @@ type Props = {
 }
 
 /** אייקון לכל ארוחה, בטבלת הפסטל */
-const MEAL_ICONS: Record<MealType, string> = {
-  breakfast: '☀️',
-  morningSnack: '🍎',
-  lunch: '🍲',
-  afternoonSnack: '🍪',
-  dinner: '🌙',
+/** מדבקת "שאריות" ליד שם המאכל (v2.1.0). קורא מסך שומע "(שאריות)" */
+function LeftoverSticker() {
+  return (
+    <span className="leftover-sticker">
+      <span className="visually-hidden"> (</span>
+      {he.week.leftover}
+      <span className="visually-hidden">)</span>
+    </span>
+  )
 }
 
 /** פריסות שמציגות סיכום של כמה ארוחות כבר מתוכננות */
@@ -216,7 +226,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
           </button>
           <div className="week-title">
             <h2>{he.week.range(formatDayMonth(start), formatDayMonth(end))}</h2>
-            <span className="muted small">{he.week.relative(relative)}</span>
+            <span className="muted small week-relative">{he.week.relative(relative)}</span>
           </div>
           <button
             type="button"
@@ -403,9 +413,13 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                 ].join(' ')}
               >
                 <div className="day-header">
+                  {/* v2.1.0: בפריסות הסגנונות רק מספר היום. החודש כבר בכותרת השבוע */}
                   <h3>
-                    {weekdayName(date)}
-                    <span className="muted small"> {formatDayMonth(date)}</span>
+                    <span className="day-name">{weekdayName(date)}</span>{' '}
+                    <span className="muted small day-date">
+                      {layout === 'night' && isToday ? date.slice(8) : Number(date.slice(8))}
+                      <span className="day-month"> {formatMonth(date)}</span>
+                    </span>
                   </h3>
                   {isToday && <span className="badge">{he.week.today}</span>}
                   {quickLimit(date, day, planner.settings) !== undefined && (
@@ -485,22 +499,29 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                     const entry = day?.meals[mealType]
                     const content = (
                       <>
-                        <span className="meal-type">{he.mealTypes[mealType]}</span>
+                        <span className="meal-type">
+                          <span className="meal-icon" aria-hidden="true">
+                            <MealIcon mealType={mealType} />
+                          </span>
+                          {he.mealTypes[mealType]}
+                        </span>
                         <span className="meal-content">
                           {entry?.skipped ? (
                             <span className="muted">{he.week.skipped}</span>
                           ) : entry && entry.items.length > 0 ? (
-                            withCurrentFood(entry.items, foods)
-                              .map((i) => {
-                                const name = i.leftoverFrom
-                                  ? `${i.name} (${he.week.leftover})`
-                                  : i.name
-                                // מנות מוצגות רק כשהן שונות ממספר הסועדים
-                                return i.servings && i.servings !== entry.diners
-                                  ? `${name} (${i.servings})`
-                                  : name
-                              })
-                              .join(' · ')
+                            <span className="week-items">
+                              {withCurrentFood(entry.items, foods).map((i, n) => (
+                                <span key={n} className="week-item">
+                                  {n > 0 && <span className="week-item-sep"> · </span>}
+                                  {i.name}
+                                  {i.leftoverFrom && <LeftoverSticker />}
+                                  {/* מנות מוצגות רק כשהן שונות ממספר הסועדים */}
+                                  {i.servings && i.servings !== entry.diners
+                                    ? ` (${i.servings})`
+                                    : null}
+                                </span>
+                              ))}
+                            </span>
                           ) : !entry?.note ? (
                             <span className="muted">{canEdit ? he.week.add : he.week.empty}</span>
                           ) : null}
@@ -568,7 +589,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
             >
               <div className="lane-label">
                 <span className="lane-icon" aria-hidden="true">
-                  {MEAL_ICONS[mealType]}
+                  <MealIcon mealType={mealType} />
                 </span>
                 <span>{he.mealTypes[mealType]}</span>
               </div>
@@ -584,7 +605,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                     {items.map((i, n) => (
                       <span key={n} className="lane-item">
                         {i.name}
-                        {i.leftoverFrom && <span className="tag">{he.week.leftover}</span>}
+                        {i.leftoverFrom && <LeftoverSticker />}
                       </span>
                     ))}
                     {entry?.note && <span className="meal-note">{entry.note}</span>}

@@ -58,5 +58,7 @@ test('signs out', { tag: '@v0.1.0' }, async ({ page }) => {
   await signInToWeek(page, GUY.email, GUY.name)
   await openMenu(page)
   await page.getByRole('button', { name: 'התנתקות' }).click()
+  // v2.1.0: רק אחרי אישור
+  await page.getByRole('dialog').getByRole('button', { name: 'כן, להתנתק' }).click()
   await expect(page.getByRole('button', { name: 'התחברות עם Google' })).toBeVisible()
 })

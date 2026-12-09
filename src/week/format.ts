@@ -8,6 +8,16 @@ export function formatDayMonth(date: ISODate): string {
   return dayMonth.format(parseISODate(date))
 }
 
+/** "בדצמבר": החודש לבדו, כמו ב-formatDayMonth */
+export function formatMonth(date: ISODate): string {
+  return dayMonth
+    .formatToParts(parseISODate(date))
+    .filter((p) => p.type !== 'day')
+    .map((p) => p.value)
+    .join('')
+    .trim()
+}
+
 export function formatShort(date: ISODate): string {
   return dayMonthShort.format(parseISODate(date))
 }

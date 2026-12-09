@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { StylePreference } from './styles'
 import {
   applyTheme,
   loadThemePreference,
@@ -7,18 +8,13 @@ import {
   type ThemePreference,
 } from './theme'
 
-const DARK_QUERY = '(prefers-color-scheme: dark)'
-
-export function useTheme() {
+/** התצוגה הבהירה או הכהה. "לפי הסגנון" תלויה בסגנון שנבחר (v2.1.0) */
+export function useTheme(style: StylePreference) {
   const [preference, setPreference] = useState<ThemePreference>(loadThemePreference)
 
   useEffect(() => {
-    const media = window.matchMedia(DARK_QUERY)
-    const update = () => applyTheme(resolveTheme(preference, media.matches))
-    update()
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  }, [preference])
+    applyTheme(resolveTheme(preference, style))
+  }, [preference, style])
 
   const choose = (pref: ThemePreference) => {
     saveThemePreference(pref)
