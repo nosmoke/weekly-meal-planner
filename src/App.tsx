@@ -21,6 +21,7 @@ import { SignInScreen } from './components/SignInScreen'
 import { WeekScreen } from './components/WeekScreen'
 import {
   saveBackgroundToProfile,
+  saveLayoutToProfile,
   saveStyleToProfile,
   saveThemePreferenceToProfile,
   selectPlanner,
@@ -32,7 +33,13 @@ import type { ThemePreference } from './theme/theme'
 import { useTheme } from './theme/useTheme'
 import { useBackground } from './theme/useBackground'
 import { useStyle } from './theme/useStyle'
-import { isStylePreference, type StylePreference } from './theme/styles'
+import {
+  isLayoutPreference,
+  isStylePreference,
+  type LayoutPreference,
+  type StylePreference,
+} from './theme/styles'
+import { BottomNav } from './components/BottomNav'
 import { StyleSettings } from './components/StyleSettings'
 import type { BackgroundPreference } from './theme/backgrounds'
 
@@ -152,6 +159,21 @@ function SignedInApp({ user, theme, style, background, signOut }: SignedInProps)
     if (profileStyle !== style.preference) style.setPreference(profileStyle)
   }, [profileStyle, style])
 
+  const profileLayout = session.status === 'ready' ? session.profile.preferences.layout : undefined
+  const syncedLayout = useRef(false)
+  useEffect(() => {
+    if (!isLayoutPreference(profileLayout) || syncedLayout.current) return
+    syncedLayout.current = true
+    if (profileLayout !== style.layoutPreference) style.setLayoutPreference(profileLayout)
+  }, [profileLayout, style])
+
+  const changeLayout = (pref: LayoutPreference) => {
+    style.setLayoutPreference(pref)
+    if (session.status === 'ready' || session.status === 'noPlanner') {
+      saveLayoutToProfile(user.uid, pref).catch(console.error)
+    }
+  }
+
   const changeStyle = (pref: StylePreference) => {
     style.setPreference(pref)
     if (session.status === 'ready' || session.status === 'noPlanner') {
@@ -250,7 +272,12 @@ function SignedInApp({ user, theme, style, background, signOut }: SignedInProps)
               <PlannersScreen user={user} planners={[]} onSelect={choosePlanner} />
             )}
             {session.status === 'ready' && route === 'home' && (
-              <WeekScreen uid={user.uid} planner={session.planner} role={session.role} />
+              <WeekScreen
+                uid={user.uid}
+                planner={session.planner}
+                role={session.role}
+                layout={style.layout}
+              />
             )}
             {session.status === 'ready' && route === 'foods' && (
               <FoodsScreen
@@ -298,7 +325,12 @@ function SignedInApp({ user, theme, style, background, signOut }: SignedInProps)
                     profile={session.profile}
                     planners={session.planners}
                   />
-                  <StyleSettings value={style.preference} onChange={changeStyle} />
+                  <StyleSettings
+                    value={style.preference}
+                    onChange={changeStyle}
+                    layout={style.layoutPreference}
+                    onLayoutChange={changeLayout}
+                  />
                   <BackgroundSettings
                     value={background.preference}
                     style={style.preference}
@@ -312,6 +344,7 @@ function SignedInApp({ user, theme, style, background, signOut }: SignedInProps)
           <Footer />
         </div>
       </div>
+      {session.status === 'ready' && !wide && <BottomNav layout={style.layout} route={route} />}
     </div>
   )
 }

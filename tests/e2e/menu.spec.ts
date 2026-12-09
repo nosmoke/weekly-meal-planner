@@ -58,7 +58,8 @@ test(
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
     await expect(menu).toBeVisible()
     await expect(menu.locator('.nav-label')).toHaveCount(0)
-    expect((await menu.boundingBox())!.width).toBeLessThan(90)
+    // הרוחב מתכווץ באנימציה
+    await expect.poll(async () => (await menu.boundingBox())!.width).toBeLessThan(90)
     await menu.getByRole('link', { name: 'מאגר' }).click()
     await expect(page.getByText('62 מאכלים')).toBeVisible()
     await expect(menu).toBeVisible()
@@ -80,3 +81,47 @@ test('on a tablet, the menu is docked too', { tag: '@v1.1.0' }, async ({ page })
   await expect(menu).toBeVisible()
   await expect(page.locator('.side-menu-backdrop')).toHaveCount(0)
 })
+
+test(
+  'the menu opens, closes and folds with an animation, unless motion is reduced',
+  { tag: '@v1.5.0' },
+  async ({ page }) => {
+    await signInToWeek(page, GUY.email, GUY.name)
+    const toggle = page.getByRole('button', { name: 'תפריט', exact: true })
+    const menu = page.getByRole('complementary', { name: 'תפריט ראשי' })
+    const backdrop = page.locator('.side-menu-backdrop')
+    const duration = (selector: string, property = 'transitionDuration') =>
+      page
+        .locator(selector)
+        .first()
+        .evaluate((el, p) => getComputedStyle(el)[p as 'transitionDuration'], property)
+
+    // מגירה בטלפון: המגירה מחליקה, הרקע מתכהה, והקישורים נכנסים בזה אחר זה
+    expect(await duration('.side-menu')).not.toBe('0s')
+    expect(await duration('.side-menu-backdrop')).not.toBe('0s')
+    await toggle.click()
+    await expect(menu).toBeVisible()
+    await expect(backdrop).toHaveClass(/open/)
+    expect(await duration('.side-menu .app-nav-links li', 'animationName')).toBe('menu-item-in')
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    await expect(backdrop).not.toHaveClass(/open/)
+
+    // מחשב: הרוחב משתנה בהדרגה בכיווץ ובהרחבה
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await expect(menu).toBeVisible()
+    expect(await duration('.side-menu')).not.toBe('0s')
+    await toggle.click()
+    await expect.poll(async () => (await menu.boundingBox())!.width).toBeLessThan(90)
+    await toggle.click()
+    await expect.poll(async () => (await menu.boundingBox())!.width).toBeGreaterThan(200)
+
+    // הפחתת תנועה: בלי אנימציה
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    expect(await duration('.side-menu')).toMatch(/^0s(, 0s)*$/)
+    await page.setViewportSize({ width: 412, height: 915 })
+    await toggle.click()
+    await expect(menu).toBeVisible()
+    expect(await duration('.side-menu .app-nav-links li', 'animationName')).toBe('none')
+  },
+)

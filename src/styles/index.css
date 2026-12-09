@@ -609,6 +609,16 @@ code {
   font-size: 1.25rem;
 }
 
+/* v1.5.0: האייקון מסתובב כשהתפריט נפתח או מתקפל */
+.menu-button > span {
+  display: inline-block;
+  transition: transform var(--menu-duration) var(--menu-easing);
+}
+
+.menu-button[aria-expanded='true'] > span {
+  transform: rotate(90deg);
+}
+
 .app-header-row:has(.menu-button) {
   justify-content: flex-start;
   flex-wrap: nowrap;
@@ -649,12 +659,89 @@ code {
   border-inline-end: var(--border-width) solid var(--color-border);
 }
 
+:root {
+  /* אנימציית התפריט (v1.5.0) */
+  --menu-duration: 0.28s;
+  --menu-easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
 .side-menu.docked {
   position: sticky;
   inset-block-start: 4rem;
   flex: 0 0 15rem;
   height: calc(100dvh - 4rem);
+  overflow-x: hidden;
   overflow-y: auto;
+  /* כיווץ והרחבה: הרוחב משתנה בהדרגה */
+  transition:
+    flex-basis var(--menu-duration) var(--menu-easing),
+    padding var(--menu-duration) var(--menu-easing);
+}
+
+/* בהרחבה: התוויות והבחירות מופיעות בהדרגה אחרי שהרוחב גדל */
+.side-menu.docked.open .nav-label,
+.side-menu.docked.open .planner-select,
+.side-menu.docked.open .side-menu-footer > * {
+  animation: menu-fade-in 0.2s ease-out 0.08s both;
+}
+
+.side-menu.docked .nav-label {
+  white-space: nowrap;
+}
+
+/* מגירה: הקישורים נכנסים אחד אחרי השני */
+.side-menu.drawer.open .app-nav-links li,
+.side-menu.drawer.open .planner-select,
+.side-menu.drawer.open .side-menu-footer {
+  animation: menu-item-in 0.3s var(--menu-easing) both;
+}
+
+.side-menu.drawer.open .planner-select {
+  animation-delay: 0.06s;
+}
+
+.side-menu.drawer.open .app-nav-links li:nth-child(1) {
+  animation-delay: 0.09s;
+}
+
+.side-menu.drawer.open .app-nav-links li:nth-child(2) {
+  animation-delay: 0.12s;
+}
+
+.side-menu.drawer.open .app-nav-links li:nth-child(3) {
+  animation-delay: 0.15s;
+}
+
+.side-menu.drawer.open .app-nav-links li:nth-child(4) {
+  animation-delay: 0.18s;
+}
+
+.side-menu.drawer.open .side-menu-footer {
+  animation-delay: 0.21s;
+}
+
+@keyframes menu-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes menu-item-in {
+  from {
+    opacity: 0;
+    transform: translateX(1.5rem);
+  }
+}
+
+:root[dir='ltr'] .side-menu.drawer.open .app-nav-links li {
+  animation-name: menu-item-in-ltr;
+}
+
+@keyframes menu-item-in-ltr {
+  from {
+    opacity: 0;
+    transform: translateX(-1.5rem);
+  }
 }
 
 .side-menu.docked.rail {
@@ -691,8 +778,8 @@ code {
   overflow-y: auto;
   box-shadow: 0 0 1.5rem rgb(0 0 0 / 0.25);
   transition:
-    transform 0.2s ease-out,
-    visibility 0.2s;
+    transform var(--menu-duration) var(--menu-easing),
+    visibility var(--menu-duration);
 }
 
 .side-menu.drawer.closed {
@@ -710,11 +797,30 @@ code {
   inset: 0;
   z-index: 30;
   background: rgb(0 0 0 / 0.35);
+  /* הרקע מתכהה ומתבהר יחד עם המגירה */
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--menu-duration) ease,
+    visibility var(--menu-duration);
+}
+
+.side-menu-backdrop.open {
+  opacity: 1;
+  visibility: visible;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .side-menu.drawer {
-    transition: none;
+  :root {
+    --menu-duration: 0s;
+  }
+
+  .side-menu .app-nav-links li,
+  .side-menu .planner-select,
+  .side-menu .side-menu-footer,
+  .side-menu .side-menu-footer > *,
+  .side-menu .nav-label {
+    animation: none !important;
   }
 }
 
@@ -1807,4 +1913,440 @@ a.recipe-link {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0.4rem 0.75rem;
   align-items: center;
+}
+
+/* ───────────── פריסה לכל סגנון (DESIGN §7.3, v1.5.0) ─────────────
+ * data-layout על html: הסגנון שהפריסה שלו מוצגת. classic היא הפריסה הרגילה.
+ * בטלפון (מסך צר או נמוך) הפופ, הלילה והפסטל מציגים יום אחד בכל פעם עם פס ימים.
+ * בפסטל זה כך גם במחשב. */
+
+.day-strip,
+.week-fab,
+.bottom-nav,
+.week-progress {
+  display: none;
+}
+
+/* צבע לכל ארוחה (פופ ופסטל) */
+:root[data-layout='pop'] {
+  --meal-breakfast: #ffd43b;
+  --meal-morningSnack: #b8f29b;
+  --meal-lunch: #6fd6f0;
+  --meal-afternoonSnack: #ffb36b;
+  --meal-dinner: #ff9ccc;
+}
+
+:root[data-layout='pastel'][data-theme='light'] {
+  --meal-breakfast: #ffe8c7;
+  --meal-morningSnack: #fff3c4;
+  --meal-lunch: #d9f5e4;
+  --meal-afternoonSnack: #ffdcd6;
+  --meal-dinner: #e3dfff;
+}
+
+:root[data-layout='pastel'][data-theme='dark'] {
+  --meal-breakfast: #4a3b26;
+  --meal-morningSnack: #474126;
+  --meal-lunch: #23443a;
+  --meal-afternoonSnack: #4a2d2a;
+  --meal-dinner: #352f5c;
+}
+
+:root[data-layout='pop'] .meals > li,
+:root[data-layout='pastel'] .meals > li {
+  --meal-color: var(--color-border);
+}
+
+:root[data-layout='pop'] .meals > li[data-meal='breakfast'],
+:root[data-layout='pastel'] .meals > li[data-meal='breakfast'] {
+  --meal-color: var(--meal-breakfast);
+}
+
+:root[data-layout='pop'] .meals > li[data-meal='morningSnack'],
+:root[data-layout='pastel'] .meals > li[data-meal='morningSnack'] {
+  --meal-color: var(--meal-morningSnack);
+}
+
+:root[data-layout='pop'] .meals > li[data-meal='lunch'],
+:root[data-layout='pastel'] .meals > li[data-meal='lunch'] {
+  --meal-color: var(--meal-lunch);
+}
+
+:root[data-layout='pop'] .meals > li[data-meal='afternoonSnack'],
+:root[data-layout='pastel'] .meals > li[data-meal='afternoonSnack'] {
+  --meal-color: var(--meal-afternoonSnack);
+}
+
+:root[data-layout='pop'] .meals > li[data-meal='dinner'],
+:root[data-layout='pastel'] .meals > li[data-meal='dinner'] {
+  --meal-color: var(--meal-dinner);
+}
+
+/* פופ: תווית צבעונית לכל ארוחה */
+:root[data-layout='pop'] .meal-type {
+  flex: 0 0 auto;
+  min-width: 4.5rem;
+  padding-block: 0.125rem;
+  padding-inline: 0.5rem;
+  border: var(--border-width) solid #111111;
+  border-radius: 999px;
+  background: var(--meal-color);
+  color: #111111;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* פסטל: כל ארוחה היא שורה צבעונית ורכה */
+:root[data-layout='pastel'] .meals {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+:root[data-layout='pastel'] .meal-row {
+  padding-block: 0.75rem;
+  padding-inline: 0.875rem;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--meal-color);
+}
+
+:root[data-layout='pastel'] button.meal-row:hover {
+  background: var(--meal-color);
+  filter: brightness(0.97);
+}
+
+:root[data-layout='pastel'] .meal-row .muted {
+  color: color-mix(in srgb, var(--color-text) 75%, var(--meal-color));
+}
+
+:root[data-layout='pastel'] .meal-type {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+/* סיכום השבוע */
+:root[data-layout='pop'] .week-progress,
+:root[data-layout='pastel'] .week-progress {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  padding-block: 0.625rem;
+  padding-inline: 1rem;
+}
+
+.week-progress-title {
+  font-weight: 700;
+}
+
+.week-progress progress {
+  flex: 1 1 8rem;
+  height: 0.625rem;
+  appearance: none;
+  border: none;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--color-text) 12%, transparent);
+}
+
+.week-progress progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+.week-progress progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--color-primary);
+}
+
+.week-progress progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--color-primary);
+}
+
+/* פס הימים */
+.day-strip {
+  gap: 0.375rem;
+  overflow-x: auto;
+  padding-block: 0.25rem;
+  scrollbar-width: none;
+}
+
+.day-chip {
+  position: relative;
+  flex: 1 0 2.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  padding-block: 0.375rem;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.day-chip-name {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.day-chip-date {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.day-chip.has-meals::after {
+  content: '';
+  position: absolute;
+  inset-block-end: 0.25rem;
+  width: 0.3rem;
+  height: 0.3rem;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.6;
+}
+
+.day-chip.today {
+  border-color: var(--color-primary);
+}
+
+.day-chip[aria-pressed='true'] {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-primary-text);
+}
+
+.day-chip[aria-pressed='true'] .day-chip-name {
+  color: inherit;
+}
+
+:root[data-layout='pop'] .day-chip {
+  border-color: var(--color-text);
+  box-shadow: 2px 2px 0 var(--color-text);
+}
+
+:root[data-layout='night'] .day-chip {
+  border-radius: 999px;
+}
+
+/* כפתור ההמלצה הצף */
+.week-fab {
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: var(--border-width) solid transparent;
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* סרגל ניווט תחתון (לילה ופסטל, בטלפון) */
+.bottom-nav ul {
+  display: flex;
+  justify-content: space-around;
+  margin: 0;
+  padding: 0.375rem;
+  list-style: none;
+}
+
+.bottom-nav a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  min-width: 3.5rem;
+  padding-block: 0.375rem;
+  padding-inline: 0.5rem;
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  text-decoration: none;
+}
+
+.bottom-nav a[aria-current='page'] {
+  background: color-mix(in srgb, var(--color-primary) 22%, transparent);
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.bottom-nav .nav-icon {
+  font-size: 1.25rem;
+}
+
+:root[data-layout='night'] .bottom-nav-label {
+  /* בלילה: אייקונים בלבד, כמו בעיצוב */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* טלפון: מסך צר, או טלפון לרוחב (נמוך) */
+@media (max-width: 47.99rem), (max-height: 29.99rem) {
+  :root:not([data-layout='classic']) .day-strip {
+    display: flex;
+  }
+
+  :root:not([data-layout='classic']) .days.focus > .day:not(.selected) {
+    display: none;
+  }
+
+  :root:not([data-layout='classic']) .days.focus > .day.selected {
+    animation: day-in 0.22s ease-out;
+  }
+
+  :root:not([data-layout='classic']) .toolbar .recommend-week {
+    display: none;
+  }
+
+  :root:not([data-layout='classic']) .week-fab {
+    display: flex;
+    position: fixed;
+    z-index: 15;
+  }
+
+  /* פופ: כפתור רחב בתחתית המסך */
+  :root[data-layout='pop'] .week-fab {
+    inset-inline: 1rem;
+    inset-block-end: 1rem;
+    padding-block: 0.875rem;
+    border-color: #111111;
+    border-radius: var(--radius-lg);
+    box-shadow: 4px 4px 0 #111111;
+    font-size: 1.0625rem;
+  }
+
+  :root[data-layout='pop'] .week {
+    padding-block-end: 5rem;
+  }
+
+  /* לילה: כפתור עגול במרכז, מעל סרגל הניווט */
+  :root[data-layout='night'] .week-fab {
+    inset-inline-start: 50%;
+    inset-block-end: 2.25rem;
+    translate: 50% 0;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 50%;
+    border: 4px solid var(--color-bg);
+    font-size: 1.375rem;
+    z-index: 26;
+  }
+
+  :root[dir='ltr'][data-layout='night'] .week-fab {
+    translate: -50% 0;
+  }
+
+  /* פסטל: כפתור עגול בצד, מעל סרגל הניווט */
+  :root[data-layout='pastel'] .week-fab {
+    inset-inline-end: 1rem;
+    inset-block-end: 5.5rem;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 50%;
+    box-shadow: 0 0.5rem 1.5rem color-mix(in srgb, var(--color-primary) 45%, transparent);
+    font-size: 1.375rem;
+  }
+
+  :root[data-layout='night'] .week-fab-label,
+  :root[data-layout='pastel'] .week-fab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  :root[data-layout='night'] .bottom-nav,
+  :root[data-layout='pastel'] .bottom-nav {
+    display: block;
+    position: fixed;
+    inset-inline: 0.75rem;
+    inset-block-end: 0.75rem;
+    z-index: 25;
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow);
+  }
+
+  :root[data-layout='night'] .bottom-nav ul {
+    /* מקום לכפתור ההמלצה במרכז */
+    column-gap: 3.5rem;
+    justify-content: center;
+  }
+
+  :root[data-layout='night'] .app,
+  :root[data-layout='pastel'] .app {
+    padding-block-end: 5.5rem;
+  }
+}
+
+/* פסטל במחשב: גם כאן יום אחד בכל פעם, עם פס ימים */
+@media (min-width: 48rem) and (min-height: 30rem) {
+  :root[data-layout='pastel'] .day-strip {
+    display: flex;
+  }
+
+  :root[data-layout='pastel'] .day-chip {
+    flex: 1 1 0;
+    flex-direction: row;
+    justify-content: center;
+    gap: 0.5rem;
+    padding-block: 0.625rem;
+  }
+
+  :root[data-layout='pastel'] .days.focus {
+    grid-template-columns: 1fr;
+  }
+
+  :root[data-layout='pastel'] .days.focus > .day:not(.selected) {
+    display: none;
+  }
+
+  :root[data-layout='pastel'] .days.focus > .day.selected {
+    animation: day-in 0.22s ease-out;
+  }
+}
+
+/* לילה במחשב: היום גדול ובולט, על פני שתי עמודות (כשיש מקום לשלוש) */
+@media (min-width: 70rem) and (min-height: 30rem) {
+  :root[data-layout='night'] .days {
+    grid-auto-flow: dense;
+  }
+
+  :root[data-layout='night'] .days > .day.today {
+    grid-column: span 2;
+    border-width: 2px;
+  }
+
+  :root[data-layout='night'] .days > .day.today .day-header h3 {
+    font-size: 1.75rem;
+  }
+
+  :root[data-layout='night'] .days > .day.today .meal-row {
+    padding-block: 0.875rem;
+    font-size: 1.0625rem;
+  }
+}
+
+@keyframes day-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root .days.focus > .day.selected {
+    animation: none;
+  }
 }

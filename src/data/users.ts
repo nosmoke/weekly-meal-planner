@@ -1,7 +1,7 @@
 import type { User } from 'firebase/auth'
 import { doc, getDoc, onSnapshot, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore'
 import { getDb } from '../firebase/app'
-import type { StylePreference } from '../theme/styles'
+import type { LayoutPreference, StylePreference } from '../theme/styles'
 import type { ThemePreference } from '../theme/theme'
 import { seedFoods } from './foods'
 import { addPlannerToBatch } from './planners'
@@ -79,6 +79,10 @@ export async function saveBackgroundToProfile(uid: string, background: string): 
 
 export async function saveStyleToProfile(uid: string, style: StylePreference): Promise<void> {
   await updateDoc(userRef(uid), { 'preferences.style': style })
+}
+
+export async function saveLayoutToProfile(uid: string, layout: LayoutPreference): Promise<void> {
+  await updateDoc(userRef(uid), { 'preferences.layout': layout })
 }
 
 export async function saveDisplayName(uid: string, displayName: string): Promise<void> {

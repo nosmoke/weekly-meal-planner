@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { FoodWithId } from '../data/foods'
 import type { Day } from '../data/types'
-import { mealCount, planWeekCopy, suggestFoods, visibleMealTypes, withCurrentFood } from './meals'
+import {
+  defaultFocusDate,
+  mealCount,
+  planWeekCopy,
+  suggestFoods,
+  visibleMealTypes,
+  weekProgress,
+  withCurrentFood,
+} from './meals'
 
 const food = (id: string, name: string, extra: Partial<FoodWithId> = {}) =>
   ({ id, name, categories: ['protein'], mealTypes: ['dinner'], ...extra }) as FoodWithId
@@ -71,5 +79,35 @@ describe('mealCount', () => {
       ]),
     ).toBe(3)
     expect(mealCount([])).toBe(0)
+  })
+})
+
+describe('weekProgress', () => {
+  it('counts planned meals, and leaves out the ones marked as not relevant', () => {
+    const days: Record<string, Day> = {
+      '2026-12-06': {
+        date: '2026-12-06',
+        meals: {
+          lunch: { items: [{ name: 'פסטה', categories: ['carb'] }], diners: 2, source: 'manual' },
+          dinner: { items: [], diners: 2, source: 'manual', skipped: true },
+          breakfast: { items: [], diners: 2, source: 'manual', note: 'בחוץ' },
+        },
+      } as unknown as Day,
+      '2026-12-07': {
+        date: '2026-12-07',
+        meals: { lunch: { items: [], diners: 2, source: 'manual' } },
+      } as unknown as Day,
+    }
+    expect(
+      weekProgress(days, ['2026-12-06', '2026-12-07'], ['breakfast', 'lunch', 'dinner']),
+    ).toEqual({ planned: 2, total: 5 })
+  })
+})
+
+describe('defaultFocusDate', () => {
+  it('starts from today when it is in the week, otherwise from the first day', () => {
+    const dates = ['2026-12-06', '2026-12-07', '2026-12-08']
+    expect(defaultFocusDate(dates, '2026-12-07')).toBe('2026-12-07')
+    expect(defaultFocusDate(dates, '2026-12-20')).toBe('2026-12-06')
   })
 })

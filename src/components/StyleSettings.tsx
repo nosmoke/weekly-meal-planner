@@ -1,14 +1,21 @@
 import { he } from '../i18n/he'
-import { STYLE_SWATCHES, STYLES, type StylePreference } from '../theme/styles'
+import {
+  STYLE_SWATCHES,
+  STYLES,
+  type LayoutPreference,
+  type StylePreference,
+} from '../theme/styles'
 import { SettingsCard } from './SettingsCard'
 
 type Props = {
   value: StylePreference
   onChange: (pref: StylePreference) => void
+  layout: LayoutPreference
+  onLayoutChange: (pref: LayoutPreference) => void
 }
 
 /** בחירת סגנון עיצוב אישית (DESIGN §7.2). חלה מיד ונשמרת בפרופיל. */
-export function StyleSettings({ value, onChange }: Props) {
+export function StyleSettings({ value, onChange, layout, onLayoutChange }: Props) {
   return (
     <SettingsCard id="style" title={he.style.title}>
       <fieldset className="style-options">
@@ -31,6 +38,15 @@ export function StyleSettings({ value, onChange }: Props) {
           </label>
         ))}
       </fieldset>
+      <label className="checkbox">
+        <input
+          type="checkbox"
+          checked={layout === 'style'}
+          onChange={(e) => onLayoutChange(e.target.checked ? 'style' : 'standard')}
+        />
+        <span>{he.style.layout}</span>
+      </label>
+      <small className="muted">{he.style.layoutHint}</small>
     </SettingsCard>
   )
 }
