@@ -197,7 +197,12 @@ export const LIMITS = {
 } as const
 
 /** v1.8.0: כמה דקות לפני תחילת ההכנה מגיעה ההתראה, ומתי מזכירים בערב הכנה מוקדמת ללילה או לבוקר */
-export type ReminderPreferences = { leadMinutes: number; eveningTime: string }
+export type ReminderPreferences = {
+  leadMinutes: number
+  eveningTime: string
+  /** v2.3.0: כמה דקות לוקחת ארוחה שלאף מאכל בה לא צוין זמן הכנה. בלי ערך: 30 */
+  defaultPrepMinutes?: number
+}
 
 /**
  * v2.0.0: התראות מהשרת (DESIGN §5.9). כל ערוץ בנפרד. timeZone: אזור הזמן של

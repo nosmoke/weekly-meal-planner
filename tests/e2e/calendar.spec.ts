@@ -36,6 +36,39 @@ test(
     expect(ics).toContain('BEGIN:VCALENDAR')
     expect(ics).toMatch(/SUMMARY:ערב: [^\r\n]*פסטה/)
     expect(ics).toContain('TRIGGER:-PT25M')
-    expect(ics).toMatch(/DTSTART:\d{8}T190000/)
+    // v2.3.0: לפסטה אין זמן הכנה, אז מתחילים 30 דקות לפני הארוחה (19:00)
+    expect(ics).toMatch(/DTSTART:\d{8}T183000/)
+  },
+)
+
+test(
+  'uses the prep time from the settings for dishes without one',
+  { tag: '@v2.3.0' },
+  async ({ page }) => {
+    await signInToWeek(page, GUY.email, GUY.name)
+    await goTo(page, '#/settings')
+    const card = page.locator('section.settings-card', { hasText: 'תזכורות ביומן' })
+    const field = card.getByLabel('זמן הכנה כשלא צוין (דקות)')
+    await expect(field).toHaveValue('30')
+    await field.fill('300')
+    await expect(card.getByText('מספר בין 0 ל-240.')).toBeVisible()
+    await expect(card.getByRole('button', { name: 'שמירה' })).toBeDisabled()
+    await field.fill('45')
+    await card.getByRole('button', { name: 'שמירה' }).click()
+    await expect(card.getByText('נשמר')).toBeVisible()
+    const uid = (await uidOf(GUY.email))!
+    await expect
+      .poll(() => serverField(`users/${uid}`, ['preferences', 'reminders', 'defaultPrepMinutes']))
+      .toEqual({ integerValue: '45' })
+
+    await goTo(page, '#/')
+    await planToday(page, 'ערב', ['פסטה'])
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'ליומן' }).click(),
+    ])
+    const ics = await readFile((await download.path())!, 'utf8')
+    expect(ics).toMatch(/DTSTART:\d{8}T181500/)
+    expect(ics).toContain('מתחילים ב- 18:15')
   },
 )

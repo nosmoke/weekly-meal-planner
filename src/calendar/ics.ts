@@ -22,7 +22,13 @@ import { addDays, type ISODate } from '../week/dates'
  * כך שהיומן מציג אותן בשעון המקומי של המכשיר.
  */
 
-export const DEFAULT_REMINDERS: ReminderPreferences = { leadMinutes: 10, eveningTime: '21:00' }
+export const DEFAULT_PREP_MINUTES = 30
+
+export const DEFAULT_REMINDERS: ReminderPreferences = {
+  leadMinutes: 10,
+  eveningTime: '21:00',
+  defaultPrepMinutes: DEFAULT_PREP_MINUTES,
+}
 
 /** שעה שלפניה הכנה מוקדמת נחשבת "בלילה", ומזכירים עליה בערב הקודם */
 const MORNING = 7 * 60
@@ -68,6 +74,7 @@ export type IcsEvent = {
 export function calendarEvents(input: IcsInput): IcsEvent[] {
   const reminders = input.reminders ?? DEFAULT_REMINDERS
   const evening = parseTime(reminders.eveningTime) ?? parseTime(DEFAULT_REMINDERS.eveningTime)!
+  const defaultPrep = reminders.defaultPrepMinutes ?? DEFAULT_PREP_MINUTES
   const wanted = new Set(input.dates)
   const mealTypes = input.mealTypes ?? MEAL_TYPES
   const events: IcsEvent[] = []
@@ -85,7 +92,10 @@ export function calendarEvents(input: IcsInput): IcsEvent[] {
       })
       const names = entry.items.map((i) => input.foodById.get(i.foodId ?? '')?.name ?? i.name)
       const schedule = planSchedule(dishes, serveTime)
-      const start = schedule?.start ?? serve
+      // v2.3.0: לאף מאכל אין זמן הכנה: מניחים זמן קבוע (מההגדרות). שאריות בלבד: לא מבשלים
+      const onlyLeftovers = entry.items.every((i) => i.leftoverFrom)
+      const assumed = schedule || onlyLeftovers ? 0 : defaultPrep
+      const start = schedule?.start ?? serve - assumed
       const lines = schedule
         ? schedule.steps.map((s) =>
             s.kind === 'serve'
@@ -100,7 +110,7 @@ export function calendarEvents(input: IcsInput): IcsEvent[] {
         minutes: serve - start + 30,
         summary: `${input.labels.meal[mealType]}: ${names.join(' · ')}`,
         description: [
-          schedule ? `${input.labels.startCooking} ${formatTime(start)}` : '',
+          schedule || assumed > 0 ? `${input.labels.startCooking} ${formatTime(start)}` : '',
           ...lines,
           entry.note ?? '',
         ]

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Day } from '../data/types'
+import type { Day, MealEntry } from '../data/types'
 import { buildIcs, calendarEvents, escapeText, foldLine, type IcsInput } from './ics'
 
 const labels: IcsInput['labels'] = {
@@ -68,6 +68,38 @@ describe('calendarEvents', () => {
       alarmBefore: 5,
     })
     expect(events[0].description).toContain('18:30 עוף (60)')
+  })
+
+  it('assumes a preparation time when no dish has one (v2.3.0)', () => {
+    const meal = (items: MealEntry['items']) =>
+      day('2026-12-10', {
+        dinner: { items, diners: 2, source: 'manual', serveTime: '19:00' },
+      })
+    const free = [{ name: 'פסטה', categories: [] }]
+    // ברירת המחדל: 30 דקות
+    const [event] = calendarEvents(input([meal(free)], ['2026-12-10']))
+    expect(event).toMatchObject({ start: 18 * 60 + 30, alarmBefore: 10 })
+    expect(event.description).toContain('מתחילים ב- 18:30')
+    // מההגדרות
+    const [custom] = calendarEvents({
+      ...input([meal(free)], ['2026-12-10']),
+      reminders: { leadMinutes: 5, eveningTime: '21:00', defaultPrepMinutes: 45 },
+    })
+    expect(custom.start).toBe(18 * 60 + 15)
+    // הגדרה ישנה, בלי השדה: 30 דקות
+    const [old] = calendarEvents({
+      ...input([meal(free)], ['2026-12-10']),
+      reminders: { leadMinutes: 5, eveningTime: '21:00' },
+    })
+    expect(old.start).toBe(18 * 60 + 30)
+    // שאריות בלבד: לא מבשלים, רק מגישים
+    const [leftovers] = calendarEvents(
+      input(
+        [meal([{ name: 'עוף', foodId: 'chicken', categories: [], leftoverFrom: '2026-12-09' }])],
+        ['2026-12-10'],
+      ),
+    )
+    expect(leftovers.start).toBe(19 * 60)
   })
 
   it('adds an event for each advance task, and moves a night alarm to the evening', () => {

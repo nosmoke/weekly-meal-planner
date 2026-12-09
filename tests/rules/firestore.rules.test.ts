@@ -164,6 +164,12 @@ describe('users/{uid}', () => {
     await assertFails(save({ leadMinutes: 10, eveningTime: '25:00' }))
     await assertFails(save({ leadMinutes: 10 }))
     await assertFails(save({ leadMinutes: 10, eveningTime: '21:00', extra: 1 }))
+    // v2.3.0: זמן הכנה כשלא צוין
+    await assertSucceeds(save({ leadMinutes: 10, eveningTime: '21:00', defaultPrepMinutes: 30 }))
+    await assertSucceeds(save({ leadMinutes: 10, eveningTime: '21:00', defaultPrepMinutes: 0 }))
+    await assertFails(save({ leadMinutes: 10, eveningTime: '21:00', defaultPrepMinutes: 241 }))
+    await assertFails(save({ leadMinutes: 10, eveningTime: '21:00', defaultPrepMinutes: 2.5 }))
+    await assertFails(save({ leadMinutes: 10, eveningTime: '21:00', defaultPrepMinutes: '30' }))
   })
 
   it('validates the phone and email notification preferences (v2.0.0)', async () => {
