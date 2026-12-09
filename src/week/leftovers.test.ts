@@ -4,7 +4,13 @@ import type { Day, MealEntry } from '../data/types'
 import { leftoverItem, leftoversFor } from './leftovers'
 
 const food = (id: string, yieldServings?: number) =>
-  ({ id, name: id, categories: ['protein'], mealTypes: ['dinner'], yieldServings }) as FoodWithId
+  ({
+    id,
+    name: id,
+    categories: ['protein'],
+    mealTypes: ['lunch', 'dinner'],
+    yieldServings,
+  }) as FoodWithId
 const foods = [food('stew', 6), food('salad')]
 const meal = (items: MealEntry['items'], diners = 2): MealEntry => ({
   items,
@@ -29,6 +35,16 @@ describe('leftoversFor', () => {
     // לא לפני ההכנה, ולא באותה ארוחה
     expect(leftoversFor({ date: '2026-12-06', mealType: 'lunch' }, days, foods)).toEqual([])
     expect(leftoversFor({ date: '2026-12-06', mealType: 'dinner' }, days, foods)).toEqual([])
+  })
+
+  it('offers leftovers only for meals the food fits', () => {
+    const days = [
+      day('2026-12-06', {
+        dinner: meal([{ foodId: 'stew', name: 'stew', categories: ['protein'] }]),
+      }),
+    ]
+    expect(leftoversFor({ date: '2026-12-07', mealType: 'breakfast' }, days, foods)).toEqual([])
+    expect(leftoversFor({ date: '2026-12-07', mealType: 'lunch' }, days, foods)).toHaveLength(1)
   })
 
   it('uses explicit servings and ignores foods without a yield', () => {
