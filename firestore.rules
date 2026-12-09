@@ -95,7 +95,7 @@ service cloud.firestore {
         && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 2048))
         && isShortString(data.defaultPlannerId, 128)
         && data.preferences is map
-        && data.preferences.keys().hasOnly(['theme', 'background', 'style', 'layout'])
+        && data.preferences.keys().hasOnly(['theme', 'background', 'style', 'layout', 'reminders'])
         && validTheme(data.preferences.theme)
         && (!('background' in data.preferences)
           || (data.preferences.background is string
@@ -104,7 +104,18 @@ service cloud.firestore {
         && (!('style' in data.preferences)
           || data.preferences.style in ['classic', 'pop', 'night', 'pastel'])
         && (!('layout' in data.preferences)
-          || data.preferences.layout in ['style', 'standard']);
+          || data.preferences.layout in ['style', 'standard'])
+        // v1.8.0: תזכורות ביומן (DESIGN §5.6)
+        && (!('reminders' in data.preferences) || validReminders(data.preferences.reminders));
+    }
+
+    function validReminders(r) {
+      return r is map
+        && r.keys().hasOnly(['leadMinutes', 'eveningTime'])
+        && r.keys().hasAll(['leadMinutes', 'eveningTime'])
+        && isIntBetween(r.leadMinutes, 0, 120)
+        && r.eveningTime is string
+        && r.eveningTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
     }
 
     match /users/{uid} {

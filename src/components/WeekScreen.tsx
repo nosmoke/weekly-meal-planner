@@ -1,7 +1,14 @@
 import { useEffect, useState, useMemo } from 'react'
 import { copyDays, subscribeDays } from '../data/days'
 import { subscribeFoods, type FoodWithId } from '../data/foods'
-import { dinersFor, type Day, type MealType, type PlannerWithId, type Role } from '../data/types'
+import {
+  dinersFor,
+  type Day,
+  type MealType,
+  type PlannerWithId,
+  type ReminderPreferences,
+  type Role,
+} from '../data/types'
 import { he } from '../i18n/he'
 import { addDays, dayOfWeek, startOfWeek, today, weekDates, type ISODate } from '../week/dates'
 import { formatDayMonth, formatDayTitle, weekdayName, weekdayShort } from '../week/format'
@@ -23,6 +30,7 @@ import { writeOrQueue } from '../net/offline'
 import { leftoverRange } from '../week/leftovers'
 import { advanceTasks, formatTime, quickLimit, type AdvanceTask } from '../prep/prep'
 import { setDayQuick } from '../data/days'
+import { downloadWeekIcs } from '../calendar/download'
 import type { StylePreference } from '../theme/styles'
 import { onShortcut, takePending } from '../shortcuts/shortcuts'
 import { onUndone, pushUndo } from '../shortcuts/undo'
@@ -33,6 +41,8 @@ type Props = {
   role: Role
   /** הפריסה שמוצגת (DESIGN §7.3). קלאסי: כל הימים ברשימה */
   layout?: StylePreference
+  /** v1.8.0: התזכורות של המשתמש, לייצוא ליומן */
+  reminders?: ReminderPreferences
 }
 
 /** אייקון לכל ארוחה, בטבלת הפסטל */
@@ -54,7 +64,7 @@ type Clearing = { title: string; days: ClearedDays }
 /** כמה זמן מוצג "ביטול" אחרי ניקוי */
 const UNDO_MS = 10_000
 
-export function WeekScreen({ uid, planner, role, layout = 'classic' }: Props) {
+export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }: Props) {
   const canEdit = role !== 'viewer'
   const { weekStartDay } = planner.settings
   const todayDate = today()
@@ -225,6 +235,25 @@ export function WeekScreen({ uid, planner, role, layout = 'classic' }: Props) {
               onClick={() => setCopying({ kind: 'week' })}
             >
               {he.week.copyWeek}
+            </button>
+          )}
+          {days && daysWithMeals(dates).length > 0 && (
+            <button
+              type="button"
+              className="button-secondary small"
+              onClick={() =>
+                downloadWeekIcs({
+                  plannerId: planner.id,
+                  plannerName: planner.name,
+                  days: Object.values(days),
+                  dates,
+                  foods,
+                  mealTypes,
+                  reminders,
+                })
+              }
+            >
+              {he.calendar.export}
             </button>
           )}
           {canEdit && days && daysWithMeals(dates).length > 0 && (
