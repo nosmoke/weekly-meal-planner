@@ -169,7 +169,7 @@ service cloud.firestore {
 
     function validSettings(s) {
       return s is map
-        && s.keys().hasOnly(['weekStartDay', 'snacksEnabled', 'kosherSeparation', 'defaultDiners', 'mealDiners', 'mealTemplates', 'quickDays', 'quickMaxMinutes'])
+        && s.keys().hasOnly(['weekStartDay', 'snacksEnabled', 'kosherSeparation', 'defaultDiners', 'mealDiners', 'mealTemplates', 'quickDays', 'quickMaxMinutes', 'dayCooks'])
         && s.keys().hasAll(['weekStartDay', 'snacksEnabled', 'kosherSeparation', 'defaultDiners'])
         && isIntBetween(s.weekStartDay, 0, 6)
         && s.snacksEnabled is bool
@@ -179,8 +179,26 @@ service cloud.firestore {
         && (!('quickDays' in s) || (s.quickDays is list && s.quickDays.size() <= 7
           && s.quickDays.hasOnly([0, 1, 2, 3, 4, 5, 6])))
         && (!('quickMaxMinutes' in s) || isIntBetween(s.quickMaxMinutes, 5, 240))
+        && (!('dayCooks' in s) || validDayCooks(s.dayCooks))
         && (!('mealDiners' in s) || validMealDiners(s.mealDiners))
         && (!('mealTemplates' in s) || validTemplates(s.mealTemplates));
+    }
+
+    // v1.10.0: מי מבשל בכל יום בשבוע: מפתח '0' עד '6', ערך uid
+    function validCookIfPresent(d, key) {
+      return !(key in d) || isShortString(d[key], 128);
+    }
+
+    function validDayCooks(d) {
+      return d is map
+        && d.keys().hasOnly(['0', '1', '2', '3', '4', '5', '6'])
+        && validCookIfPresent(d, '0')
+        && validCookIfPresent(d, '1')
+        && validCookIfPresent(d, '2')
+        && validCookIfPresent(d, '3')
+        && validCookIfPresent(d, '4')
+        && validCookIfPresent(d, '5')
+        && validCookIfPresent(d, '6');
     }
 
     // v1.2.0: מספר סועדים ברירת מחדל לכל ארוחה
@@ -274,7 +292,7 @@ service cloud.firestore {
     }
 
     function validFood(f) {
-      return f.keys().hasOnly(['name', 'categories', 'mealTypes', 'kosherType', 'tags', 'favorite', 'archived', 'yieldServings', 'prep', 'recipe', 'external', 'createdAt', 'updatedAt', 'updatedBy'])
+      return f.keys().hasOnly(['name', 'categories', 'mealTypes', 'kosherType', 'tags', 'favorite', 'archived', 'yieldServings', 'prep', 'cooks', 'recipe', 'external', 'createdAt', 'updatedAt', 'updatedBy'])
         && f.keys().hasAll(['name', 'categories', 'mealTypes', 'createdAt', 'updatedAt', 'updatedBy'])
         && isShortString(f.name, 100)
         && f.categories is list && f.categories.size() >= 1 && f.categories.size() <= 7
@@ -287,6 +305,8 @@ service cloud.firestore {
         && (!('archived' in f) || f.archived is bool)
         && (!('yieldServings' in f) || isIntBetween(f.yieldServings, 1, 50))
         && (!('prep' in f) || validPrep(f.prep))
+        // v1.10.0: מי יודע להכין
+        && (!('cooks' in f) || (f.cooks is list && f.cooks.size() <= 30))
         && (!('recipe' in f) || validRecipe(f.recipe))
         && (!('external' in f) || validExternal(f.external))
         && f.updatedBy == request.auth.uid
@@ -297,13 +317,15 @@ service cloud.firestore {
 
     function validMeal(m) {
       return m is map
-        && m.keys().hasOnly(['items', 'diners', 'note', 'source', 'serveTime', 'skipped'])
+        && m.keys().hasOnly(['items', 'diners', 'note', 'source', 'serveTime', 'skipped', 'cook'])
         && m.keys().hasAll(['items', 'diners', 'source'])
         && m.items is list && m.items.size() <= 30
         && isIntBetween(m.diners, 1, 30)
         && m.source in ['manual', 'recommended']
         && (!('note' in m) || (m.note is string && m.note.size() <= 200))
         && (!('serveTime' in m) || (m.serveTime is string && m.serveTime.matches('^[0-2][0-9]:[0-5][0-9]$')))
+        // v1.10.0: מי מבשל
+        && (!('cook' in m) || isShortString(m.cook, 128))
         // v1.2.0: ארוחה לא רלוונטית, בלי פריטים
         && (!('skipped' in m) || (m.skipped == true && m.items.size() == 0));
     }

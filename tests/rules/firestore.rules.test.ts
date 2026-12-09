@@ -351,6 +351,19 @@ describe('planners: update and delete', () => {
     await assertFails(save({ quickMaxMinutes: 1000 }))
   })
 
+  it('validates the cook of each weekday (v1.10.0)', async () => {
+    const save = (extra: object) =>
+      updateDoc(doc(as(env, bob), 'planners', 'p1'), {
+        settings: { ...settings, ...extra },
+        updatedAt: serverTimestamp(),
+      })
+    await assertSucceeds(save({ dayCooks: { '0': 'alice', '3': 'bob' } }))
+    await assertFails(save({ dayCooks: { '7': 'alice' } }))
+    await assertFails(save({ dayCooks: { '1': '' } }))
+    await assertFails(save({ dayCooks: { '1': 5 } }))
+    await assertFails(save({ dayCooks: ['alice'] }))
+  })
+
   it('lets the owner and editors change the name and settings', async () => {
     await assertSucceeds(updateDoc(doc(as(env, alice), 'planners', 'p1'), rename('א')))
     await assertSucceeds(
@@ -498,6 +511,24 @@ describe('planner subcollections', () => {
     await bad({ recipe: { kind: 'note', note: 'x', extra: 1 } })
     await bad({ external: { source: 'other', id: 'A1' } })
     await bad({ external: { source: 'paprika', id: 'A1', url: 'data:text/html,x' } })
+  })
+
+  it('validates who can cook a food and who cooks a meal (v1.10.0)', async () => {
+    const db = as(env, bob)
+    const foodRef = doc(db, 'planners/p1/foods/f3')
+    await assertSucceeds(setDoc(foodRef, { ...food(bob.uid), cooks: ['alice', 'bob'] }))
+    await assertFails(setDoc(foodRef, { ...food(bob.uid), cooks: 'alice' }))
+    await assertFails(
+      setDoc(foodRef, { ...food(bob.uid), cooks: Array.from({ length: 31 }, (_, i) => `u${i}`) }),
+    )
+    const dayRef = doc(db, 'planners/p1/days/2026-12-08')
+    const meal = (extra: object) => ({
+      ...day(bob.uid),
+      meals: { dinner: { items: [], diners: 2, source: 'manual', ...extra } },
+    })
+    await assertSucceeds(setDoc(dayRef, meal({ cook: 'alice' })))
+    await assertFails(setDoc(dayRef, meal({ cook: '' })))
+    await assertFails(setDoc(dayRef, meal({ cook: 'x'.repeat(129) })))
   })
 
   it('validates the preparation times (v1.7.0)', async () => {

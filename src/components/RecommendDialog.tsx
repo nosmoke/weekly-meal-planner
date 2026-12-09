@@ -12,7 +12,13 @@ import {
 } from '../data/types'
 import { he } from '../i18n/he'
 import { loadUsage } from '../recommend/history'
-import { recommendMany, targetKey, type PlanTarget, type Usage } from '../recommend/recommend'
+import {
+  recommendMany,
+  targetKey,
+  templateFor,
+  type PlanTarget,
+  type Usage,
+} from '../recommend/recommend'
 import type { ISODate } from '../week/dates'
 import { formatDayTitle, formatShort, weekdayName } from '../week/format'
 import { Modal } from './Modal'
@@ -20,6 +26,8 @@ import { writeOrQueue } from '../net/offline'
 import { pushUndo, snapshotOf } from '../shortcuts/undo'
 import { leftoversFor } from '../week/leftovers'
 import { quickLimit } from '../prep/prep'
+import { cookFor } from '../cooks/cooks'
+import { neededCategories } from '../search/foodSearch'
 
 type Props = {
   plannerId: string
@@ -33,6 +41,8 @@ type Props = {
   /** הימים הטעונים, לחישוב שאריות (DESIGN §5.4) */
   days: Day[]
   settings: PlannerSettings
+  /** v1.10.0: חברי הלוח, לשם המבשל */
+  cooks?: { uid: string; name: string }[]
   onClose: () => void
 }
 
@@ -60,6 +70,7 @@ export function RecommendDialog({
   foods,
   days,
   settings,
+  cooks = [],
   onClose,
 }: Props) {
   const [usage, setUsage] = useState<Usage>()
@@ -71,6 +82,10 @@ export function RecommendDialog({
   const [step, setStep] = useState<'setup' | 'draft'>('setup')
   const targetsKey = targets.map(targetKey).join(',')
 
+  // v1.10.0: מי מבשל: מה שנקבע בארוחה, ואם לא, לפי היום (DESIGN §5.8)
+  const entryOf = (t: PlanTarget) => days.find((d) => d.date === t.date)?.meals[t.mealType]
+  const cookOf = (t: PlanTarget) => cookFor(t.date, entryOf(t), settings)
+  const nameOf = (id: string) => cooks.find((c) => c.uid === id)?.name ?? '?'
   const dinersOf = (t: PlanTarget) => dinersCount(diners[targetKey(t)])
   const dinersValid = targets.every((t) => dinersOf(t) !== undefined)
   const active = targets.filter((t) => (dinersOf(t) ?? 0) > 0)
@@ -94,6 +109,7 @@ export function RecommendDialog({
             days.find((d) => d.date === t.date),
             settings,
           ),
+        cookFor: cookOf,
       }),
     })
 
@@ -132,6 +148,7 @@ export function RecommendDialog({
             items: plan.get(targetKey(t))!,
             diners: dinersOf(t)!,
             source: 'recommended' as const,
+            ...(entryOf(t)?.cook ? { cook: entryOf(t)!.cook } : {}),
           },
         })),
         // ארוחות שסומנו כלא רלוונטיות נשמרות ככאלה
@@ -312,6 +329,12 @@ export function RecommendDialog({
                     .map((t) => {
                       const items = plan.get(targetKey(t)) ?? []
                       const n = dinersOf(t) ?? 0
+                      const cook = cookOf(t)
+                      const gap =
+                        n > 0 &&
+                        cook !== undefined &&
+                        neededCategories(templateFor(settings.mealTemplates, t.mealType), items)
+                          .length > 0
                       return (
                         <div key={t.mealType} style={{ display: 'contents' }}>
                           <dt>{he.mealTypes[t.mealType]}</dt>
@@ -329,8 +352,13 @@ export function RecommendDialog({
                                   <span className="tag">{he.week.dinersBadge(n)}</span>
                                 )}
                               </>
-                            ) : (
+                            ) : cook ? null : (
                               <span className="muted">{he.recommend.noMatch}</span>
+                            )}
+                            {gap && (
+                              <span className="muted small block">
+                                {he.cooks.gap(nameOf(cook))}
+                              </span>
                             )}
                           </dd>
                         </div>

@@ -347,3 +347,43 @@ describe('leftovers and quick days in a weekly plan (v1.7.0)', () => {
     expect(slow.get('2026-12-06:dinner')![0].foodId).toBe('roast')
   })
 })
+
+describe('cook (v1.10.0)', () => {
+  const foods = [
+    food('dana-chicken', 'עוף של דנה', { cooks: ['dana'] }),
+    food('yossi-beef', 'בקר של יוסי', { cooks: ['yossi'] }),
+    food('rice', 'אורז', { categories: ['carb'] }),
+  ]
+  const template = [{ categories: ['protein' as const] }, { categories: ['carb' as const] }]
+
+  it('picks only foods the cook knows, and foods anyone can make', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const items = recommendMeal(input({ foods, template, cook: 'dana', rng: seededRng(seed) }))
+      expect(items.map((i) => i.foodId).sort()).toEqual(['dana-chicken', 'rice'])
+    }
+  })
+
+  it('leaves a slot empty when the cook knows nothing that fits', () => {
+    const items = recommendMeal(input({ foods, template, cook: 'noa' }))
+    expect(items.map((i) => i.foodId)).toEqual(['rice'])
+  })
+
+  it('uses the cook of each target in a multi-meal plan', () => {
+    const plan = recommendMany(
+      [
+        { date: '2026-12-08', mealType: 'dinner' },
+        { date: '2026-12-09', mealType: 'dinner' },
+      ],
+      {
+        foods,
+        usage: new Map(),
+        kosherSeparation: false,
+        rng: seededRng(3),
+        templates: { dinner: template },
+        cookFor: (t) => (t.date === '2026-12-08' ? 'dana' : 'yossi'),
+      },
+    )
+    expect(plan.get('2026-12-08:dinner')?.[0].foodId).toBe('dana-chicken')
+    expect(plan.get('2026-12-09:dinner')?.[0].foodId).toBe('yossi-beef')
+  })
+})

@@ -40,6 +40,9 @@ type Props = {
   days: Day[]
   /** v1.7.0: יום עם מעט זמן: ההמלצה בוחרת מאכלים עד כמה דקות */
   quickMinutes?: number
+  /** v1.10.0: חברי הלוח, לבחירת מבשל, והמבשל הקבוע של היום (DESIGN §5.8) */
+  cooks?: { uid: string; name: string }[]
+  dayCook?: string
   onClose: () => void
 }
 
@@ -58,6 +61,8 @@ export function MealEditor({
   kosherSeparation,
   days,
   quickMinutes,
+  cooks = [],
+  dayCook,
   onClose,
 }: Props) {
   const [items, setItems] = useState<MealItem[]>(() => withCurrentFood(entry?.items ?? [], foods))
@@ -75,6 +80,11 @@ export function MealEditor({
   const [recommending, setRecommending] = useState(false)
   const [recommended, setRecommended] = useState(false)
   const [noMatch, setNoMatch] = useState(false)
+  // מי מבשל: ריק = לפי היום
+  const [cook, setCook] = useState(entry?.cook ?? '')
+  const [cookGap, setCookGap] = useState(false)
+  const activeCook = cook || dayCook
+  const nameOf = (id: string) => cooks.find((c) => c.uid === id)?.name ?? '?'
 
   // חיפוש חכם (DESIGN §5.7, v1.9.0)
   const [chip, setChip] = useState<Category>()
@@ -256,9 +266,13 @@ export function MealEditor({
         leftovers: leftoversFor({ date, mealType }, days, foods, keep),
         diners: dinersValid ? dinersNumber : defaultDiners,
         maxMinutes: quickMinutes,
+        cook: activeCook,
       })
       setItems(next)
-      setNoMatch(next.length === keep.length)
+      setNoMatch(next.length === keep.length && !activeCook)
+      setCookGap(
+        Boolean(activeCook) && neededCategories(templateFor(templates, mealType), next).length > 0,
+      )
       setRecommended(true)
     } catch (error) {
       console.error(error)
@@ -298,7 +312,7 @@ export function MealEditor({
       return
     }
     if (!dinersValid) return
-    if (items.length === 0 && !trimmedNote) {
+    if (items.length === 0 && !trimmedNote && !cook) {
       // ארוחה ריקה: מוחקים אם הייתה, אחרת אין מה לשמור
       if (entry) void persist(null)
       else onClose()
@@ -320,6 +334,7 @@ export function MealEditor({
       source: recommended ? 'recommended' : (entry?.source ?? 'manual'),
       ...(trimmedNote ? { note: trimmedNote } : {}),
       ...(serveTime && serveTime !== DEFAULT_SERVE_TIMES[mealType] ? { serveTime } : {}),
+      ...(cook ? { cook } : {}),
     })
   }
 
@@ -389,6 +404,9 @@ export function MealEditor({
                   </button>
                 </div>
                 {noMatch && <p className="muted small">{he.mealEditor.noMatch}</p>}
+                {cookGap && activeCook && (
+                  <p className="muted small">{he.cooks.gap(nameOf(activeCook))}</p>
+                )}
                 {items.length === 0 ? (
                   <p className="muted small">{he.mealEditor.noItems}</p>
                 ) : (
@@ -607,6 +625,28 @@ export function MealEditor({
                 )}
               </label>
             </>
+          )}
+
+          {!skipped && (cooks.length > 1 || cook) && (
+            <label className="field">
+              <span>{he.cooks.mealCook}</span>
+              <select
+                value={cook}
+                onChange={(e) => {
+                  setCook(e.target.value)
+                  setCookGap(false)
+                }}
+              >
+                <option value="">
+                  {dayCook ? he.cooks.byDay(nameOf(dayCook)) : he.cooks.nobody}
+                </option>
+                {cooks.map((c) => (
+                  <option key={c.uid} value={c.uid}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
 
           {!skipped && (

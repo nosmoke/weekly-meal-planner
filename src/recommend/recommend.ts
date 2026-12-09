@@ -11,6 +11,7 @@ import type {
 import { addDays, daysBetween, type ISODate } from '../week/dates'
 import { LEFTOVER_DAYS, defaultServings, leftoverItem, type Leftover } from '../week/leftovers'
 import { isQuick } from '../prep/prep'
+import { canCook } from '../cooks/cooks'
 import { MEAL_TYPES } from '../data/types'
 
 /**
@@ -138,6 +139,8 @@ export type RecommendInput = {
   diners?: number
   /** v1.7.0: יום עם מעט זמן. מעדיפים מאכלים שמוכנים עד כמה דקות (DESIGN §5.5) */
   maxMinutes?: number
+  /** v1.10.0: מי מבשל. רק מאכלים שהוא יודע להכין (DESIGN §5.8) */
+  cook?: string
 }
 
 /** המלצה לארוחה אחת. מחזירה את הפריטים הנעולים ואחריהם את מה שנבחר. */
@@ -181,6 +184,7 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
         !f.archived &&
         !chosenIds.has(f.id) &&
         f.mealTypes.includes(mealType) &&
+        canCook(f, input.cook) &&
         f.categories.some((c: Category) => slot.categories.includes(c)) &&
         !(kosherSeparation && clashes(kosherOf(f), kosher)),
     )
@@ -221,6 +225,8 @@ export function recommendMany(
     dinersFor?: (target: PlanTarget) => number
     /** v1.7.0: הגבול לארוחה ביום עם מעט זמן, או undefined */
     maxMinutesFor?: (target: PlanTarget) => number | undefined
+    /** v1.10.0: מי מבשל בכל ארוחה */
+    cookFor?: (target: PlanTarget) => string | undefined
   },
 ): Map<string, MealItem[]> {
   const usage: Usage = new Map([...base.usage].map(([k, v]) => [k, [...v]]))
@@ -255,6 +261,7 @@ export function recommendMany(
       leftovers,
       diners: base.dinersFor?.({ date, mealType }) ?? base.diners,
       maxMinutes: base.maxMinutesFor?.({ date, mealType }),
+      cook: base.cookFor?.({ date, mealType }),
     })
     const diners = base.dinersFor?.({ date, mealType }) ?? base.diners ?? 0
     for (const item of items) {
