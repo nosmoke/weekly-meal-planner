@@ -156,6 +156,45 @@ describe('users/{uid}', () => {
     await assertFails(save({ leadMinutes: 10, eveningTime: '21:00', extra: 1 }))
   })
 
+  it('validates the phone and email notification preferences (v2.0.0)', async () => {
+    const db = as(env, alice)
+    const ref = doc(db, 'users', alice.uid)
+    await setDoc(ref, profile(alice))
+    const save = (n: unknown) => updateDoc(ref, { 'preferences.notifications': n })
+    await assertSucceeds(save({ push: true, email: false, timeZone: 'Asia/Jerusalem' }))
+    await assertSucceeds(
+      save({
+        push: false,
+        email: true,
+        weekPlan: true,
+        timeZone: 'America/Argentina/Buenos_Aires',
+      }),
+    )
+    await assertSucceeds(save({ push: false, email: true, timeZone: 'UTC' }))
+    await assertFails(save({ push: 'yes', email: false, timeZone: 'UTC' }))
+    await assertFails(save({ push: true, email: false }))
+    await assertFails(save({ push: true, email: false, timeZone: '<script>' }))
+    await assertFails(save({ push: true, email: false, timeZone: 'UTC', sms: true }))
+  })
+
+  it('keeps push tokens private to their user, and the notification log to the server (v2.0.0)', async () => {
+    const token = 'fcm:abc-123_XYZ'
+    const ref = (user: typeof alice) => doc(as(env, user), 'users', alice.uid, 'pushTokens', token)
+    const data = { token, userAgent: 'iPhone', updatedAt: serverTimestamp() }
+    await assertSucceeds(setDoc(ref(alice), data))
+    await assertSucceeds(getDoc(ref(alice)))
+    await assertSucceeds(getDocs(collection(as(env, alice), 'users', alice.uid, 'pushTokens')))
+    await assertFails(getDoc(ref(bob)))
+    await assertFails(setDoc(ref(bob), data))
+    await assertFails(setDoc(ref(alice), { ...data, token: 'other' }))
+    await assertFails(setDoc(ref(alice), { ...data, extra: 1 }))
+    await assertFails(deleteDoc(ref(bob)))
+    await assertSucceeds(deleteDoc(ref(alice)))
+    const log = doc(as(env, alice), 'notificationLog', 'x')
+    await assertFails(getDoc(log))
+    await assertFails(setDoc(log, { at: serverTimestamp() }))
+  })
+
   it('lets the user choose a background id or none, and nothing else', async () => {
     const db = as(env, alice)
     await setDoc(doc(db, 'users', alice.uid), profile(alice))

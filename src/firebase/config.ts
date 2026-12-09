@@ -18,3 +18,10 @@ export const firebaseConfig: FirebaseOptions = {
  * כל עוד הוא ריק, App Check כבוי.
  */
 export const appCheckSiteKey = '6LdHvUIuAAAAAORlNMW4J-3z9gTnBGCKW1_WJbc5'
+
+/**
+ * v2.0.0: המפתח הציבורי של Web Push (VAPID) להתראות בטלפון (DESIGN §5.9). גם הוא לא סוד.
+ * נוצר בקונסול: Project settings → Cloud Messaging → Web Push certificates.
+ * כל עוד הוא ריק, התראות בטלפון כבויות (המייל עובד בלעדיו).
+ */
+export const webPushVapidKey = ''

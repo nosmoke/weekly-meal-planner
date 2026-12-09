@@ -42,6 +42,8 @@ export default defineConfig(({ command }) => ({
         ],
       },
       workbox: {
+        // v2.0.0: הצגת התראות בטלפון (DESIGN §5.9)
+        importScripts: ['push-sw.js'],
         // הרקעים לא נטענים מראש: רק התמונה שבשימוש נשמרת, כשהיא נטענת
         globPatterns: ['**/*.{js,css,html,svg}', 'icons/*.png'],
         navigateFallback: 'index.html',

@@ -5,7 +5,7 @@ import type { LayoutPreference, StylePreference } from '../theme/styles'
 import type { ThemePreference } from '../theme/theme'
 import { seedFoods } from './foods'
 import { addPlannerToBatch } from './planners'
-import type { ReminderPreferences, UserProfile } from './types'
+import type { NotificationPreferences, ReminderPreferences, UserProfile } from './types'
 
 function userRef(uid: string) {
   return doc(getDb(), 'users', uid)
@@ -90,6 +90,14 @@ export async function saveRemindersToProfile(
   reminders: ReminderPreferences,
 ): Promise<void> {
   await updateDoc(userRef(uid), { 'preferences.reminders': reminders })
+}
+
+/** v2.0.0: התראות בטלפון ובמייל (DESIGN §5.9) */
+export async function saveNotificationsToProfile(
+  uid: string,
+  notifications: NotificationPreferences,
+): Promise<void> {
+  await updateDoc(userRef(uid), { 'preferences.notifications': notifications })
 }
 
 export async function saveDisplayName(uid: string, displayName: string): Promise<void> {

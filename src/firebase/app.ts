@@ -19,13 +19,13 @@ import { appCheckSiteKey, firebaseConfig } from './config'
 export const isFirebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.appId)
 
 /** בפיתוח מקומי: VITE_USE_EMULATORS=true npm run dev, יחד עם npm run emulators. */
-const useEmulators = import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS === 'true'
+export const useEmulators = import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS === 'true'
 
 let app: FirebaseApp | undefined
 let auth: Auth | undefined
 let db: Firestore | undefined
 
-function getApp(): FirebaseApp {
+export function getApp(): FirebaseApp {
   if (!isFirebaseConfigured) throw new Error('Firebase is not configured')
   if (!app) {
     app = initializeApp(
