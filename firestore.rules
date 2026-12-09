@@ -400,10 +400,12 @@ service cloud.firestore {
     }
 
     function validDay(d, date) {
-      return d.keys().hasOnly(['date', 'meals', 'quick', 'updatedAt', 'updatedBy'])
+      return d.keys().hasOnly(['date', 'meals', 'quick', 'locked', 'updatedAt', 'updatedBy'])
         && d.date == date
         // v1.7.0: יום עם מעט זמן
         && (!('quick' in d) || d.quick == true)
+        // v2.7.0: יום נעול
+        && (!('locked' in d) || d.locked == true)
         && d.meals is map
         && d.meals.keys().hasOnly(['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'])
         && validMealIfPresent(d.meals, 'breakfast')
@@ -590,12 +592,22 @@ service cloud.firestore {
         allow delete: if isOwner(pid);
       }
 
+      // v2.7.0: ביום נעול אי אפשר לשנות את הארוחות או למחוק את היום, עד שפותחים את הנעילה.
+      // פתיחה, נעילה ו"מעט זמן" לא נוגעים בארוחות ולכן מותרים.
+      function dayLocked() {
+        return resource.data.get('locked', false) == true;
+      }
+
       match /days/{date} {
         allow read: if canRead(pid);
-        allow create, update: if canWrite(pid)
+        allow create: if canWrite(pid)
           && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
           && validDay(request.resource.data, date);
-        allow delete: if canWrite(pid);
+        allow update: if canWrite(pid)
+          && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && validDay(request.resource.data, date)
+          && (!dayLocked() || request.resource.data.meals == resource.data.meals);
+        allow delete: if canWrite(pid) && !dayLocked();
       }
     }
   }

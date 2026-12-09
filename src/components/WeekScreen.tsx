@@ -37,7 +37,7 @@ import { writeOrQueue } from '../net/offline'
 import { leftoverRange } from '../week/leftovers'
 import { advanceTasks, formatTime, quickLimit, type AdvanceTask } from '../prep/prep'
 import { DayMenu, type DayAction } from './DayMenu'
-import { setDayQuick } from '../data/days'
+import { setDayQuick, setDaysLocked } from '../data/days'
 import { downloadWeekIcs } from '../calendar/download'
 import type { StylePreference } from '../theme/styles'
 import { onShortcut, takePending } from '../shortcuts/shortcuts'
@@ -121,6 +121,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
     const day = days?.[date]
     const hasMeals = Boolean(day && Object.keys(day.meals).length > 0)
     const fixedQuick = (planner.settings.quickDays ?? []).includes(dayOfWeek(date))
+    const locked = day?.locked === true
     return [
       {
         key: 'quick',
@@ -133,7 +134,16 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
             setDayQuick(planner.id, uid, date, day?.quick !== true, day !== undefined),
           ).catch(console.error),
       },
-      { key: 'recommend', label: he.recommend.day, onSelect: () => openRecommend('day', [date]) },
+      // v2.7.0: ביום נעול אין המלצה ואין ניקוי. העתקה ממנו מותרת
+      ...(locked
+        ? []
+        : [
+            {
+              key: 'recommend',
+              label: he.recommend.day,
+              onSelect: () => openRecommend('day', [date]),
+            },
+          ]),
       ...(hasMeals
         ? [
             {
@@ -141,6 +151,21 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
               label: he.week.copyDay,
               onSelect: () => setCopying({ kind: 'day', date }),
             },
+          ]
+        : []),
+      {
+        key: 'lock',
+        label: he.lock.day,
+        checked: locked,
+        disabled: !days,
+        hint: he.lock.dayHint,
+        onSelect: () =>
+          void writeOrQueue(
+            setDaysLocked(planner.id, uid, [{ date, exists: day !== undefined }], !locked),
+          ).catch(console.error),
+      },
+      ...(hasMeals && !locked
+        ? [
             {
               key: 'clear',
               label: he.week.clearDay,
@@ -155,6 +180,20 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
         : []),
     ]
   }
+  // v2.7.0: נעילת יום או שבוע (DESIGN §5.9)
+  const isLocked = (date: ISODate) => days?.[date]?.locked === true
+  const weekLocked = dates.every(isLocked)
+  const toggleWeekLock = () =>
+    void writeOrQueue(
+      setDaysLocked(
+        planner.id,
+        uid,
+        dates
+          .filter((date) => isLocked(date) === weekLocked)
+          .map((date) => ({ date, exists: days?.[date] !== undefined })),
+        !weekLocked,
+      ),
+    ).catch(console.error)
   const [cookFilter, setCookFilter] = useState('')
   const nameOf = (id: string) => cooks.find((c) => c.id === id)?.name ?? '?'
   const cookOf = (date: ISODate, mealType: MealType, entry: MealEntry | undefined) =>
@@ -177,15 +216,17 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
     setRecommending({
       kind,
       dates: forDates,
-      targets: forDates.flatMap((date) =>
-        mealTypes
-          .filter((mealType) => {
-            // ארוחה ריקה, או שנקבע לה רק מי מבשל
-            const entry = days?.[date]?.meals[mealType]
-            return !entry || (!entry.skipped && entry.items.length === 0 && !entry.note)
-          })
-          .map((mealType) => ({ date, mealType })),
-      ),
+      targets: forDates
+        .filter((date) => !isLocked(date))
+        .flatMap((date) =>
+          mealTypes
+            .filter((mealType) => {
+              // ארוחה ריקה, או שנקבע לה רק מי מבשל
+              const entry = days?.[date]?.meals[mealType]
+              return !entry || (!entry.skipped && entry.items.length === 0 && !entry.note)
+            })
+            .map((mealType) => ({ date, mealType })),
+        ),
     })
 
   useEffect(() => {
@@ -224,6 +265,9 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
     forDates
       .filter((date) => Object.keys(days?.[date]?.meals ?? {}).length > 0)
       .map((date) => ({ to: date, meals: days![date].meals }))
+  /** v2.7.0: ניקוי השבוע מדלג על ימים נעולים */
+  const clearableDays = (forDates: ISODate[]) =>
+    daysWithMeals(forDates.filter((date) => !isLocked(date)))
 
   const handleUndo = async () => {
     if (!undo) return
@@ -261,7 +305,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
   if (wantsRecommend && days) {
     // בזמן רינדור, ולא באפקט: מצב שנגזר ממצב אחר
     setWantsRecommend(false)
-    if (canEdit && !recommending) openRecommend('week', dates)
+    if (canEdit && !recommending && !weekLocked) openRecommend('week', dates)
   }
 
   return (
@@ -300,7 +344,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
               {he.week.thisWeek}
             </button>
           )}
-          {canEdit && days && (
+          {canEdit && days && !weekLocked && (
             <button
               type="button"
               className="button-secondary small recommend-week"
@@ -331,6 +375,16 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
               {he.week.copyWeek}
             </button>
           )}
+          {canEdit && days && (
+            <button
+              type="button"
+              className="button-secondary small lock-week"
+              aria-pressed={weekLocked}
+              onClick={toggleWeekLock}
+            >
+              {weekLocked ? he.lock.unlockWeek : he.lock.week}
+            </button>
+          )}
           {days && daysWithMeals(dates).length > 0 && (
             <button
               type="button"
@@ -350,14 +404,14 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
               {he.calendar.export}
             </button>
           )}
-          {canEdit && days && daysWithMeals(dates).length > 0 && (
+          {canEdit && days && clearableDays(dates).length > 0 && (
             <button
               type="button"
               className="button-secondary small"
               onClick={() =>
                 setClearing({
                   title: he.clear.weekTitle(formatDayMonth(start), formatDayMonth(end)),
-                  days: daysWithMeals(dates),
+                  days: clearableDays(dates),
                 })
               }
             >
@@ -383,7 +437,8 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
         </div>
       )}
 
-      {canEdit && days && daysWithMeals(dates).length === 0 && (
+      {canEdit && days && weekLocked && <p className="notice-inline">{he.lock.weekLocked}</p>}
+      {canEdit && days && !weekLocked && daysWithMeals(dates).length === 0 && (
         <p className="notice-inline">{he.week.emptyWeekHint}</p>
       )}
       {!canEdit && <p className="notice-inline">{he.week.viewerNotice}</p>}
@@ -458,6 +513,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
           {dates.map((date) => {
             const day = days[date]
             const isToday = date === todayDate
+            const canChange = canEdit && day?.locked !== true
             return (
               <li
                 key={date}
@@ -465,6 +521,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                 className={[
                   'day card',
                   isToday ? 'today' : '',
+                  day?.locked ? 'locked' : '',
                   focused && date === focusDate ? 'selected' : '',
                 ].join(' ')}
               >
@@ -483,6 +540,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                   {quickLimit(date, day, planner.settings) !== undefined && (
                     <span className="badge quick-badge">{he.quick.badge}</span>
                   )}
+                  {day?.locked && <span className="badge lock-badge">{he.lock.badge}</span>}
                   {(tasksByDate.get(date) ?? []).length > 0 && (
                     <ul className="advance-tasks" aria-label={he.schedule.aheadTitle}>
                       {tasksByDate.get(date)!.map((t, k) => (
@@ -536,7 +594,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                               ))}
                             </span>
                           ) : !entry?.note ? (
-                            <span className="muted">{canEdit ? he.week.add : he.week.empty}</span>
+                            <span className="muted">{canChange ? he.week.add : he.week.empty}</span>
                           ) : null}
                           {entry?.note && <span className="meal-note">{entry.note}</span>}
                         </span>
@@ -595,6 +653,9 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                   {quickLimit(date, days[date], planner.settings) !== undefined && (
                     <span className="badge quick-badge lane-quick">{he.quick.badge}</span>
                   )}
+                  {days[date]?.locked && (
+                    <span className="badge lock-badge lane-lock">{he.lock.badge}</span>
+                  )}
                 </>
               )
               return (
@@ -628,6 +689,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                 const items = entry && !entry.skipped ? withCurrentFood(entry.items, foods) : []
                 const filled = items.length > 0 || Boolean(entry?.note) || Boolean(entry?.skipped)
                 const label = `${he.mealTypes[mealType]}, ${formatDayTitle(date)}`
+                const locked = days[date]?.locked === true
                 const body = filled ? (
                   <>
                     <span className="visually-hidden">{label}: </span>
@@ -642,9 +704,9 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                   </>
                 ) : (
                   <>
-                    <span aria-hidden="true">+</span>
+                    {!locked && <span aria-hidden="true">+</span>}
                     <span className="visually-hidden">
-                      {canEdit ? he.week.add : he.week.empty}: {label}
+                      {canEdit && !locked ? he.week.add : he.week.empty}: {label}
                     </span>
                   </>
                 )
@@ -653,6 +715,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                   filled ? 'filled' : 'empty',
                   date === todayDate ? 'today' : '',
                   otherCook(date, mealType, entry) ? 'other-cook' : '',
+                  locked ? 'locked' : '',
                 ].join(' ')
                 return canEdit ? (
                   <button
@@ -674,7 +737,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
         </div>
       )}
 
-      {canEdit && days && focused && (
+      {canEdit && days && focused && !weekLocked && (
         <button type="button" className="week-fab" onClick={() => openRecommend('week', dates)}>
           <span aria-hidden="true">✦</span>
           <span className="week-fab-label">{he.recommend.week}</span>
@@ -697,6 +760,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
           defaultCook={canonicalOrUndefined(
             defaultCook(planner.settings, dayOfWeek(editing.date), editing.mealType),
           )}
+          readOnly={isLocked(editing.date)}
           onClose={() => setEditing(undefined)}
         />
       )}

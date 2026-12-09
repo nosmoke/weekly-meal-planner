@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { copyDays } from '../data/days'
+import { copyDays, loadDays } from '../data/days'
 import type { Day, WeekDay } from '../data/types'
 import { he } from '../i18n/he'
 import { addDays, isISODate, startOfWeek, type ISODate } from '../week/dates'
@@ -28,10 +28,16 @@ type Props =
       onClose: () => void
     }
 
+function doneMessage(skipped: number): string {
+  return skipped > 0 ? he.copy.doneSkipped(skipped) : he.copy.done
+}
+
 export function CopyDialog(props: Props) {
   const { kind, plannerId, uid, from, onClose } = props
   const [target, setTarget] = useState(addDays(from, kind === 'week' ? 7 : 1))
   const [status, setStatus] = useState<'idle' | 'copying' | 'done' | 'error'>('idle')
+  // v2.7.0: ימים נעולים ביעד לא מקבלים העתקה
+  const [skipped, setSkipped] = useState(0)
 
   const validDate = isISODate(target)
   const targetStart =
@@ -43,10 +49,18 @@ export function CopyDialog(props: Props) {
     if (!canCopy) return
     setStatus('copying')
     try {
-      const copies =
+      const planned =
         props.kind === 'week'
           ? planWeekCopy(from, targetStart, props.days)
           : [{ meals: props.meals, to: targetStart }]
+      const targets = planned.map((c) => c.to).sort()
+      const existing =
+        targets.length > 0
+          ? await loadDays(plannerId, targets[0], targets[targets.length - 1]).catch(() => [])
+          : []
+      const locked = new Set(existing.filter((d) => d.locked).map((d) => d.date))
+      const copies = planned.filter((c) => !locked.has(c.to))
+      setSkipped(planned.length - copies.length)
       // מה שהיה ביעד, לביטול. בלי רשת ממשיכים בלי אפשרות ביטול
       const before = await loadSnapshot(
         plannerId,
@@ -90,7 +104,7 @@ export function CopyDialog(props: Props) {
       }
     >
       {status === 'done' ? (
-        <p className="success">{he.copy.done}</p>
+        <p className="success">{doneMessage(skipped)}</p>
       ) : (
         <div className="form">
           <label className="field">
