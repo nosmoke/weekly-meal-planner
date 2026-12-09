@@ -181,6 +181,22 @@ describe('planners: create', () => {
     )
     await assertFails(addDoc(collection(db, 'planners'), { ...newPlanner(alice), extra: true }))
   })
+
+  it('validates diners per meal', async () => {
+    const db = as(env, alice)
+    const withDiners = (mealDiners: unknown) =>
+      addDoc(collection(db, 'planners'), {
+        ...newPlanner(alice),
+        settings: { ...settings, mealDiners },
+      })
+    await assertSucceeds(withDiners({ lunch: 2, dinner: 3 }))
+    await assertSucceeds(withDiners({}))
+    await assertFails(withDiners({ brunch: 2 }))
+    await assertFails(withDiners({ lunch: 0 }))
+    await assertFails(withDiners({ dinner: 31 }))
+    await assertFails(withDiners({ dinner: '3' }))
+    await assertFails(withDiners([2, 3]))
+  })
 })
 
 describe('planners: read', () => {
@@ -389,6 +405,21 @@ describe('planner subcollections', () => {
     )
     await assertFails(setDoc(ref, { ...day(bob.uid), meals: { lunch: { ...meal, extra: 1 } } }))
     await assertFails(setDoc(ref, { ...day(bob.uid), extra: 1 }))
+  })
+
+  it('allows marking a meal as not relevant, only without items', async () => {
+    const ref = doc(as(env, bob), 'planners/p1/days/2026-12-08')
+    const skipped = { items: [], diners: 2, source: 'manual', skipped: true }
+    await assertSucceeds(setDoc(ref, { ...day(bob.uid), meals: { lunch: skipped } }))
+    await assertFails(
+      setDoc(ref, {
+        ...day(bob.uid),
+        meals: { lunch: { ...skipped, items: [{ name: 'אורז', categories: ['carb'] }] } },
+      }),
+    )
+    await assertFails(
+      setDoc(ref, { ...day(bob.uid), meals: { lunch: { ...skipped, skipped: false } } }),
+    )
   })
 
   it('requires the day id to match its date', async () => {

@@ -17,6 +17,14 @@ export const BACKGROUNDS: readonly Background[] = [
     id: 'dogs',
     variants: ['portrait-light', 'portrait-dark', 'landscape-light', 'landscape-dark'],
   },
+  {
+    id: 'happy-vegetables',
+    variants: ['portrait-light', 'portrait-dark', 'landscape-light', 'landscape-dark'],
+  },
+  {
+    id: 'kitchen-tools',
+    variants: ['portrait-light', 'portrait-dark', 'landscape-light', 'landscape-dark'],
+  },
 ]
 
 /** 'none' או מזהה של רקע */

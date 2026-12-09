@@ -252,3 +252,29 @@ describe('leftovers in recommendations', () => {
     expect(second[0]).toMatchObject({ leftoverFrom: '2026-12-07', servings: 1 })
   })
 })
+
+describe('servings in recommendations', () => {
+  it('fills servings from the diners of each meal, or what the food yields', () => {
+    const targets = [
+      { date: '2026-12-06', mealType: 'lunch' as const },
+      { date: '2026-12-06', mealType: 'dinner' as const },
+    ]
+    const foods = FOODS.map((f, i) => (i === 0 ? { ...f, yieldServings: 8 } : f))
+    const plan = recommendMany(targets, {
+      foods,
+      usage: new Map(),
+      kosherSeparation: false,
+      rng: seededRng(2),
+      templates: undefined,
+      diners: 2,
+      dinersFor: (t) => (t.mealType === 'lunch' ? 2 : 3),
+    })
+    for (const t of targets) {
+      const diners = t.mealType === 'lunch' ? 2 : 3
+      for (const item of plan.get(targetKey(t))!) {
+        const food = foods.find((f) => f.id === item.foodId)
+        expect(item.servings).toBe(food?.yieldServings ?? diners)
+      }
+    }
+  })
+})

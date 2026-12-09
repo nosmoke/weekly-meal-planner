@@ -17,7 +17,7 @@ import { formatDayTitle } from '../week/format'
 import { suggestFoods, withCurrentFood } from '../week/meals'
 import { Modal } from './Modal'
 import { writeOrQueue } from '../net/offline'
-import { leftoverItem, leftoversFor } from '../week/leftovers'
+import { defaultServings, leftoverItem, leftoversFor, plannedServings } from '../week/leftovers'
 import { weekdayName } from '../week/format'
 
 type Props = {
@@ -53,6 +53,7 @@ export function MealEditor({
 }: Props) {
   const [items, setItems] = useState<MealItem[]>(() => withCurrentFood(entry?.items ?? [], foods))
   const [diners, setDiners] = useState(String(entry?.diners ?? defaultDiners))
+  const [skipped, setSkipped] = useState(Boolean(entry?.skipped))
   const [note, setNote] = useState(entry?.note ?? '')
   const [search, setSearch] = useState('')
   const [busy, setBusy] = useState(false)
@@ -73,6 +74,7 @@ export function MealEditor({
     () => leftoversFor({ date, mealType }, days, foods, items),
     [date, mealType, days, foods, items],
   )
+  const foodById = useMemo(() => new Map(foods.map((f) => [f.id, f])), [foods])
   const kosherClash = useMemo(() => {
     if (!kosherSeparation) return false
     const byId = new Map(foods.map((f) => [f.id, f]))
@@ -94,12 +96,35 @@ export function MealEditor({
     setSearch('')
   }
 
+  const currentDiners = dinersValid ? dinersNumber : defaultDiners
+
+  // v1.2.0: מנות הן תמיד מספר. ברירת המחדל: כמה שיוצא מהמאכל, אחרת כמספר הסועדים
   const addFood = (food: FoodWithId) =>
-    addItem({ foodId: food.id, name: food.name, categories: food.categories })
+    addItem({
+      foodId: food.id,
+      name: food.name,
+      categories: food.categories,
+      servings: defaultServings(food, currentDiners),
+    })
 
   const addFree = () => {
     if (!trimmedSearch || trimmedSearch.length > 100) return
-    addItem({ name: trimmedSearch, categories: ['other'] })
+    addItem({ name: trimmedSearch, categories: ['other'], servings: currentDiners })
+  }
+
+  // שינוי מספר הסועדים מעדכן פריטים שהמנות שלהם היו כמספר הסועדים הקודם
+  const changeDiners = (value: string) => {
+    const next = Number(value)
+    const prev = currentDiners
+    setDiners(value)
+    if (!Number.isInteger(next) || next < LIMITS.dinersMin || next > LIMITS.dinersMax) return
+    setItems((list) =>
+      list.map((item) =>
+        !item.leftoverFrom && plannedServings(item, foodById.get(item.foodId ?? ''), prev) === prev
+          ? { ...item, servings: next }
+          : item,
+      ),
+    )
   }
 
   const handleSearchKey = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -118,6 +143,19 @@ export function MealEditor({
         return value && Number.isInteger(n) && n >= 1 && n <= 99 ? { ...rest, servings: n } : rest
       }),
     )
+  }
+
+  /** עודף שיישאר, או מחסור שצריך להשלים במאכל אחר */
+  const servingsNote = (item: MealItem): string | undefined => {
+    const n =
+      item.servings ??
+      (item.leftoverFrom
+        ? currentDiners
+        : plannedServings(item, foodById.get(item.foodId ?? ''), currentDiners))
+    if (n < currentDiners) return he.mealEditor.servingsShort(currentDiners - n)
+    if (n > currentDiners && item.foodId && !item.leftoverFrom)
+      return he.mealEditor.servingsExtra(n - currentDiners)
+    return undefined
   }
 
   const itemKey = (item: MealItem) => item.foodId ?? `free:${item.name}`
@@ -175,8 +213,19 @@ export function MealEditor({
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
-    if (!dinersValid) return
     const trimmedNote = note.trim().slice(0, NOTE_MAX)
+    if (skipped) {
+      // ארוחה לא רלוונטית: בלי פריטים, ולא מקבלת המלצה
+      void persist({
+        items: [],
+        diners: currentDiners,
+        source: 'manual',
+        skipped: true,
+        ...(trimmedNote ? { note: trimmedNote } : {}),
+      })
+      return
+    }
+    if (!dinersValid) return
     if (items.length === 0 && !trimmedNote) {
       // ארוחה ריקה: מוחקים אם הייתה, אחרת אין מה לשמור
       if (entry) void persist(null)
@@ -184,7 +233,17 @@ export function MealEditor({
       return
     }
     void persist({
-      items,
+      // ארוחות ישנות: ממלאים את המנות שחסרות, כדי שתמיד יהיה מספר
+      items: items.map((item) =>
+        item.servings
+          ? item
+          : {
+              ...item,
+              servings: item.leftoverFrom
+                ? dinersNumber
+                : plannedServings(item, foodById.get(item.foodId ?? ''), dinersNumber),
+            },
+      ),
       diners: dinersNumber,
       source: recommended ? 'recommended' : (entry?.source ?? 'manual'),
       ...(trimmedNote ? { note: trimmedNote } : {}),
@@ -204,7 +263,7 @@ export function MealEditor({
             type="submit"
             form="meal-editor"
             className="button-primary"
-            disabled={busy || !dinersValid}
+            disabled={busy || (!skipped && !dinersValid)}
           >
             {busy ? he.mealEditor.saving : he.mealEditor.save}
           </button>
@@ -226,154 +285,181 @@ export function MealEditor({
     >
       <form id="meal-editor" className="form" onSubmit={handleSubmit}>
         <fieldset disabled={busy}>
-          <div className="field">
-            <div className="field-title-row">
-              <span>{he.mealEditor.items}</span>
-              <button
-                type="button"
-                className="button-secondary small"
-                disabled={recommending}
-                onClick={recommend}
-              >
-                {recommending
-                  ? he.mealEditor.recommending
-                  : items.length === 0
-                    ? he.mealEditor.recommend
-                    : he.mealEditor.reroll}
-              </button>
-            </div>
-            {noMatch && <p className="muted small">{he.mealEditor.noMatch}</p>}
-            {items.length === 0 ? (
-              <p className="muted small">{he.mealEditor.noItems}</p>
-            ) : (
-              <ul className="meal-items">
-                {items.map((item, index) => (
-                  <li key={`${item.foodId ?? item.name}-${index}`}>
-                    <span className="meal-item-name">
-                      {item.name}
-                      {!item.foodId && <span className="tag">{he.mealEditor.freeItem}</span>}
-                      {item.leftoverFrom && (
-                        <span className="tag">{he.mealEditor.leftoverTag}</span>
-                      )}
-                    </span>
-                    <label className="servings">
-                      <span className="visually-hidden">{he.mealEditor.servings}</span>
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        min={1}
-                        max={99}
-                        placeholder={he.mealEditor.servings}
-                        title={he.mealEditor.servingsHint}
-                        value={item.servings ?? ''}
-                        onChange={(e) => setServings(index, e.target.value)}
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      className={
-                        locked.has(itemKey(item)) ? 'icon-button lock on' : 'icon-button lock'
-                      }
-                      aria-label={he.mealEditor.lock(item.name)}
-                      aria-pressed={locked.has(itemKey(item))}
-                      title={he.mealEditor.lockHint}
-                      onClick={() => toggleLock(item)}
-                    >
-                      {locked.has(itemKey(item)) ? '🔒' : '🔓'}
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-button"
-                      aria-label={he.mealEditor.remove(item.name)}
-                      onClick={() => setItems((list) => list.filter((_, i) => i !== index))}
-                    >
-                      ✕
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className="muted small">{he.mealEditor.servingsHint}</p>
-            {kosherClash && (
-              <p className="warning" role="status">
-                {he.mealEditor.kosherClash}
-              </p>
-            )}
-          </div>
-
-          {leftovers.length > 0 && (
-            <div className="field leftovers">
-              <span>{he.mealEditor.leftoversTitle}</span>
-              <ul className="chip-row">
-                {leftovers.map((l) => (
-                  <li key={`${l.foodId}@${l.from}`}>
-                    <button
-                      type="button"
-                      className="chip"
-                      onClick={() =>
-                        addItem(leftoverItem(l, dinersValid ? dinersNumber : defaultDiners))
-                      }
-                    >
-                      + {he.mealEditor.leftoverOption(l.name, weekdayName(l.from), l.servings)}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <div className="field combobox">
+          <label className="checkbox">
             <input
-              type="search"
-              value={search}
-              placeholder={he.mealEditor.search}
-              aria-label={he.mealEditor.search}
-              data-autofocus
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={handleSearchKey}
+              type="checkbox"
+              checked={skipped}
+              onChange={(e) => setSkipped(e.target.checked)}
             />
-            {trimmedSearch && (
-              <ul className="suggestions" role="listbox">
-                {suggestions.map((food) => (
-                  <li key={food.id}>
-                    <button type="button" onClick={() => addFood(food)}>
-                      {food.favorite && <span aria-hidden>★ </span>}
-                      {food.name}
-                      <span className="muted small">
-                        {' '}
-                        · {food.categories.map((c) => he.categories[c]).join(', ')}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-                {!exactMatch && (
-                  <li>
-                    <button type="button" className="free" onClick={addFree}>
-                      {he.mealEditor.addFree(trimmedSearch)}
-                    </button>
-                  </li>
-                )}
-              </ul>
-            )}
-          </div>
-
-          <label className="field">
-            <span>{he.mealEditor.diners}</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={LIMITS.dinersMin}
-              max={LIMITS.dinersMax}
-              value={diners}
-              onChange={(e) => setDiners(e.target.value)}
-              aria-invalid={!dinersValid}
-            />
-            {!dinersValid && (
-              <small className="error">
-                {he.settings.invalidDiners(LIMITS.dinersMin, LIMITS.dinersMax)}
-              </small>
-            )}
+            <span>
+              {he.mealEditor.skipped}
+              <small className="muted block">{he.mealEditor.skippedHint}</small>
+            </span>
           </label>
+
+          {!skipped && (
+            <>
+              <div className="field">
+                <div className="field-title-row">
+                  <span>{he.mealEditor.items}</span>
+                  <button
+                    type="button"
+                    className="button-secondary small"
+                    disabled={recommending}
+                    onClick={recommend}
+                  >
+                    {recommending
+                      ? he.mealEditor.recommending
+                      : items.length === 0
+                        ? he.mealEditor.recommend
+                        : he.mealEditor.reroll}
+                  </button>
+                </div>
+                {noMatch && <p className="muted small">{he.mealEditor.noMatch}</p>}
+                {items.length === 0 ? (
+                  <p className="muted small">{he.mealEditor.noItems}</p>
+                ) : (
+                  <ul className="meal-items">
+                    {items.map((item, index) => (
+                      <li key={`${item.foodId ?? item.name}-${index}`}>
+                        <span className="meal-item-name">
+                          {item.name}
+                          {!item.foodId && <span className="tag">{he.mealEditor.freeItem}</span>}
+                          {item.leftoverFrom && (
+                            <span className="tag">{he.mealEditor.leftoverTag}</span>
+                          )}
+                        </span>
+                        <label className="servings">
+                          <span className="visually-hidden">{he.mealEditor.servings}</span>
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={1}
+                            max={99}
+                            title={he.mealEditor.servingsHint}
+                            value={
+                              item.servings ??
+                              (item.leftoverFrom
+                                ? currentDiners
+                                : plannedServings(
+                                    item,
+                                    foodById.get(item.foodId ?? ''),
+                                    currentDiners,
+                                  ))
+                            }
+                            onChange={(e) => setServings(index, e.target.value)}
+                          />
+                        </label>
+                        {servingsNote(item) && (
+                          <small className="servings-note muted">{servingsNote(item)}</small>
+                        )}
+                        <button
+                          type="button"
+                          className={
+                            locked.has(itemKey(item)) ? 'icon-button lock on' : 'icon-button lock'
+                          }
+                          aria-label={he.mealEditor.lock(item.name)}
+                          aria-pressed={locked.has(itemKey(item))}
+                          title={he.mealEditor.lockHint}
+                          onClick={() => toggleLock(item)}
+                        >
+                          {locked.has(itemKey(item)) ? '🔒' : '🔓'}
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-button"
+                          aria-label={he.mealEditor.remove(item.name)}
+                          onClick={() => setItems((list) => list.filter((_, i) => i !== index))}
+                        >
+                          ✕
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <p className="muted small">{he.mealEditor.servingsHint}</p>
+                {kosherClash && (
+                  <p className="warning" role="status">
+                    {he.mealEditor.kosherClash}
+                  </p>
+                )}
+              </div>
+
+              {leftovers.length > 0 && (
+                <div className="field leftovers">
+                  <span>{he.mealEditor.leftoversTitle}</span>
+                  <ul className="chip-row">
+                    {leftovers.map((l) => (
+                      <li key={`${l.foodId}@${l.from}`}>
+                        <button
+                          type="button"
+                          className="chip"
+                          onClick={() =>
+                            addItem(leftoverItem(l, dinersValid ? dinersNumber : defaultDiners))
+                          }
+                        >
+                          + {he.mealEditor.leftoverOption(l.name, weekdayName(l.from), l.servings)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="field combobox">
+                <input
+                  type="search"
+                  value={search}
+                  placeholder={he.mealEditor.search}
+                  aria-label={he.mealEditor.search}
+                  data-autofocus
+                  onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={handleSearchKey}
+                />
+                {trimmedSearch && (
+                  <ul className="suggestions" role="listbox">
+                    {suggestions.map((food) => (
+                      <li key={food.id}>
+                        <button type="button" onClick={() => addFood(food)}>
+                          {food.favorite && <span aria-hidden>★ </span>}
+                          {food.name}
+                          <span className="muted small">
+                            {' '}
+                            · {food.categories.map((c) => he.categories[c]).join(', ')}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                    {!exactMatch && (
+                      <li>
+                        <button type="button" className="free" onClick={addFree}>
+                          {he.mealEditor.addFree(trimmedSearch)}
+                        </button>
+                      </li>
+                    )}
+                  </ul>
+                )}
+              </div>
+
+              <label className="field">
+                <span>{he.mealEditor.diners}</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={LIMITS.dinersMin}
+                  max={LIMITS.dinersMax}
+                  value={diners}
+                  onChange={(e) => changeDiners(e.target.value)}
+                  aria-invalid={!dinersValid}
+                />
+                {!dinersValid && (
+                  <small className="error">
+                    {he.settings.invalidDiners(LIMITS.dinersMin, LIMITS.dinersMax)}
+                  </small>
+                )}
+              </label>
+            </>
+          )}
 
           <label className="field">
             <span>{he.mealEditor.note}</span>

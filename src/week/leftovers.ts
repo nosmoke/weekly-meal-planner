@@ -57,14 +57,16 @@ export function leftoversFor(
       const items = isTarget ? (currentItems ?? meal.items) : meal.items
       for (const item of items) {
         if (!item.foodId) continue
-        const servings = item.servings ?? meal.diners
         if (item.leftoverFrom) {
           const k = key(item.foodId, item.leftoverFrom)
-          consumed.set(k, (consumed.get(k) ?? 0) + servings)
+          consumed.set(k, (consumed.get(k) ?? 0) + (item.servings ?? meal.diners))
           continue
         }
         const food = byId.get(item.foodId)
-        if (!food?.yieldServings || food.yieldServings <= servings) continue
+        if (!food) continue
+        // v1.2.0: מנות = כמה מכינים. מה שמעבר לסועדים נשאר
+        const prepared = plannedServings(item, food, meal.diners)
+        if (prepared <= meal.diners) continue
         // שאריות מוצעות רק לארוחות שהמאכל מתאים להן
         if (!food.mealTypes.includes(target.mealType)) continue
         if (day.date < earliest || !before({ date: day.date, mealType }, target)) continue
@@ -75,7 +77,7 @@ export function leftoversFor(
           name: food.name,
           categories: food.categories,
           from: day.date,
-          servings: (prev?.servings ?? 0) + food.yieldServings - servings,
+          servings: (prev?.servings ?? 0) + prepared - meal.diners,
         })
       }
     }
@@ -95,6 +97,26 @@ export function leftoversFor(
     .map(([k, l]) => ({ ...l, servings: l.servings - (consumed.get(k) ?? 0) }))
     .filter((l) => l.servings > 0)
     .sort((a, b) => b.from.localeCompare(a.from) || a.name.localeCompare(b.name, 'he'))
+}
+
+/**
+ * כמה מנות מכינים מפריט (v1.2.0): מה שרשום בו, ואם לא רשום (ארוחות ישנות)
+ * כמה שיוצא מהמאכל, ואם גם זה לא ידוע, כמספר הסועדים.
+ */
+export function plannedServings(
+  item: Pick<MealItem, 'servings'>,
+  food: Pick<FoodWithId, 'yieldServings'> | undefined,
+  diners: number,
+): number {
+  return item.servings ?? food?.yieldServings ?? diners
+}
+
+/** מנות ברירת מחדל למאכל שמוסיפים לארוחה */
+export function defaultServings(
+  food: Pick<FoodWithId, 'yieldServings'> | undefined,
+  diners: number,
+): number {
+  return food?.yieldServings ?? diners
 }
 
 /** פריט לארוחה מתוך שאריות: עד כמה שנשאר, ולא יותר ממספר הסועדים. */

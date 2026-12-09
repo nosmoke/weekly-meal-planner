@@ -78,3 +78,21 @@ test(
     await other.close()
   },
 )
+
+test(
+  'offers the happy vegetables and kitchen tools backgrounds',
+  { tag: '@v1.2.0' },
+  async ({ page }) => {
+    await signInToWeek(page, GUY.email, GUY.name)
+    await goTo(page, '#/settings')
+    for (const [name, id] of [
+      ['ירקות שמחים', 'happy-vegetables'],
+      ['כלי מטבח', 'kitchen-tools'],
+    ]) {
+      const image = page.waitForResponse((r) => r.url().includes(`/backgrounds/${id}/portrait-`))
+      await page.getByText(name, { exact: true }).click()
+      await expect(html(page)).toHaveAttribute('data-background', id)
+      expect((await image).ok()).toBe(true)
+    }
+  },
+)

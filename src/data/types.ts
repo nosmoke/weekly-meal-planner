@@ -44,7 +44,14 @@ export type PlannerSettings = {
   snacksEnabled: boolean
   kosherSeparation: boolean
   defaultDiners: number
+  /** v1.2.0: מספר סועדים ברירת מחדל לכל ארוחה. ארוחה שאין לה מספר: defaultDiners */
+  mealDiners?: Partial<Record<MealType, number>>
   mealTemplates?: MealTemplates
+}
+
+/** כמה סועדים בדרך כלל בארוחה הזו */
+export function dinersFor(settings: PlannerSettings, mealType: MealType): number {
+  return settings.mealDiners?.[mealType] ?? settings.defaultDiners
 }
 
 /** users/{uid} */
@@ -96,14 +103,14 @@ export type Food = {
   archived?: boolean
   /** v1.1: כמה מנות יוצאות מהכנה אחת. מנות שנשארות הן שאריות ליומיים הבאים (DESIGN §5.4) */
   yieldServings?: number
-  /** v1.3: זמני הכנה ותנור */
+  /** v1.4: זמני הכנה ותנור */
   prep?: {
     activeMinutes?: number
     cookMinutes?: number
     oven?: { tempC: number; minutes: number }
     advance?: { kind: 'thaw' | 'soak' | 'marinate' | 'other'; hoursBefore: number }
   }
-  /** v1.2: מקור חיצוני, למשל פפריקה */
+  /** v1.3: מקור חיצוני, למשל פפריקה */
   external?: { source: 'paprika'; id: string; url?: string }
   createdAt: Timestamp
   updatedAt: Timestamp
@@ -124,8 +131,10 @@ export type MealEntry = {
   diners: number
   note?: string
   source: 'manual' | 'recommended'
-  /** v1.3: שעת הגשה רצויה, "HH:MM" */
+  /** v1.4: שעת הגשה רצויה, "HH:MM" */
   serveTime?: string
+  /** v1.2.0: ארוחה לא רלוונטית (לא אוכלים בבית). בלי פריטים, ולא מקבלת המלצה */
+  skipped?: true
 }
 
 /** planners/{plannerId}/days/{YYYY-MM-DD} */

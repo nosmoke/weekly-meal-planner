@@ -96,6 +96,7 @@ test(
     // נמצא בפיתוח של 0.6.0: אחרי השמירה הימים התעדכנו, רשימת היעדים התרוקנה והמסך קרס
     await signInToWeek(page, GUY.email, GUY.name)
     await page.locator('.day.today').getByRole('button', { name: 'המלצה ליום' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'להמלצה' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'שמירת ההמלצה' }).click()
     await expect(page.getByRole('dialog')).toBeHidden()
     await expect(page.locator('.days')).toBeVisible()
