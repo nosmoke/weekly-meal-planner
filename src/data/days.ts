@@ -58,6 +58,29 @@ export async function saveMeal(
   )
 }
 
+/**
+ * מסמן יום כ"מעט זמן" או מבטל (DESIGN §5.5, v1.7.0). meals ריק במיזוג לא נוגע
+ * בארוחות, ורק מבטיח שיש מפה כשהיום עוד לא קיים.
+ */
+export async function setDayQuick(
+  plannerId: string,
+  uid: string,
+  date: ISODate,
+  quick: boolean,
+): Promise<void> {
+  await setDoc(
+    doc(daysCollection(plannerId), date),
+    {
+      date,
+      meals: {},
+      quick: quick ? true : deleteField(),
+      updatedAt: serverTimestamp(),
+      updatedBy: uid,
+    },
+    { merge: true },
+  )
+}
+
 /** מעתיק ימים: כל יום יעד מקבל בדיוק את הארוחות של יום המקור. */
 export async function copyDays(
   plannerId: string,

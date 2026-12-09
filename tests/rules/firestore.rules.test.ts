@@ -324,6 +324,19 @@ describe('planners: update and delete', () => {
 
   const rename = (name: string) => ({ name, updatedAt: serverTimestamp() })
 
+  it('validates the quick days settings (v1.7.0)', async () => {
+    const save = (extra: object) =>
+      updateDoc(doc(as(env, bob), 'planners', 'p1'), {
+        settings: { ...settings, ...extra },
+        updatedAt: serverTimestamp(),
+      })
+    await assertSucceeds(save({ quickDays: [0, 3], quickMaxMinutes: 25 }))
+    await assertFails(save({ quickDays: [7] }))
+    await assertFails(save({ quickDays: 'sunday' }))
+    await assertFails(save({ quickMaxMinutes: 1 }))
+    await assertFails(save({ quickMaxMinutes: 1000 }))
+  })
+
   it('lets the owner and editors change the name and settings', async () => {
     await assertSucceeds(updateDoc(doc(as(env, alice), 'planners', 'p1'), rename('א')))
     await assertSucceeds(
@@ -471,6 +484,37 @@ describe('planner subcollections', () => {
     await bad({ recipe: { kind: 'note', note: 'x', extra: 1 } })
     await bad({ external: { source: 'other', id: 'A1' } })
     await bad({ external: { source: 'paprika', id: 'A1', url: 'data:text/html,x' } })
+  })
+
+  it('validates the preparation times (v1.7.0)', async () => {
+    const db = as(env, bob)
+    let n = 0
+    const ref = () => doc(db, `planners/p1/foods/t${n++}`)
+    const ok = (prep: object) => assertSucceeds(setDoc(ref(), { ...food(bob.uid), prep }))
+    const bad = (prep: object) => assertFails(setDoc(ref(), { ...food(bob.uid), prep }))
+    await ok({
+      activeMinutes: 15,
+      cookMinutes: 20,
+      oven: { tempC: 180, minutes: 40 },
+      advance: { kind: 'thaw', hoursBefore: 12 },
+    })
+    await ok({})
+    await bad({ activeMinutes: 0 })
+    await bad({ activeMinutes: 601 })
+    await bad({ cookMinutes: 1.5 })
+    await bad({ oven: { tempC: 400, minutes: 20 } })
+    await bad({ oven: { tempC: 180 } })
+    await bad({ advance: { kind: 'freeze', hoursBefore: 2 } })
+    await bad({ advance: { kind: 'soak', hoursBefore: 100 } })
+    await bad({ extra: 1 })
+  })
+
+  it('allows marking a day as quick, and only with true (v1.7.0)', async () => {
+    const db = as(env, bob)
+    const day = { date: '2026-12-10', meals: {}, updatedAt: serverTimestamp(), updatedBy: bob.uid }
+    await assertSucceeds(setDoc(doc(db, 'planners/p1/days/2026-12-10'), { ...day, quick: true }))
+    await assertFails(setDoc(doc(db, 'planners/p1/days/2026-12-10'), { ...day, quick: 'yes' }))
+    await assertFails(setDoc(doc(db, 'planners/p1/days/2026-12-10'), { ...day, quick: false }))
   })
 
   it('keeps createdAt fixed on update', async () => {

@@ -48,6 +48,10 @@ export type PlannerSettings = {
   /** v1.2.0: מספר סועדים ברירת מחדל לכל ארוחה. מ-v1.4.0 נשמר לכל הארוחות */
   mealDiners?: Partial<Record<MealType, number>>
   mealTemplates?: MealTemplates
+  /** v1.7.0: ימים קבועים בשבוע עם מעט זמן (0 = ראשון) */
+  quickDays?: WeekDay[]
+  /** v1.7.0: עד כמה דקות מאכל נחשב זריז. ברירת מחדל: 30 */
+  quickMaxMinutes?: number
 }
 
 /** כמה סועדים בדרך כלל בארוחה הזו */
@@ -116,7 +120,7 @@ export type Food = {
   archived?: boolean
   /** v1.1: כמה מנות יוצאות מהכנה אחת. מנות שנשארות הן שאריות ליומיים הבאים (DESIGN §5.4) */
   yieldServings?: number
-  /** v1.7: זמני הכנה ותנור */
+  /** v1.7.0: זמני הכנה ותנור (DESIGN §5.5) */
   prep?: {
     activeMinutes?: number
     cookMinutes?: number
@@ -156,6 +160,8 @@ export type MealEntry = {
 export type Day = {
   date: string
   meals: Partial<Record<MealType, MealEntry>>
+  /** v1.7.0: יום עם מעט זמן */
+  quick?: true
   updatedAt: Timestamp
   updatedBy: string
 }

@@ -9,7 +9,9 @@ import type {
   MealType,
 } from '../data/types'
 import { addDays, daysBetween, type ISODate } from '../week/dates'
-import { defaultServings, leftoverItem, type Leftover } from '../week/leftovers'
+import { LEFTOVER_DAYS, defaultServings, leftoverItem, type Leftover } from '../week/leftovers'
+import { isQuick } from '../prep/prep'
+import { MEAL_TYPES } from '../data/types'
 
 /**
  * המלצות מבוססות כללים (DESIGN §5). הכול כאן טהור: אותו קלט ואותו מחולל אקראי
@@ -134,6 +136,8 @@ export type RecommendInput = {
   leftovers?: Leftover[]
   /** מספר הסועדים, לכמות השאריות שנלקחת */
   diners?: number
+  /** v1.7.0: יום עם מעט זמן. מעדיפים מאכלים שמוכנים עד כמה דקות (DESIGN §5.5) */
+  maxMinutes?: number
 }
 
 /** המלצה לארוחה אחת. מחזירה את הפריטים הנעולים ואחריהם את מה שנבחר. */
@@ -172,7 +176,7 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
       picked.push(leftoverItem(leftover, input.diners ?? 2))
       return
     }
-    const candidates = foods.filter(
+    const all = foods.filter(
       (f) =>
         !f.archived &&
         !chosenIds.has(f.id) &&
@@ -180,6 +184,10 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
         f.categories.some((c: Category) => slot.categories.includes(c)) &&
         !(kosherSeparation && clashes(kosherOf(f), kosher)),
     )
+    // ביום עם מעט זמן רק מאכלים זריזים, אלא אם אין כאלה למשבצת
+    const max = input.maxMinutes
+    const quick = max === undefined ? all : all.filter((f) => isQuick(f, max))
+    const candidates = quick.length > 0 ? quick : all
     const food = weightedPick(
       candidates.map((f) => ({ value: f, weight: scoreFood(f, date, usage) })),
       rng,
@@ -211,6 +219,8 @@ export function recommendMany(
     leftoversFor?: (target: PlanTarget) => Leftover[]
     /** v1.2.0: מספר הסועדים בכל ארוחה. ברירת מחדל: base.diners */
     dinersFor?: (target: PlanTarget) => number
+    /** v1.7.0: הגבול לארוחה ביום עם מעט זמן, או undefined */
+    maxMinutesFor?: (target: PlanTarget) => number | undefined
   },
 ): Map<string, MealItem[]> {
   const usage: Usage = new Map([...base.usage].map(([k, v]) => [k, [...v]]))
@@ -218,8 +228,22 @@ export function recommendMany(
   // שאריות שכבר שובצו בהמלצה הזו לא מוצעות שוב
   const used = new Map<string, number>()
   const usedKey = (foodId: string, from: string) => `${foodId}@${from}`
-  for (const { date, mealType } of targets) {
-    const leftovers = (base.leftoversFor?.({ date, mealType }) ?? [])
+  // v1.7.0: שאריות של מאכלים שההמלצה עצמה בחרה, לארוחות שאחריהם (DESIGN §5.4)
+  const byId = new Map(base.foods.map((f) => [f.id, f]))
+  const planned: (Leftover & { mealType: MealType })[] = []
+  const chronological = [...targets].sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) ||
+      MEAL_TYPES.indexOf(a.mealType) - MEAL_TYPES.indexOf(b.mealType),
+  )
+  for (const { date, mealType } of chronological) {
+    const fromPlan = planned.filter(
+      (l) =>
+        byId.get(l.foodId)?.mealTypes.includes(mealType) &&
+        daysBetween(l.from, date) <= LEFTOVER_DAYS &&
+        (l.from < date || MEAL_TYPES.indexOf(l.mealType) < MEAL_TYPES.indexOf(mealType)),
+    )
+    const leftovers = [...(base.leftoversFor?.({ date, mealType }) ?? []), ...fromPlan]
       .map((l) => ({ ...l, servings: l.servings - (used.get(usedKey(l.foodId, l.from)) ?? 0) }))
       .filter((l) => l.servings > 0)
     const items = recommendMeal({
@@ -230,12 +254,27 @@ export function recommendMany(
       template: templateFor(base.templates, mealType),
       leftovers,
       diners: base.dinersFor?.({ date, mealType }) ?? base.diners,
+      maxMinutes: base.maxMinutesFor?.({ date, mealType }),
     })
+    const diners = base.dinersFor?.({ date, mealType }) ?? base.diners ?? 0
     for (const item of items) {
       if (item.foodId && item.leftoverFrom) {
         const k = usedKey(item.foodId, item.leftoverFrom)
         used.set(k, (used.get(k) ?? 0) + (item.servings ?? 0))
-      } else if (item.foodId) addUsage(usage, item.foodId, date)
+      } else if (item.foodId) {
+        addUsage(usage, item.foodId, date)
+        const extra = (item.servings ?? 0) - diners
+        if (extra > 0) {
+          planned.push({
+            foodId: item.foodId,
+            name: item.name,
+            categories: item.categories,
+            from: date,
+            mealType,
+            servings: extra,
+          })
+        }
+      }
     }
     result.set(targetKey({ date, mealType }), items)
   }

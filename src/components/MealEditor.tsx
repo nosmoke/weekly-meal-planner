@@ -21,6 +21,7 @@ import { writeOrQueue } from '../net/offline'
 import { pushUndo, snapshotOf } from '../shortcuts/undo'
 import { defaultServings, leftoverItem, leftoversFor, plannedServings } from '../week/leftovers'
 import { weekdayName } from '../week/format'
+import { DEFAULT_SERVE_TIMES, advanceFor, formatTime, planSchedule } from '../prep/prep'
 
 type Props = {
   plannerId: string
@@ -34,6 +35,8 @@ type Props = {
   kosherSeparation: boolean
   /** הימים הטעונים סביב התאריך, לחישוב שאריות (DESIGN §5.4) */
   days: Day[]
+  /** v1.7.0: יום עם מעט זמן: ההמלצה בוחרת מאכלים עד כמה דקות */
+  quickMinutes?: number
   onClose: () => void
 }
 
@@ -51,12 +54,15 @@ export function MealEditor({
   templates,
   kosherSeparation,
   days,
+  quickMinutes,
   onClose,
 }: Props) {
   const [items, setItems] = useState<MealItem[]>(() => withCurrentFood(entry?.items ?? [], foods))
   const [diners, setDiners] = useState(String(entry?.diners ?? defaultDiners))
   const [skipped, setSkipped] = useState(Boolean(entry?.skipped))
   const [note, setNote] = useState(entry?.note ?? '')
+  // שעת הגשה ולוח זמנים (DESIGN §5.5, v1.7.0)
+  const [serveTime, setServeTime] = useState(entry?.serveTime ?? DEFAULT_SERVE_TIMES[mealType])
   const [search, setSearch] = useState('')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -85,6 +91,12 @@ export function MealEditor({
   }, [kosherSeparation, foods, items])
   const trimmedSearch = search.trim().replace(/\s+/g, ' ')
   const exactMatch = suggestions.some((f) => f.name === trimmedSearch)
+
+  // מאכלים עם זמני הכנה, ללוח הזמנים. שאריות כבר מוכנות
+  const dishes = items.flatMap((item) => {
+    const prep = item.leftoverFrom ? undefined : foodById.get(item.foodId ?? '')?.prep
+    return prep ? [{ name: item.name, prep }] : []
+  })
 
   const dinersNumber = Number(diners)
   const dinersValid =
@@ -188,6 +200,7 @@ export function MealEditor({
         locked: keep,
         leftovers: leftoversFor({ date, mealType }, days, foods, keep),
         diners: dinersValid ? dinersNumber : defaultDiners,
+        maxMinutes: quickMinutes,
       })
       setItems(next)
       setNoMatch(next.length === keep.length)
@@ -251,7 +264,7 @@ export function MealEditor({
       diners: dinersNumber,
       source: recommended ? 'recommended' : (entry?.source ?? 'manual'),
       ...(trimmedNote ? { note: trimmedNote } : {}),
-      ...(entry?.serveTime ? { serveTime: entry.serveTime } : {}),
+      ...(serveTime && serveTime !== DEFAULT_SERVE_TIMES[mealType] ? { serveTime } : {}),
     })
   }
 
@@ -471,6 +484,20 @@ export function MealEditor({
             </>
           )}
 
+          {!skipped && (
+            <div className="field meal-schedule">
+              <label className="field">
+                <span>{he.schedule.serveTime}</span>
+                <input
+                  type="time"
+                  value={serveTime}
+                  onChange={(e) => setServeTime(e.target.value)}
+                />
+              </label>
+              <MealSchedule dishes={dishes} serveTime={serveTime} />
+            </div>
+          )}
+
           <label className="field">
             <span>{he.mealEditor.note}</span>
             <input
@@ -490,5 +517,53 @@ export function MealEditor({
         </fieldset>
       </form>
     </Modal>
+  )
+}
+
+/** לוח הזמנים של הארוחה: מתי להתחיל, באיזה סדר, ומה להכין מראש */
+function MealSchedule({
+  dishes,
+  serveTime,
+}: {
+  dishes: { name: string; prep: NonNullable<FoodWithId['prep']> }[]
+  serveTime: string
+}) {
+  const schedule = planSchedule(dishes, serveTime)
+  const advance = advanceFor(dishes, serveTime)
+  if (!schedule && advance.length === 0) {
+    return <small className="muted">{he.schedule.noTimes}</small>
+  }
+  return (
+    <div className="schedule" aria-label={he.schedule.title} role="group">
+      {schedule && (
+        <p className="schedule-summary">
+          {he.schedule.startAt(formatTime(schedule.start), he.prep.minutes(schedule.totalMinutes))}
+        </p>
+      )}
+      {schedule && (
+        <ol className="schedule-steps">
+          {schedule.steps.map((step, i) => (
+            <li key={i} data-kind={step.kind}>
+              <time>{formatTime(step.at)}</time>
+              <span>{he.schedule.step(step)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {advance.length > 0 && (
+        <ul className="schedule-advance">
+          {advance.map((a, i) => (
+            <li key={i}>
+              {he.schedule.advance(
+                a.dayOffset,
+                formatTime(a.at),
+                he.prep.advanceKinds[a.kind],
+                a.name,
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }

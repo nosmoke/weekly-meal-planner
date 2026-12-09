@@ -14,6 +14,7 @@ import { he } from '../i18n/he'
 import { RECIPE_KINDS, RECIPE_LIMITS, safeUrl, sanitizeRecipe } from '../foods/recipe'
 import { RecipeLink } from './RecipeLink'
 import { ChipGroup } from './ChipGroup'
+import { ADVANCE_KINDS, PREP_LIMITS, type AdvanceKind, type Prep } from '../prep/prep'
 import { Modal } from './Modal'
 
 type Props = {
@@ -33,6 +34,15 @@ function validYield(text: string): boolean {
   return Number.isInteger(n) && n >= 1 && n <= 50
 }
 
+/** שדה מספר שלם אופציונלי: ריק, או בטווח */
+function wholeOrEmpty(text: string, min: number, max: number): boolean {
+  if (!text.trim()) return true
+  const n = Number(text)
+  return Number.isInteger(n) && n >= min && n <= max
+}
+
+const str = (n: number | undefined) => (n === undefined ? '' : String(n))
+
 export function FoodEditor({ plannerId, uid, food, allFoods, snacksEnabled, onClose }: Props) {
   const [name, setName] = useState(food?.name ?? '')
   const [categories, setCategories] = useState<Category[]>(food?.categories ?? [])
@@ -45,6 +55,14 @@ export function FoodEditor({ plannerId, uid, food, allFoods, snacksEnabled, onCl
   const [recipePage, setRecipePage] = useState(food?.recipe?.page ?? '')
   const [recipeUrl, setRecipeUrl] = useState(food?.recipe?.url ?? '')
   const [recipeNote, setRecipeNote] = useState(food?.recipe?.note ?? '')
+  // זמני הכנה (DESIGN §5.5, v1.7.0)
+  const [activeText, setActiveText] = useState(str(food?.prep?.activeMinutes))
+  const [cookText, setCookText] = useState(str(food?.prep?.cookMinutes))
+  const [useOven, setUseOven] = useState(Boolean(food?.prep?.oven))
+  const [ovenTemp, setOvenTemp] = useState(str(food?.prep?.oven?.tempC ?? 180))
+  const [ovenMinutes, setOvenMinutes] = useState(str(food?.prep?.oven?.minutes))
+  const [advanceKind, setAdvanceKind] = useState<AdvanceKind | ''>(food?.prep?.advance?.kind ?? '')
+  const [advanceHours, setAdvanceHours] = useState(str(food?.prep?.advance?.hoursBefore))
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const [touched, setTouched] = useState(false)
@@ -59,6 +77,23 @@ export function FoodEditor({ plannerId, uid, food, allFoods, snacksEnabled, onCl
     categories: categories.length === 0 ? he.foodEditor.pickCategory : undefined,
     mealTypes: mealTypes.length === 0 ? he.foodEditor.pickMeal : undefined,
     yield: yieldText.trim() && !validYield(yieldText) ? he.foodEditor.invalidYield : undefined,
+    minutes:
+      !wholeOrEmpty(activeText, 1, PREP_LIMITS.minutesMax) ||
+      !wholeOrEmpty(cookText, 1, PREP_LIMITS.minutesMax)
+        ? he.prep.invalidMinutes
+        : undefined,
+    oven:
+      useOven &&
+      (!ovenTemp.trim() ||
+        !ovenMinutes.trim() ||
+        !wholeOrEmpty(ovenTemp, PREP_LIMITS.tempMin, PREP_LIMITS.tempMax) ||
+        !wholeOrEmpty(ovenMinutes, 1, PREP_LIMITS.minutesMax))
+        ? he.prep.invalidOven
+        : undefined,
+    advance:
+      advanceKind && (!advanceHours.trim() || !wholeOrEmpty(advanceHours, 1, PREP_LIMITS.hoursMax))
+        ? he.prep.invalidAdvance
+        : undefined,
     recipeUrl:
       recipeUrl.trim() && (recipeKind === 'link' || recipeKind === 'app') && !safeUrl(recipeUrl)
         ? he.recipe.invalidUrl
@@ -79,6 +114,9 @@ export function FoodEditor({ plannerId, uid, food, allFoods, snacksEnabled, onCl
     !errors.categories &&
     !errors.mealTypes &&
     !errors.yield &&
+    !errors.minutes &&
+    !errors.oven &&
+    !errors.advance &&
     !errors.recipeUrl
 
   // ארוחות ביניים מוצגות רק כשהן מופעלות, אבל ערכים קיימים נשמרים
@@ -114,6 +152,13 @@ export function FoodEditor({ plannerId, uid, food, allFoods, snacksEnabled, onCl
     delete fields.kosherType
     delete fields.yieldServings
     delete fields.recipe
+    delete fields.prep
+    const prep: Prep = {}
+    if (activeText.trim()) prep.activeMinutes = Number(activeText)
+    if (cookText.trim()) prep.cookMinutes = Number(cookText)
+    if (useOven) prep.oven = { tempC: Number(ovenTemp), minutes: Number(ovenMinutes) }
+    if (advanceKind) prep.advance = { kind: advanceKind, hoursBefore: Number(advanceHours) }
+    if (Object.keys(prep).length > 0) fields.prep = prep
     if (recipe) fields.recipe = recipe
     if (kosherType) fields.kosherType = kosherType
     if (yieldText.trim()) fields.yieldServings = Number(yieldText)
@@ -214,6 +259,101 @@ export function FoodEditor({ plannerId, uid, food, allFoods, snacksEnabled, onCl
             <small className="muted">{he.foodEditor.yieldHint}</small>
             {errors.yield && <small className="error">{errors.yield}</small>}
           </label>
+
+          <fieldset className="field prep-fields">
+            <legend>{he.prep.title}</legend>
+            <div className="prep-row">
+              <label className="field">
+                <span>{he.prep.activeMinutes}</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={PREP_LIMITS.minutesMax}
+                  value={activeText}
+                  onChange={(e) => setActiveText(e.target.value)}
+                />
+              </label>
+              <label className="field">
+                <span>{he.prep.cookMinutes}</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={PREP_LIMITS.minutesMax}
+                  value={cookText}
+                  onChange={(e) => setCookText(e.target.value)}
+                />
+              </label>
+            </div>
+            <small className="muted">{he.prep.hint}</small>
+            {errors.minutes && <small className="error">{errors.minutes}</small>}
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={useOven}
+                onChange={(e) => setUseOven(e.target.checked)}
+              />
+              {he.prep.oven}
+            </label>
+            {useOven && (
+              <div className="prep-row">
+                <label className="field">
+                  <span>{he.prep.ovenTemp}</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={PREP_LIMITS.tempMin}
+                    max={PREP_LIMITS.tempMax}
+                    value={ovenTemp}
+                    onChange={(e) => setOvenTemp(e.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  <span>{he.prep.ovenMinutes}</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={PREP_LIMITS.minutesMax}
+                    value={ovenMinutes}
+                    onChange={(e) => setOvenMinutes(e.target.value)}
+                  />
+                </label>
+              </div>
+            )}
+            {errors.oven && <small className="error">{errors.oven}</small>}
+            <div className="prep-row">
+              <label className="field">
+                <span>{he.prep.advance}</span>
+                <select
+                  value={advanceKind}
+                  onChange={(e) => setAdvanceKind(e.target.value as AdvanceKind | '')}
+                >
+                  <option value="">{he.prep.noAdvance}</option>
+                  {ADVANCE_KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {he.prep.advanceKinds[k]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {advanceKind && (
+                <label className="field">
+                  <span>{he.prep.hoursBefore}</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={PREP_LIMITS.hoursMax}
+                    value={advanceHours}
+                    onChange={(e) => setAdvanceHours(e.target.value)}
+                  />
+                </label>
+              )}
+            </div>
+            {errors.advance && <small className="error">{errors.advance}</small>}
+          </fieldset>
 
           <fieldset className="field recipe-fields">
             <legend>{he.recipe.title}</legend>

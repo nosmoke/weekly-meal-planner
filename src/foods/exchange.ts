@@ -1,3 +1,4 @@
+import { sanitizePrep } from '../prep/prep'
 /**
  * ייצוא וייבוא של מאגר מאכלים כקובץ JSON (DESIGN §4.3). פונקציות טהורות, בלי Firestore.
  */
@@ -115,7 +116,8 @@ export function sanitizeFood(raw: unknown): FoodFields | undefined {
   ) {
     food.yieldServings = raw.yieldServings
   }
-  if (isPlainObject(raw.prep)) food.prep = raw.prep as FoodFields['prep']
+  const prep = sanitizePrep(raw.prep)
+  if (prep) food.prep = prep
   const recipe = sanitizeRecipe(raw.recipe)
   if (recipe) food.recipe = recipe
   const external = sanitizeExternal(raw.external)
