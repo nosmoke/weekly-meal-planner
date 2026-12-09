@@ -280,6 +280,11 @@ function SignedInApp({ user, theme, style, background, signOut }: SignedInProps)
       <Header
         kind="signedIn"
         plannerName={session.status === 'ready' ? session.planner.name : undefined}
+        planners={
+          session.status === 'ready'
+            ? { list: session.planners, currentId: session.planner.id, onSelect: choosePlanner }
+            : undefined
+        }
         menuOpen={menuVisible}
         onToggleMenu={toggleMenu}
         menuId={MENU_ID}
@@ -304,7 +309,15 @@ function SignedInApp({ user, theme, style, background, signOut }: SignedInProps)
           onSignOut={signOut}
         />
         <div className="app-content">
-          <main className={route === 'home' ? 'app-main wide' : 'app-main'}>
+          <main
+            className={
+              route === 'home'
+                ? 'app-main wide'
+                : route === 'settings'
+                  ? 'app-main settings-main'
+                  : 'app-main'
+            }
+          >
             <ConnectionBanner />
             {session.status === 'checking' && <p className="notice">{he.loading}</p>}
             {session.status === 'error' && <SessionErrorScreen error={session.error} />}
@@ -366,7 +379,7 @@ function SignedInApp({ user, theme, style, background, signOut }: SignedInProps)
               />
             )}
             {session.status === 'ready' && route === 'settings' && (
-              <div className="stack">
+              <div className="stack settings-columns">
                 <section className="settings-group" aria-labelledby="settings-board">
                   <h2 id="settings-board">{he.settingsGroups.board(session.planner.name)}</h2>
                   <p className="muted small">{he.settingsGroups.boardHint}</p>

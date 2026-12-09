@@ -19,13 +19,15 @@ type Props = {
   title: string
   actions: DayAction[]
   className?: string
+  /** v2.7.1: שם התפריט לקוראי מסך, כשהוא לא תפריט של יום (למשל החלפת לוח) */
+  label?: string
 }
 
 /**
  * v2.6.0: תפריט קטן ליום. לחיצה על כותרת היום פותחת את הפעולות היומיות (מעט זמן,
  * המלצה, העתקה וניקוי), במקום כפתורים בכותרת. הצבעים, הפינות והצל לפי הסגנון.
  */
-export function DayMenu({ children, title, actions, className }: Props) {
+export function DayMenu({ children, title, actions, className, label }: Props) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLSpanElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -90,7 +92,12 @@ export function DayMenu({ children, title, actions, className }: Props) {
         </span>
       </button>
       {open && (
-        <span id={menuId} className="day-menu" role="menu" aria-label={he.dayMenu.label(title)}>
+        <span
+          id={menuId}
+          className="day-menu"
+          role="menu"
+          aria-label={label ?? he.dayMenu.label(title)}
+        >
           {actions.map((a) => (
             <button
               key={a.key}

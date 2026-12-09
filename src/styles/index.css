@@ -278,6 +278,24 @@ button {
   margin-block-start: 1.5rem;
 }
 
+/* v2.7.1: במסך רחב, הגדרות הלוח וההגדרות האישיות זו לצד זו */
+@media (min-width: 75rem) and (min-height: 30rem) {
+  .app-main.settings-main {
+    max-width: 84rem;
+  }
+
+  .stack.settings-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 1.5rem;
+  }
+
+  .settings-columns > .settings-group + .settings-group {
+    margin-block-start: 0;
+  }
+}
+
 .settings-group > h2 {
   margin: 0;
   font-size: 1.25rem;
@@ -368,6 +386,8 @@ button {
 }
 
 .theme-toggle button {
+  /* v2.7.1: שלושה חלקים שווים, גם כשהבורר נמתח לרוחב הכרטיס */
+  flex: 1 1 0;
   background: transparent;
   color: var(--color-text-muted);
   border: none;
@@ -636,6 +656,28 @@ code {
   font-weight: 500;
 }
 
+/* v2.7.1: שם הלוח בכותרת פותח תפריט להחלפת לוח, כמו התפריט של היום. הכותרת לא חותכת אותו,
+   ושם ארוך נקטע בשם עצמו */
+.app-title:has(.planner-menu) {
+  overflow: visible;
+}
+
+.planner-menu .planner-name {
+  display: inline-block;
+  max-width: 40vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+.planner-menu .day-menu {
+  /* נפתח לכיוון שם האפליקציה, כדי שלא ייצא מהמסך בטלפון */
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  max-width: calc(100vw - 2rem);
+  font-size: 0.9375rem;
+}
+
 .app-shell {
   flex: 1;
   display: flex;
@@ -750,7 +792,8 @@ code {
   align-items: center;
 }
 
-.side-menu.rail .app-nav-links a {
+.side-menu.rail .app-nav-links a,
+.side-menu.rail .app-nav-links .nav-button {
   padding-inline: 0.5rem;
   text-align: center;
 }
@@ -759,19 +802,18 @@ code {
   align-items: center;
 }
 
-/* v2.6.0: התנתקות בסרגל, באותו גודל של שאר הסמלים */
-.side-menu.rail .rail-sign-out {
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  padding: 0;
-  border-radius: var(--radius-sm);
-  color: var(--color-text-muted);
+/* v2.7.1: התנתקות בתפריט הצד: כפתור שנראה בדיוק כמו קישור של טאב */
+.app-nav-links .nav-button {
+  width: 100%;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 
-.side-menu.rail .rail-sign-out:hover {
-  color: var(--color-text);
+.side-menu-footer .app-nav-links {
+  align-self: stretch;
 }
 
 /* v2.6.0: כרטיס "מראה": תצוגה מקדימה קטנה של הסגנון והתצוגה שנבחרו */
@@ -902,7 +944,8 @@ code {
   list-style: none;
 }
 
-.app-nav-links a {
+.app-nav-links a,
+.app-nav-links .nav-button {
   display: block;
   padding-block: 0.625rem;
   padding-inline: 0.75rem;
@@ -911,7 +954,8 @@ code {
   text-decoration: none;
 }
 
-.app-nav-links a:hover {
+.app-nav-links a:hover,
+.app-nav-links .nav-button:hover {
   background: var(--color-bg);
 }
 
@@ -973,6 +1017,21 @@ select {
   padding-block: 0.5rem;
   padding-inline: 0.75rem;
   min-height: 2.5rem;
+}
+
+/* v2.7.1: חץ משלנו לרשימות נפתחות, עם מרווח מהמסגרת. הממשק תמיד מימין לשמאל, ולכן החץ משמאל */
+select {
+  appearance: none;
+  padding-inline-end: 2.25rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238a8a8a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: left 0.875rem center;
+  background-size: 0.75rem;
+}
+
+select[multiple] {
+  padding-inline-end: 0.75rem;
+  background-image: none;
 }
 
 input[aria-invalid='true'] {
@@ -2516,7 +2575,7 @@ a.recipe-link {
     flex-direction: row;
     flex-wrap: wrap;
     align-items: flex-end;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: 1rem 1.25rem;
     padding: 0;
     border: none;
@@ -2524,11 +2583,12 @@ a.recipe-link {
     box-shadow: none;
   }
 
+  /* v2.7.1: החצים והתאריך צמודים לכותרת, והפעולות נדחפות לקצה. כשהפעולות יורדות לשורה
+     שנייה, החצים לא זזים */
   :root:not([data-layout='classic']) .week-heading {
     display: flex;
     flex-direction: column;
     gap: 0.375rem;
-    margin-inline-end: auto;
   }
 
   .week-heading-board {
@@ -2549,8 +2609,20 @@ a.recipe-link {
     gap: 0.5rem;
   }
 
+  /* v2.7.1: רוחב קבוע לתאריך, כדי שהחץ שאחריו לא יזוז כשהטקסט משתנה */
+  :root:not([data-layout='classic']) .week-title {
+    min-width: 17rem;
+  }
+
+  :root[data-layout='night'] .week-relative {
+    min-width: 9rem;
+    box-sizing: border-box;
+    justify-content: center;
+  }
+
   :root:not([data-layout='classic']) .toolbar {
     flex-wrap: nowrap;
+    margin-inline-start: auto;
   }
 
   :root:not([data-layout='classic']) .toolbar .button-secondary {
@@ -2756,6 +2828,14 @@ a.recipe-link {
   :root[data-layout='night'] .toolbar {
     padding-inline-start: 0.75rem;
     border-inline-start: 1px solid var(--color-border);
+  }
+
+  /* v2.7.1: בלילה החצים בקצה של השורה הראשונה, והפעולות תמיד בשורה משלהן */
+  :root[data-layout='night'] .week-header .toolbar {
+    flex-basis: 100%;
+    justify-content: flex-end;
+    padding-inline-start: 0;
+    border-inline-start: none;
   }
 
   :root[data-layout='night'] .toolbar .button-secondary:not(.recommend-week) {
@@ -3113,13 +3193,15 @@ a.recipe-link {
     --color-text-muted: #ffffff;
   }
 
-  :root[data-layout='pop'] .side-menu.docked .app-nav-links a {
+  :root[data-layout='pop'] .side-menu.docked .app-nav-links a,
+  :root[data-layout='pop'] .side-menu.docked .app-nav-links .nav-button {
     border-radius: 16px;
     color: #ffffff;
     font-weight: 600;
   }
 
-  :root[data-layout='pop'] .side-menu.docked .app-nav-links a:hover {
+  :root[data-layout='pop'] .side-menu.docked .app-nav-links a:hover,
+  :root[data-layout='pop'] .side-menu.docked .app-nav-links .nav-button:hover {
     background: #222222;
   }
 
@@ -3128,16 +3210,11 @@ a.recipe-link {
     color: #111111;
   }
 
-  :root[data-layout='pop'] .side-menu.docked.rail .app-nav-links a {
+  :root[data-layout='pop'] .side-menu.docked.rail .app-nav-links a,
+  :root[data-layout='pop'] .side-menu.docked.rail .app-nav-links .nav-button {
     display: flex;
     flex-direction: column;
     align-items: center;
-  }
-
-  :root[data-layout='pop'] .side-menu.docked .side-menu-footer .button-secondary {
-    border-color: #ffffff;
-    background: #000000;
-    color: #ffffff;
   }
 
   :root[data-layout='night'] .side-menu.docked {
@@ -3147,7 +3224,8 @@ a.recipe-link {
     border-radius: 24px;
   }
 
-  :root[data-layout='night'] .side-menu.docked .app-nav-links a {
+  :root[data-layout='night'] .side-menu.docked .app-nav-links a,
+  :root[data-layout='night'] .side-menu.docked .app-nav-links .nav-button {
     border-radius: 14px;
   }
 
@@ -3164,7 +3242,8 @@ a.recipe-link {
     box-shadow: 0 10px 30px rgb(60 40 120 / 0.08);
   }
 
-  :root[data-layout='pastel'] .side-menu.docked .app-nav-links a {
+  :root[data-layout='pastel'] .side-menu.docked .app-nav-links a,
+  :root[data-layout='pastel'] .side-menu.docked .app-nav-links .nav-button {
     border-radius: 16px;
     font-weight: 500;
   }

@@ -157,12 +157,8 @@ export function weekPlanReminder(
   recipient: Recipient,
   now: { date: ISODate; minutes: number },
 ): Reminder | undefined {
-  if (!recipient.notifications.weekPlan) return undefined
+  if (!weekPlanDue(input.settings, recipient, now)) return undefined
   const tomorrow = addDays(now.date, 1)
-  if (startOfWeek(tomorrow, input.settings.weekStartDay) !== tomorrow) return undefined
-  const evening =
-    parseTime(recipient.reminders?.eveningTime ?? DEFAULT_REMINDERS.eveningTime) ?? 21 * 60
-  if (!isDue(now, now.date, evening)) return undefined
   const types = mealTypesOf(input.settings)
   const planned = Array.from({ length: 7 }, (_, i) => addDays(tomorrow, i)).some((date) => {
     const day = input.days.find((d) => d.date === date)
@@ -177,9 +173,45 @@ export function weekPlanReminder(
   }
 }
 
-/** טווח הימים שהפונקציה צריכה לקרוא: מאתמול עד סוף השבוע הבא */
-export function daysToLoad(nowUtc: Date): { from: ISODate; to: ISODate } {
+/** האם עכשיו הזמן לבדוק אם השבוע הבא ריק: בשעת הערב, ביום שלפני תחילת השבוע */
+function weekPlanDue(
+  settings: Pick<PlannerSettings, 'weekStartDay'>,
+  recipient: Recipient,
+  now: { date: ISODate; minutes: number },
+): boolean {
+  if (!recipient.notifications.weekPlan) return false
+  const tomorrow = addDays(now.date, 1)
+  if (startOfWeek(tomorrow, settings.weekStartDay) !== tomorrow) return false
+  const evening =
+    parseTime(recipient.reminders?.eveningTime ?? DEFAULT_REMINDERS.eveningTime) ?? 21 * 60
+  return isDue(now, now.date, evening)
+}
+
+/**
+ * טווח הימים שהפונקציה צריכה לקרוא בלוח אחד. בדרך כלל מאתמול עד מחרתיים (dueReminders).
+ * v2.7.1: את השבוע הבא קוראים רק כשלאחד המשתמשים הגיע הזמן לבדוק אם הוא ריק, כדי לא לקרוא
+ * 12 ימים בכל ריצה.
+ */
+export function daysToLoad(
+  nowUtc: Date,
+  settings?: Pick<PlannerSettings, 'weekStartDay'>,
+  recipients: Recipient[] = [],
+): { from: ISODate; to: ISODate } {
   // כל אזורי הזמן: יום אחד לכל כיוון מ-UTC
   const utc = localNow(nowUtc, 'UTC').date
-  return { from: addDays(utc, -2), to: addDays(utc, 9) }
+  const weekCheck =
+    settings !== undefined &&
+    recipients.some((r) =>
+      weekPlanDue(settings, r, localNow(nowUtc, safeTimeZone(r.notifications.timeZone))),
+    )
+  return { from: addDays(utc, -2), to: addDays(utc, weekCheck ? 9 : 3) }
+}
+
+/** v2.7.1: המאכלים שמופיעים בארוחות. רק אותם הפונקציה קוראת, ולא את כל המאגר */
+export function foodIdsIn(days: Pick<Day, 'meals'>[]): string[] {
+  const ids = new Set<string>()
+  for (const day of days)
+    for (const entry of Object.values(day.meals))
+      for (const item of entry?.items ?? []) if (item.foodId) ids.add(item.foodId)
+  return [...ids].sort()
 }

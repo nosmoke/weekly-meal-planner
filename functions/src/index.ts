@@ -15,6 +15,7 @@ import { he } from '../../src/i18n/he'
 import { reminderLabels } from '../../src/notify/labels'
 import {
   daysToLoad,
+  foodIdsIn,
   dueReminders,
   RUN_EVERY_MINUTES,
   type Reminder,
@@ -55,23 +56,33 @@ export const sendReminders = onSchedule(
       .filter((u) => u.preferences.notifications?.push || u.preferences.notifications?.email)
     if (recipients.length === 0) return
 
-    const range = daysToLoad(now)
-    const planners = new Map<string, PlannerData>()
-    let sent = 0
+    // v2.7.1: קודם מי חבר באיזה לוח, ואז כל לוח נקרא פעם אחת, רק בטווח ובמאכלים שצריך
+    const byPlanner = new Map<string, { planner: Planner; users: Profile[] }>()
     for (const user of recipients) {
       const memberOf = await db
         .collection('planners')
         .where('memberIds', 'array-contains', user.uid)
         .get()
       for (const doc of memberOf.docs) {
-        let data = planners.get(doc.id)
-        if (!data) {
-          data = await loadPlanner(db, doc.id, doc.data() as Planner, range)
-          planners.set(doc.id, data)
-        }
+        const entry = byPlanner.get(doc.id) ?? { planner: doc.data() as Planner, users: [] }
+        entry.users.push(user)
+        byPlanner.set(doc.id, entry)
+      }
+    }
+
+    let sent = 0
+    for (const [plannerId, { planner, users: members }] of byPlanner) {
+      const asRecipient = (user: Profile) => ({
+        uid: user.uid,
+        reminders: user.preferences.reminders,
+        notifications: user.preferences.notifications!,
+      })
+      const range = daysToLoad(now, planner.settings, members.map(asRecipient))
+      const data = await loadPlanner(db, plannerId, planner, range)
+      for (const user of members) {
         const reminders = dueReminders(
           {
-            plannerId: doc.id,
+            plannerId,
             plannerName: data.planner.name,
             settings: data.planner.settings,
             days: data.days,
@@ -79,11 +90,7 @@ export const sendReminders = onSchedule(
             labels: reminderLabels(data.planner.name),
             appUrl: APP_URL,
           },
-          {
-            uid: user.uid,
-            reminders: user.preferences.reminders,
-            notifications: user.preferences.notifications!,
-          },
+          asRecipient(user),
           now,
         )
         for (const reminder of reminders) {
@@ -111,14 +118,17 @@ async function loadPlanner(
   range: { from: string; to: string },
 ): Promise<PlannerData> {
   const ref = db.collection('planners').doc(id)
-  const [days, foods] = await Promise.all([
-    ref.collection('days').where('date', '>=', range.from).where('date', '<=', range.to).get(),
-    ref.collection('foods').get(),
-  ])
+  const days = (
+    await ref.collection('days').where('date', '>=', range.from).where('date', '<=', range.to).get()
+  ).docs.map((d) => d.data() as Day)
+  // v2.7.1: רק המאכלים שבארוחות, ולא כל המאגר. מאכל שנמחק פשוט לא נמצא
+  const ids = foodIdsIn(days)
+  const foods =
+    ids.length > 0 ? await db.getAll(...ids.map((f) => ref.collection('foods').doc(f))) : []
   return {
     planner,
-    days: days.docs.map((d) => d.data() as Day),
-    foodById: new Map(foods.docs.map((d) => [d.id, d.data() as Food])),
+    days,
+    foodById: new Map(foods.filter((d) => d.exists).map((d) => [d.id, d.data() as Food])),
   }
 }
 
