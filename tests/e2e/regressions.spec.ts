@@ -147,3 +147,41 @@ test(
     await expect(row).toBeFocused()
   },
 )
+
+test(
+  'leftovers are offered only for meals the food fits',
+  { tag: ['@bug', '@v1.1.1'] },
+  async ({ page }) => {
+    // שאריות של מאכל לצהריים ולערב הוצעו גם לארוחת בוקר
+    await signInToWeek(page, GUY.email, GUY.name)
+    await goTo(page, '#/foods')
+    await page.getByLabel('חיפוש מאכל').fill('חזה עוף')
+    await page
+      .locator('.food-list li')
+      .filter({ has: page.locator('.food-name', { hasText: 'חזה עוף' }) })
+      .first()
+      .getByRole('button', { name: 'עריכה' })
+      .click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('כמה מנות יוצאות מהכנה אחת').fill('6')
+    await dialog.getByRole('button', { name: 'שמירה' }).click()
+    await expect(dialog).toBeHidden()
+    await goTo(page, '#/')
+
+    const meal = (day: number, name: string) =>
+      page.locator('.day').nth(day).locator('.meal-row').filter({ hasText: name })
+    await meal(0, 'ערב').click()
+    await dialog.locator('.combobox input').fill('חזה עוף')
+    await dialog.locator('.suggestions button', { hasText: 'חזה עוף' }).first().click()
+    await dialog.getByRole('button', { name: 'שמירה' }).click()
+    await expect(dialog).toBeHidden()
+
+    await meal(1, 'בוקר').click()
+    await expect(dialog.getByRole('heading')).toBeVisible()
+    await expect(dialog.locator('.leftovers')).toHaveCount(0)
+    await dialog.getByRole('button', { name: 'ביטול' }).click()
+    await expect(dialog).toBeHidden()
+    await meal(1, 'צהריים').click()
+    await expect(dialog.locator('.leftovers button', { hasText: 'חזה עוף' })).toBeVisible()
+  },
+)

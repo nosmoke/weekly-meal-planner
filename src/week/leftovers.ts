@@ -65,6 +65,8 @@ export function leftoversFor(
         }
         const food = byId.get(item.foodId)
         if (!food?.yieldServings || food.yieldServings <= servings) continue
+        // שאריות מוצעות רק לארוחות שהמאכל מתאים להן
+        if (!food.mealTypes.includes(target.mealType)) continue
         if (day.date < earliest || !before({ date: day.date, mealType }, target)) continue
         const k = key(item.foodId, day.date)
         const prev = extra.get(k)
