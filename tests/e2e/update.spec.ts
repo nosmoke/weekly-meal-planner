@@ -52,8 +52,13 @@ test('tapping update reloads without caches', { tag: '@v2.2.0' }, async ({ page 
 
   await prompt(page).getByRole('button', { name: 'לעדכן עכשיו' }).click()
   // הדף נטען מחדש, באותו מסך, והפרמטר שעקף את המטמון הוסר מהכתובת
+  // בזמן הניווט אין דף להריץ בו קוד: נחשב עדיין כדף הישן
   await expect
-    .poll(() => page.evaluate(() => (window as unknown as { __old?: boolean }).__old))
+    .poll(() =>
+      page
+        .evaluate(() => (window as unknown as { __old?: boolean }).__old)
+        .catch(() => true as const),
+    )
     .toBeUndefined()
   await expect(page.getByText('62 מאכלים')).toBeVisible()
   await expect.poll(() => page.url()).not.toContain('updated=')
