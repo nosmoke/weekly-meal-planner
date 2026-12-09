@@ -13,11 +13,24 @@ export default defineConfig(({ command }) => ({
   base: '/weekly-meal-planner/',
   plugins: [
     react(),
+    // v2.2.0: מספר הגרסה בקובץ נפרד, כדי שהאפליקציה תזהה שיש גרסה חדשה בשרת
+    {
+      name: 'version-file',
+      apply: 'build',
+      generateBundle() {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'version.json',
+          source: JSON.stringify({ version: pkg.version }),
+        })
+      },
+    },
     // PWA (DESIGN §3): התקנה למסך הבית, ומעטפת האפליקציה זמינה גם בלי רשת.
     // הנתונים עצמם זמינים בלי רשת דרך המטמון של Firestore.
     VitePWA({
-      registerType: 'autoUpdate',
-      injectRegister: 'script-defer',
+      // v2.2.0: גרסה חדשה מחכה עד שהמשתמש לוחץ "לעדכן עכשיו" (DESIGN §3.1)
+      registerType: 'prompt',
+      injectRegister: false,
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
         name: 'מתכנן ארוחות שבועי',
