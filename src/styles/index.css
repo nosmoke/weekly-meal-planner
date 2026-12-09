@@ -656,6 +656,28 @@ code {
   font-weight: 500;
 }
 
+/* v2.7.1: שם הלוח בכותרת פותח תפריט להחלפת לוח, כמו התפריט של היום. הכותרת לא חותכת אותו,
+   ושם ארוך נקטע בשם עצמו */
+.app-title:has(.planner-menu) {
+  overflow: visible;
+}
+
+.planner-menu .planner-name {
+  display: inline-block;
+  max-width: 40vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+.planner-menu .day-menu {
+  /* נפתח לכיוון שם האפליקציה, כדי שלא ייצא מהמסך בטלפון */
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  max-width: calc(100vw - 2rem);
+  font-size: 0.9375rem;
+}
+
 .app-shell {
   flex: 1;
   display: flex;

@@ -10,7 +10,7 @@ test(
   { tag: '@v1.0.1' },
   async ({ page }) => {
     await signInToWeek(page, GUY.email, GUY.name)
-    await expect(page.locator('.app-title')).toHaveText('מתכנן ארוחות שבועי · הלוח שלי')
+    await expect(page.locator('.app-title')).toHaveText('מתכנן ארוחות שבועי · הלוח שלי▾')
     const toggle = page.getByRole('button', { name: 'תפריט', exact: true })
     const menu = page.getByRole('complementary', { name: 'תפריט ראשי' })
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createPlanner, goTo, GUY, resetEmulators, signInToWeek, openMenu } from './helpers'
+import { createPlanner, goTo, GUY, resetEmulators, signInToWeek } from './helpers'
 
 // v0.2.0: לוחות והגדרות לוח
 
@@ -10,17 +10,21 @@ test('creates more planners and switches between them', { tag: '@v0.2.0' }, asyn
   await createPlanner(page, 'ההורים', false)
 
   // הלוח החדש הופך לפעיל, עם מאגר ריק
-  await expect(page.locator('.app-title-planner')).toHaveText(' · ההורים')
+  await expect(page.locator('.app-title-planner .planner-name')).toHaveText('ההורים')
   await goTo(page, '#/foods')
   await expect(page.getByText('המאגר של הלוח הזה ריק.')).toBeVisible()
 
-  // מעבר חזרה מתפריט הצד, שנסגר אחרי הבחירה
-  await openMenu(page)
-  const select = page.getByRole('combobox', { name: 'הלוח הנוכחי' })
-  const first = await select.locator('option', { hasText: 'הלוח שלי' }).getAttribute('value')
-  await select.selectOption(first!)
-  await expect(page.locator('.side-menu.open')).toHaveCount(0)
-  await expect(page.locator('.app-title-planner')).toHaveText(' · הלוח שלי')
+  // v2.7.1: מעבר חזרה מהתפריט שנפתח משם הלוח בכותרת
+  await expect(page.locator('.side-menu .planner-select')).toHaveCount(0)
+  await page.locator('.planner-menu .day-menu-trigger').click()
+  const switcher = page.getByRole('menu', { name: 'החלפת לוח' })
+  await expect(switcher.getByRole('menuitemcheckbox', { name: 'ההורים' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  )
+  await switcher.getByRole('menuitemcheckbox', { name: 'הלוח שלי' }).click()
+  await expect(switcher).toHaveCount(0)
+  await expect(page.locator('.app-title-planner .planner-name')).toHaveText('הלוח שלי')
   await goTo(page, '#/')
   await expect(page.locator('.days')).toBeVisible()
   await goTo(page, '#/foods')
@@ -42,7 +46,7 @@ test(
     await card.getByRole('button', { name: 'שמירה' }).click()
     await expect(card.getByText('נשמר')).toBeVisible()
 
-    await expect(page.locator('.app-title-planner')).toHaveText(' · הבית שלנו')
+    await expect(page.locator('.app-title-planner .planner-name')).toHaveText('הבית שלנו')
     await goTo(page, '#/')
     await expect(page.locator('.day h3').first()).toContainText('שבת')
     await page.locator('.day.today .meal-row').filter({ hasText: 'ערב' }).click()

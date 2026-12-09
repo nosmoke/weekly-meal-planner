@@ -89,7 +89,7 @@ export async function createPlanner(page: Page, name: string, withSeed: boolean)
   await page.getByPlaceholder('למשל: הבית שלנו').fill(name)
   await page.getByLabel('להתחיל עם המאגר הבסיסי של מאכלים').setChecked(withSeed)
   await page.getByRole('button', { name: 'יצירה' }).click()
-  await expect(page.locator('.app-title-planner')).toHaveText(` · ${name}`)
+  await expect(page.locator('.app-title-planner .planner-name')).toHaveText(name)
   await expect(page.locator('.days')).toBeVisible()
 }
 
@@ -163,4 +163,14 @@ export async function dayMenuItem(day: Locator, name: string): Promise<Locator> 
 export async function chooseTheme(page: Page, name: 'בהיר' | 'כהה' | 'לפי הסגנון') {
   await goTo(page, '#/settings')
   await page.locator('.settings-card.appearance').getByRole('radio', { name }).click()
+}
+
+/** v2.7.1: שמות הלוחות בתפריט שנפתח משם הלוח בכותרת. סוגר את התפריט אחרי הבדיקה. */
+export async function expectPlanners(page: Page, names: string[]): Promise<void> {
+  const trigger = page.locator('.planner-menu .day-menu-trigger')
+  await trigger.click()
+  const items = page.locator('.planner-menu [role="menuitemcheckbox"] .day-menu-label')
+  await expect(items).toHaveText(names)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.planner-menu [role="menu"]')).toHaveCount(0)
 }

@@ -280,6 +280,11 @@ function SignedInApp({ user, theme, style, background, signOut }: SignedInProps)
       <Header
         kind="signedIn"
         plannerName={session.status === 'ready' ? session.planner.name : undefined}
+        planners={
+          session.status === 'ready'
+            ? { list: session.planners, currentId: session.planner.id, onSelect: choosePlanner }
+            : undefined
+        }
         menuOpen={menuVisible}
         onToggleMenu={toggleMenu}
         menuId={MENU_ID}

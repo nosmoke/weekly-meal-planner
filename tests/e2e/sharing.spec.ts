@@ -10,6 +10,7 @@ import {
   signIn,
   signInToWeek,
   todayMeal,
+  expectPlanners,
 } from './helpers'
 
 // v0.5.0: שיתוף והרשאות
@@ -48,7 +49,7 @@ test(
     await joinViaLink(dana, link)
 
     // לא נוצר לדנה לוח ריק משלה: רק הלוח המשותף
-    await expect(dana.locator('.planner-select option')).toHaveText(['הלוח שלי'])
+    await expectPlanners(dana, ['הלוח שלי'])
 
     // עורכת: שינוי שלה מופיע אצל הבעלים
     await goTo(page, '#/')
@@ -74,7 +75,7 @@ test(
     await dana.getByRole('button', { name: 'לא עכשיו' }).click()
     // ויתור בכניסה ראשונה: נוצר לה לוח משלה
     await expect(dana.locator('.days')).toBeVisible()
-    await expect(dana.locator('.planner-select option')).toHaveCount(1)
+    await expectPlanners(dana, ['הלוח שלי'])
     await goTo(dana, '#/foods')
     await expect(dana.getByText('62 מאכלים')).toBeVisible()
   },
@@ -174,7 +175,7 @@ test(
     await dana.goto(link)
     await expect(dana.getByText(/לא מצאנו הזמנה פעילה לכתובת dana@example.com/)).toBeVisible()
     await dana.getByRole('button', { name: 'המשך לאפליקציה' }).click()
-    await expect(dana.locator('.planner-select option')).toHaveCount(1)
+    await expectPlanners(dana, ['הלוח שלי'])
   },
 )
 
@@ -202,7 +203,7 @@ test(
     await signIn(dana, DANA.email, DANA.name, link.split('/weekly-meal-planner/')[1])
     await expect(dana.getByText('הוזמנת ללוח "הלוח שלי" על ידי Guy.')).toBeVisible()
     await joinViaLink(dana, link)
-    await expect(dana.locator('.planner-select option')).toHaveText(['הלוח שלי'])
+    await expectPlanners(dana, ['הלוח שלי'])
 
     // מעכשיו היא מורשית: כניסה רגילה בלי קישור עובדת
     await dana.reload()

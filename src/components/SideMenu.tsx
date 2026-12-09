@@ -74,24 +74,6 @@ export function SideMenu(props: Props) {
         aria-label={he.menu.label}
         inert={drawer && !open}
       >
-        {planners && !rail && (
-          <label className="planner-select field">
-            <span className="muted small">{he.nav.currentPlanner}</span>
-            <select
-              value={planners.currentId}
-              onChange={(e) => {
-                planners.onSelect(e.target.value)
-                closeIfDrawer()
-              }}
-            >
-              {planners.list.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
         {planners && (
           <nav className="app-nav">
             <ul className="app-nav-links">
