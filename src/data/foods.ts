@@ -23,21 +23,58 @@ function foodsCollection(plannerId: string) {
   return collection(getDb(), 'planners', plannerId, 'foods')
 }
 
+/**
+ * v2.7.1: האזנה אחת למאגר של כל לוח, שמשותפת לכל המסכים. מעבר בין "השבוע" ל"מאגר" לא פותח
+ * האזנה חדשה, ולכן לא קורא שוב את כל המאכלים. ההאזנה נסגרת כמה דקות אחרי שאף מסך לא צריך אותה.
+ */
+type SharedFoods = {
+  listeners: Set<{ onChange: (foods: FoodWithId[]) => void; onError: (error: Error) => void }>
+  latest?: FoodWithId[]
+  stop: () => void
+  closeTimer?: ReturnType<typeof setTimeout>
+}
+const shared = new Map<string, SharedFoods>()
+export const FOODS_KEEP_ALIVE_MS = 5 * 60_000
+
 export function subscribeFoods(
   plannerId: string,
   onChange: (foods: FoodWithId[]) => void,
   onError: (error: Error) => void,
 ): () => void {
-  return onSnapshot(
-    foodsCollection(plannerId),
-    (snapshot) =>
-      onChange(
-        snapshot.docs
+  let entry = shared.get(plannerId)
+  if (!entry) {
+    const created: SharedFoods = { listeners: new Set(), stop: () => {} }
+    created.stop = onSnapshot(
+      foodsCollection(plannerId),
+      (snapshot) => {
+        created.latest = snapshot.docs
           .map((d) => ({ id: d.id, ...(d.data() as Food) }))
-          .sort((a, b) => a.name.localeCompare(b.name, 'he')),
-      ),
-    onError,
-  )
+          .sort((a, b) => a.name.localeCompare(b.name, 'he'))
+        for (const l of created.listeners) l.onChange(created.latest)
+      },
+      (error) => {
+        // אחרי שגיאה Firestore סוגר את ההאזנה: הבא שיבקש יפתח חדשה
+        shared.delete(plannerId)
+        for (const l of created.listeners) l.onError(error)
+      },
+    )
+    shared.set(plannerId, created)
+    entry = created
+  }
+  clearTimeout(entry.closeTimer)
+  const listener = { onChange, onError }
+  entry.listeners.add(listener)
+  if (entry.latest) onChange(entry.latest)
+  const current = entry
+  return () => {
+    current.listeners.delete(listener)
+    if (current.listeners.size > 0) return
+    current.closeTimer = setTimeout(() => {
+      if (current.listeners.size > 0) return
+      current.stop()
+      if (shared.get(plannerId) === current) shared.delete(plannerId)
+    }, FOODS_KEEP_ALIVE_MS)
+  }
 }
 
 function systemFields(uid: string) {

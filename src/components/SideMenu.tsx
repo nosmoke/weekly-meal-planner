@@ -111,26 +111,21 @@ export function SideMenu(props: Props) {
             </ul>
           </nav>
         )}
+        {/* v2.7.1: התנתקות כמו שאר הטאבים: סמל וטקסט, בלי מסגרת, ובסרגל רק הסמל */}
         <div className="side-menu-footer">
-          {rail ? (
-            <button
-              type="button"
-              className="icon-button rail-sign-out"
-              aria-label={he.signOut}
-              title={he.signOut}
-              onClick={() => setConfirmingSignOut(true)}
-            >
-              <SignOutIcon />
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="button-secondary"
-              onClick={() => setConfirmingSignOut(true)}
-            >
-              {he.signOut}
-            </button>
-          )}
+          <ul className="app-nav-links">
+            <li>
+              <button
+                type="button"
+                className="nav-button sign-out"
+                title={rail ? he.signOut : undefined}
+                onClick={() => setConfirmingSignOut(true)}
+              >
+                <SignOutIcon />
+                <span className={rail ? 'visually-hidden' : 'nav-label'}>{he.signOut}</span>
+              </button>
+            </li>
+          </ul>
         </div>
       </aside>
       {confirmingSignOut && (

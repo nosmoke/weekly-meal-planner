@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { Day, Food, NotificationPreferences } from '../data/types'
 import { reminderLabels } from './labels'
-import { dueReminders, isDue, localNow, safeTimeZone, type PlannerReminderInput } from './reminders'
+import {
+  daysToLoad,
+  dueReminders,
+  foodIdsIn,
+  isDue,
+  localNow,
+  safeTimeZone,
+  type PlannerReminderInput,
+} from './reminders'
 
 const notifications: NotificationPreferences = {
   push: true,
@@ -120,5 +128,40 @@ describe('due reminders', () => {
     expect(dueReminders(input([planned]), recipient, saturday)).toEqual([])
     expect(dueReminders(input([]), recipient, at('21:05', '2026-12-11'))).toEqual([])
     expect(dueReminders(input([]), { uid: 'u1', notifications }, saturday)).toEqual([])
+  })
+})
+
+// v2.7.1: הפונקציה קוראת רק את מה שצריך
+describe('what the function reads', () => {
+  const settings = { weekStartDay: 0 as const }
+  const weekPlanner = { uid: 'u1', notifications: { ...notifications, weekPlan: true } }
+
+  it('reads next week only when it is time to check if it is empty', () => {
+    // רגיל: מאתמול עד מחרתיים, עם יום לכל כיוון בשביל אזורי הזמן
+    expect(daysToLoad(at('12:00', '2026-12-10'), settings, [weekPlanner])).toEqual({
+      from: '2026-12-08',
+      to: '2026-12-13',
+    })
+    // מוצאי שבת בשעת הערב: עד סוף השבוע הבא
+    expect(daysToLoad(at('21:05', '2026-12-12'), settings, [weekPlanner]).to).toBe('2026-12-21')
+    // מי שלא ביקש תזכורת לשבוע הבא לא מרחיב את הטווח
+    expect(daysToLoad(at('21:05', '2026-12-12'), settings, [{ uid: 'u2', notifications }]).to).toBe(
+      '2026-12-15',
+    )
+  })
+
+  it('reads only the foods in the meals', () => {
+    const item = (foodId?: string) => ({ ...(foodId ? { foodId } : {}), name: 'x', categories: [] })
+    const meal = (...items: ReturnType<typeof item>[]) => ({
+      items,
+      diners: 2,
+      source: 'manual' as const,
+    })
+    const days = [
+      day('2026-12-10', { dinner: meal(item('stew'), item()), lunch: meal(item('chicken')) }),
+      day('2026-12-11', { dinner: meal(item('stew')) }),
+    ]
+    expect(foodIdsIn(days)).toEqual(['chicken', 'stew'])
+    expect(foodIdsIn([])).toEqual([])
   })
 })

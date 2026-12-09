@@ -408,3 +408,51 @@ test(
     expect(content.width).toBeGreaterThan(60)
   },
 )
+
+test(
+  'the light and dark choice is split into equal parts',
+  { tag: '@v2.7.1' },
+  async ({ page }) => {
+    await signInToWeek(page, GUY.email, GUY.name)
+    await goTo(page, '#/settings')
+    const toggle = page.locator('.settings-card.appearance .theme-toggle')
+    const box = (await toggle.boundingBox())!
+    const widths = await toggle
+      .getByRole('radio')
+      .evaluateAll((buttons) => buttons.map((b) => b.getBoundingClientRect().width))
+    expect(widths).toHaveLength(3)
+    // בלי רווח ריק בסוף, וכל החלקים באותו רוחב
+    expect(Math.abs(widths.reduce((a, b) => a + b, 0) - box.width)).toBeLessThan(4)
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(3)
+  },
+)
+
+for (const style of ['פופ', 'לילה', 'פסטל'] as const) {
+  test(
+    `the week arrows stay in place when the actions wrap (${style})`,
+    { tag: '@v2.7.1' },
+    async ({ page }) => {
+      await page.setViewportSize({ width: 1400, height: 900 })
+      await signInToWeek(page, GUY.email, GUY.name)
+      // השבוע הזה עם ארוחה: יש גם "ליומן" ו"ניקוי השבוע"
+      await planToday(page, 'ערב', ['פסטה'])
+      await goTo(page, '#/settings')
+      await page.getByRole('radio', { name: style }).check()
+      await goTo(page, '#/')
+      await expect(page.getByRole('button', { name: 'ניקוי השבוע' })).toBeVisible()
+      const arrows = async () => ({
+        previous: await page.getByRole('button', { name: 'השבוע הקודם' }).boundingBox(),
+        next: await page.getByRole('button', { name: 'השבוע הבא' }).boundingBox(),
+      })
+      const busy = await arrows()
+      // השבוע הבא ריק: פחות כפתורים
+      await page.getByRole('button', { name: 'השבוע הבא' }).click()
+      await expect(page.getByRole('button', { name: 'ניקוי השבוע' })).toHaveCount(0)
+      const quiet = await arrows()
+      for (const key of ['previous', 'next'] as const) {
+        expect(Math.abs(quiet[key]!.x - busy[key]!.x)).toBeLessThan(2)
+        expect(Math.abs(quiet[key]!.y - busy[key]!.y)).toBeLessThan(2)
+      }
+    },
+  )
+}

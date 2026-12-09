@@ -58,7 +58,8 @@ test(
     await expect(foodRow(page, 'פסטה')).toBeVisible()
 
     // היום: דנה מבשלת בערב וגיא בצהריים (v1.10.1: לכל ארוחה), ובבוקר לא משנה
-    const todayName = WEEK_DAYS[new Date().getDay()]
+    // היום לפי השעון של הדפדפן (Asia/Jerusalem), ולא של Node, שרץ ב-UTC: סביב חצות הם שונים
+    const todayName = WEEK_DAYS[await page.evaluate(() => new Date().getDay())]
     await goTo(page, '#/settings')
     const mealCooks = page.getByRole('group', { name: 'מי מבשל בכל ארוחה' })
     await mealCooks
