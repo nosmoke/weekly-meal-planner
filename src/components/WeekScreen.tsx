@@ -296,7 +296,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic' }: Props) {
       )}
 
       {days && (
-        <ol className={focused ? 'days focus' : 'days'}>
+        <ol className={focused ? 'days focus' : 'days'} data-meals={mealTypes.length}>
           {dates.map((date) => {
             const day = days[date]
             const isToday = date === todayDate

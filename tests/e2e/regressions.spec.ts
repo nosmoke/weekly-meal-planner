@@ -186,3 +186,45 @@ test(
     await expect(dialog.locator('.leftovers button', { hasText: 'חזה עוף' })).toBeVisible()
   },
 )
+
+test(
+  'on a tablet, pop days are wide enough and meals line up across days',
+  { tag: ['@bug', '@v1.5.2'] },
+  async ({ page }) => {
+    // באייפד לאורך שבעה טורים היו צרים מדי, התאריך גלש מהכותרת, פס ההתקדמות הוצג
+    // כשורת עיגולים, והקישורים הנוספים של היום הזיזו את הארוחות שלו מהקו
+    await page.setViewportSize({ width: 820, height: 1180 })
+    await signInToWeek(page, GUY.email, GUY.name)
+    await page.locator('.day').nth(0).locator('.meal-row').filter({ hasText: 'ערב' }).click()
+    await page.locator('.combobox input').fill('פסטה')
+    await page.locator('.suggestions button', { hasText: 'פסטה' }).first().click()
+    await page.getByRole('button', { name: 'שמירה' }).click()
+    await expect(page.locator('dialog[open]')).toHaveCount(0)
+    await goTo(page, '#/settings')
+    await page.getByRole('radio', { name: 'פופ' }).check()
+    await goTo(page, '#/')
+    const days = page.locator('.days > .day')
+    await expect(days).toHaveCount(7)
+
+    for (const day of await days.all()) {
+      const box = (await day.boundingBox())!
+      expect(box.width).toBeGreaterThan(150)
+      // התאריך לא גולש מהכותרת
+      const header = (await day.locator('.day-header').boundingBox())!
+      const date = (await day.locator('.day-header h3 .muted').boundingBox())!
+      expect(date.x).toBeGreaterThanOrEqual(header.x - 1)
+      expect(date.x + date.width).toBeLessThanOrEqual(header.x + header.width + 1)
+    }
+
+    // ליום הראשון יש "העתקת היום" ו"ניקוי היום", ולשני לא. הארוחות שלהם באותו גובה
+    const first = (n: number) => days.nth(n).locator('.meals > li').first().boundingBox()
+    expect(
+      Math.abs((await days.nth(0).boundingBox())!.y - (await days.nth(1).boundingBox())!.y),
+    ).toBeLessThan(2)
+    expect(Math.abs((await first(0))!.y - (await first(1))!.y)).toBeLessThan(2)
+
+    // פס ההתקדמות: משבצות, לא עיגולים צרים
+    const segment = (await page.locator('.week-segments > span').first().boundingBox())!
+    expect(segment.width).toBeGreaterThan(10)
+  },
+)
