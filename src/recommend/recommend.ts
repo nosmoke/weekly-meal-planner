@@ -9,7 +9,7 @@ import type {
   MealType,
 } from '../data/types'
 import { addDays, daysBetween, type ISODate } from '../week/dates'
-import { leftoverItem, type Leftover } from '../week/leftovers'
+import { defaultServings, leftoverItem, type Leftover } from '../week/leftovers'
 
 /**
  * המלצות מבוססות כללים (DESIGN §5). הכול כאן טהור: אותו קלט ואותו מחולל אקראי
@@ -187,7 +187,12 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
     if (!food) return
     chosenIds.add(food.id)
     kosher.add(kosherOf(food))
-    picked.push({ foodId: food.id, name: food.name, categories: food.categories })
+    picked.push({
+      foodId: food.id,
+      name: food.name,
+      categories: food.categories,
+      ...(input.diners ? { servings: defaultServings(food, input.diners) } : {}),
+    })
   })
   return [...locked, ...picked]
 }
@@ -204,6 +209,8 @@ export function recommendMany(
     templates: MealTemplates | undefined
     /** השאריות שזמינות לכל ארוחה, לפי מה ששמור */
     leftoversFor?: (target: PlanTarget) => Leftover[]
+    /** v1.2.0: מספר הסועדים בכל ארוחה. ברירת מחדל: base.diners */
+    dinersFor?: (target: PlanTarget) => number
   },
 ): Map<string, MealItem[]> {
   const usage: Usage = new Map([...base.usage].map(([k, v]) => [k, [...v]]))
@@ -222,6 +229,7 @@ export function recommendMany(
       mealType,
       template: templateFor(base.templates, mealType),
       leftovers,
+      diners: base.dinersFor?.({ date, mealType }) ?? base.diners,
     })
     for (const item of items) {
       if (item.foodId && item.leftoverFrom) {

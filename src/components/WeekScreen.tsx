@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { copyDays, subscribeDays } from '../data/days'
 import { subscribeFoods, type FoodWithId } from '../data/foods'
-import type { Day, MealType, PlannerWithId, Role } from '../data/types'
+import { dinersFor, type Day, type MealType, type PlannerWithId, type Role } from '../data/types'
 import { he } from '../i18n/he'
 import { addDays, startOfWeek, today, weekDates, type ISODate } from '../week/dates'
 import { formatDayMonth, formatDayTitle, weekdayName } from '../week/format'
@@ -35,7 +35,7 @@ const UNDO_MS = 10_000
 
 export function WeekScreen({ uid, planner, role }: Props) {
   const canEdit = role !== 'viewer'
-  const { weekStartDay, defaultDiners } = planner.settings
+  const { weekStartDay } = planner.settings
   const todayDate = today()
   const [offset, setOffset] = useState(0)
   const start = addDays(startOfWeek(todayDate, weekStartDay), offset * 7)
@@ -265,13 +265,18 @@ export function WeekScreen({ uid, planner, role }: Props) {
                       <>
                         <span className="meal-type">{he.mealTypes[mealType]}</span>
                         <span className="meal-content">
-                          {entry && entry.items.length > 0 ? (
+                          {entry?.skipped ? (
+                            <span className="muted">{he.week.skipped}</span>
+                          ) : entry && entry.items.length > 0 ? (
                             withCurrentFood(entry.items, foods)
                               .map((i) => {
                                 const name = i.leftoverFrom
                                   ? `${i.name} (${he.week.leftover})`
                                   : i.name
-                                return i.servings ? `${name} (${i.servings})` : name
+                                // מנות מוצגות רק כשהן שונות ממספר הסועדים
+                                return i.servings && i.servings !== entry.diners
+                                  ? `${name} (${i.servings})`
+                                  : name
                               })
                               .join(' · ')
                           ) : !entry?.note ? (
@@ -279,9 +284,11 @@ export function WeekScreen({ uid, planner, role }: Props) {
                           ) : null}
                           {entry?.note && <span className="meal-note">{entry.note}</span>}
                         </span>
-                        {entry && entry.diners !== defaultDiners && (
-                          <span className="tag">{he.week.dinersBadge(entry.diners)}</span>
-                        )}
+                        {entry &&
+                          !entry.skipped &&
+                          entry.diners !== dinersFor(planner.settings, mealType) && (
+                            <span className="tag">{he.week.dinersBadge(entry.diners)}</span>
+                          )}
                       </>
                     )
                     return (
@@ -289,7 +296,7 @@ export function WeekScreen({ uid, planner, role }: Props) {
                         {canEdit ? (
                           <button
                             type="button"
-                            className="meal-row"
+                            className={entry?.skipped ? 'meal-row skipped' : 'meal-row'}
                             onClick={() => setEditing({ date, mealType })}
                           >
                             {content}
@@ -315,7 +322,7 @@ export function WeekScreen({ uid, planner, role }: Props) {
           mealType={editing.mealType}
           entry={days?.[editing.date]?.meals[editing.mealType]}
           foods={foods}
-          defaultDiners={defaultDiners}
+          defaultDiners={dinersFor(planner.settings, editing.mealType)}
           templates={planner.settings.mealTemplates}
           kosherSeparation={planner.settings.kosherSeparation}
           days={Object.values(days ?? {})}

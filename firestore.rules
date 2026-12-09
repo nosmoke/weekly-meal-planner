@@ -117,13 +117,29 @@ service cloud.firestore {
 
     function validSettings(s) {
       return s is map
-        && s.keys().hasOnly(['weekStartDay', 'snacksEnabled', 'kosherSeparation', 'defaultDiners', 'mealTemplates'])
+        && s.keys().hasOnly(['weekStartDay', 'snacksEnabled', 'kosherSeparation', 'defaultDiners', 'mealDiners', 'mealTemplates'])
         && s.keys().hasAll(['weekStartDay', 'snacksEnabled', 'kosherSeparation', 'defaultDiners'])
         && isIntBetween(s.weekStartDay, 0, 6)
         && s.snacksEnabled is bool
         && s.kosherSeparation is bool
         && isIntBetween(s.defaultDiners, 1, 30)
+        && (!('mealDiners' in s) || validMealDiners(s.mealDiners))
         && (!('mealTemplates' in s) || validTemplates(s.mealTemplates));
+    }
+
+    // v1.2.0: מספר סועדים ברירת מחדל לכל ארוחה
+    function validDinersIfPresent(d, key) {
+      return !(key in d) || isIntBetween(d[key], 1, 30);
+    }
+
+    function validMealDiners(d) {
+      return d is map
+        && d.keys().hasOnly(['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'])
+        && validDinersIfPresent(d, 'breakfast')
+        && validDinersIfPresent(d, 'morningSnack')
+        && validDinersIfPresent(d, 'lunch')
+        && validDinersIfPresent(d, 'afternoonSnack')
+        && validDinersIfPresent(d, 'dinner');
     }
 
     // תבניות ארוחה (DESIGN §5.1): לכל סוג ארוחה רשימה של עד 8 משבצות.
@@ -183,13 +199,15 @@ service cloud.firestore {
 
     function validMeal(m) {
       return m is map
-        && m.keys().hasOnly(['items', 'diners', 'note', 'source', 'serveTime'])
+        && m.keys().hasOnly(['items', 'diners', 'note', 'source', 'serveTime', 'skipped'])
         && m.keys().hasAll(['items', 'diners', 'source'])
         && m.items is list && m.items.size() <= 30
         && isIntBetween(m.diners, 1, 30)
         && m.source in ['manual', 'recommended']
         && (!('note' in m) || (m.note is string && m.note.size() <= 200))
-        && (!('serveTime' in m) || (m.serveTime is string && m.serveTime.matches('^[0-2][0-9]:[0-5][0-9]$')));
+        && (!('serveTime' in m) || (m.serveTime is string && m.serveTime.matches('^[0-2][0-9]:[0-5][0-9]$')))
+        // v1.2.0: ארוחה לא רלוונטית, בלי פריטים
+        && (!('skipped' in m) || (m.skipped == true && m.items.size() == 0));
     }
 
     function validMealIfPresent(meals, key) {

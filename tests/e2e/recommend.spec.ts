@@ -51,12 +51,14 @@ test(
 
     // ביטול: שום דבר לא נשמר
     await today.getByRole('button', { name: 'המלצה ליום' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'להמלצה' }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog.locator('.plan-preview dt')).toHaveText(['בוקר', 'צהריים'])
     await dialog.getByRole('button', { name: 'ביטול' }).click()
     await expect(todayMeal(page, 'בוקר')).toContainText('הוספה')
 
     await today.getByRole('button', { name: 'המלצה ליום' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'להמלצה' }).click()
     await dialog.getByRole('button', { name: 'הגרלה מחדש' }).click()
     await dialog.getByRole('button', { name: 'שמירת ההמלצה' }).click()
     await expect(dialog).toBeHidden()
@@ -70,6 +72,7 @@ test(
 test('recommends a whole week with variety', { tag: '@v0.6.0' }, async ({ page }) => {
   await signInToWeek(page, GUY.email, GUY.name)
   await page.getByRole('button', { name: 'המלצה לשבוע' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'להמלצה' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.locator('.plan-preview > li')).toHaveCount(7)
   await expect(dialog.locator('.plan-preview dd')).toHaveCount(21)

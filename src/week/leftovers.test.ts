@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FoodWithId } from '../data/foods'
 import type { Day, MealEntry } from '../data/types'
-import { leftoverItem, leftoversFor } from './leftovers'
+import { defaultServings, leftoverItem, leftoversFor, plannedServings } from './leftovers'
 
 const food = (id: string, yieldServings?: number) =>
   ({
@@ -47,17 +47,38 @@ describe('leftoversFor', () => {
     expect(leftoversFor({ date: '2026-12-07', mealType: 'lunch' }, days, foods)).toHaveLength(1)
   })
 
-  it('uses explicit servings and ignores foods without a yield', () => {
+  it('leaves what was prepared beyond the diners', () => {
     const days = [
       day('2026-12-06', {
         dinner: meal([
+          // מנות = כמה מכינים: 5 לשני סועדים משאירות 3
           { foodId: 'stew', name: 'stew', categories: ['protein'], servings: 5 },
+          // בלי מנות ובלי כמות למאכל: בדיוק לסועדים
           { foodId: 'salad', name: 'salad', categories: ['vegetable'] },
         ]),
       }),
     ]
-    const [left] = leftoversFor({ date: '2026-12-07', mealType: 'dinner' }, days, foods)
-    expect(left.servings).toBe(1)
+    expect(leftoversFor({ date: '2026-12-07', mealType: 'dinner' }, days, foods)).toEqual([
+      expect.objectContaining({ foodId: 'stew', servings: 3 }),
+    ])
+  })
+
+  it('offers leftovers from extra servings typed by hand, even without a yield', () => {
+    const days = [
+      day('2026-12-06', {
+        dinner: meal([{ foodId: 'salad', name: 'salad', categories: ['vegetable'], servings: 4 }]),
+      }),
+    ]
+    expect(leftoversFor({ date: '2026-12-07', mealType: 'lunch' }, days, foods)).toEqual([
+      expect.objectContaining({ foodId: 'salad', servings: 2 }),
+    ])
+    // פחות מהסועדים: אין שאריות
+    const short = [
+      day('2026-12-06', {
+        dinner: meal([{ foodId: 'stew', name: 'stew', categories: ['protein'], servings: 1 }]),
+      }),
+    ]
+    expect(leftoversFor({ date: '2026-12-07', mealType: 'lunch' }, short, foods)).toEqual([])
   })
 
   it('subtracts leftovers already eaten, but not by the meal being edited', () => {
@@ -91,5 +112,19 @@ describe('leftoverItem', () => {
     }
     expect(leftoverItem(left, 3)).toMatchObject({ servings: 3, leftoverFrom: '2026-12-06' })
     expect(leftoverItem({ ...left, servings: 1 }, 3).servings).toBe(1)
+  })
+})
+
+describe('servings', () => {
+  it('defaults to what the food yields, otherwise the diners', () => {
+    expect(defaultServings({ yieldServings: 6 }, 3)).toBe(6)
+    expect(defaultServings({}, 3)).toBe(3)
+    expect(defaultServings(undefined, 3)).toBe(3)
+  })
+
+  it('reads what a saved item prepares', () => {
+    expect(plannedServings({ servings: 2 }, { yieldServings: 6 }, 3)).toBe(2)
+    expect(plannedServings({}, { yieldServings: 6 }, 3)).toBe(6)
+    expect(plannedServings({}, undefined, 3)).toBe(3)
   })
 })

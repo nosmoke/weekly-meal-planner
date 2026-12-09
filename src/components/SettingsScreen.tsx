@@ -1,6 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { updatePlanner } from '../data/planners'
-import { LIMITS, type PlannerWithId, type Role, type WeekDay } from '../data/types'
+import {
+  LIMITS,
+  MEAL_TYPES,
+  SNACK_MEAL_TYPES,
+  type MealType,
+  type PlannerWithId,
+  type Role,
+  type WeekDay,
+} from '../data/types'
 import { he } from '../i18n/he'
 import { SettingsCard } from './SettingsCard'
 
@@ -18,6 +26,11 @@ export function SettingsScreen({ planner, role }: Props) {
   const [diners, setDiners] = useState(String(planner.settings.defaultDiners))
   const [snacksEnabled, setSnacksEnabled] = useState(planner.settings.snacksEnabled)
   const [kosherSeparation, setKosherSeparation] = useState(planner.settings.kosherSeparation)
+  const [mealDiners, setMealDiners] = useState<Partial<Record<MealType, string>>>(() =>
+    Object.fromEntries(
+      Object.entries(planner.settings.mealDiners ?? {}).map(([m, n]) => [m, String(n)]),
+    ),
+  )
   const [status, setStatus] = useState<Status>('idle')
 
   const trimmed = name.trim()
@@ -27,10 +40,17 @@ export function SettingsScreen({ planner, role }: Props) {
     Number.isInteger(dinersNumber) &&
     dinersNumber >= LIMITS.dinersMin &&
     dinersNumber <= LIMITS.dinersMax
+  const validCount = (text: string | undefined) => {
+    if (!text?.trim()) return true
+    const n = Number(text)
+    return Number.isInteger(n) && n >= LIMITS.dinersMin && n <= LIMITS.dinersMax
+  }
+  const mealDinersValid = MEAL_TYPES.every((m) => validCount(mealDiners[m]))
+  const shownMeals = MEAL_TYPES.filter((m) => snacksEnabled || !SNACK_MEAL_TYPES.includes(m))
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
-    if (readOnly || !nameValid || !dinersValid) return
+    if (readOnly || !nameValid || !dinersValid || !mealDinersValid) return
     setStatus('saving')
     try {
       await updatePlanner(planner.id, {
@@ -39,6 +59,9 @@ export function SettingsScreen({ planner, role }: Props) {
           ...planner.settings,
           weekStartDay,
           defaultDiners: dinersNumber,
+          mealDiners: Object.fromEntries(
+            MEAL_TYPES.filter((m) => mealDiners[m]?.trim()).map((m) => [m, Number(mealDiners[m])]),
+          ),
           snacksEnabled,
           kosherSeparation,
         },
@@ -111,6 +134,36 @@ export function SettingsScreen({ planner, role }: Props) {
             )}
           </label>
 
+          <fieldset className="field meal-diners">
+            <legend>{he.settings.mealDiners}</legend>
+            <div className="meal-diners-row">
+              {shownMeals.map((m) => (
+                <label key={m}>
+                  <span>{he.mealTypes[m]}</span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={LIMITS.dinersMin}
+                    max={LIMITS.dinersMax}
+                    placeholder={dinersValid ? String(dinersNumber) : ''}
+                    value={mealDiners[m] ?? ''}
+                    onChange={(e) => {
+                      setMealDiners((d) => ({ ...d, [m]: e.target.value }))
+                      setStatus('idle')
+                    }}
+                    aria-invalid={!validCount(mealDiners[m])}
+                  />
+                </label>
+              ))}
+            </div>
+            <small className="muted">{he.settings.mealDinersHint}</small>
+            {!mealDinersValid && (
+              <small className="error">
+                {he.settings.invalidDiners(LIMITS.dinersMin, LIMITS.dinersMax)}
+              </small>
+            )}
+          </fieldset>
+
           <label className="checkbox">
             <input
               type="checkbox"
@@ -146,7 +199,7 @@ export function SettingsScreen({ planner, role }: Props) {
               <button
                 type="submit"
                 className="button-primary"
-                disabled={!nameValid || !dinersValid}
+                disabled={!nameValid || !dinersValid || !mealDinersValid}
               >
                 {status === 'saving' ? he.settings.saving : he.settings.save}
               </button>

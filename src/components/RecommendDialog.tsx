@@ -1,12 +1,20 @@
 import { useEffect, useState } from 'react'
 import { saveMeals } from '../data/days'
 import type { FoodWithId } from '../data/foods'
-import type { Day, MealItem, PlannerSettings } from '../data/types'
+import {
+  dinersFor,
+  LIMITS,
+  MEAL_TYPES,
+  type Day,
+  type MealEntry,
+  type MealItem,
+  type PlannerSettings,
+} from '../data/types'
 import { he } from '../i18n/he'
 import { loadUsage } from '../recommend/history'
 import { recommendMany, targetKey, type PlanTarget, type Usage } from '../recommend/recommend'
 import type { ISODate } from '../week/dates'
-import { formatDayTitle } from '../week/format'
+import { formatDayTitle, formatShort, weekdayName } from '../week/format'
 import { Modal } from './Modal'
 import { writeOrQueue } from '../net/offline'
 import { leftoversFor } from '../week/leftovers'
@@ -28,8 +36,17 @@ type Props = {
 
 type Draft = { key: string; plan: Map<string, MealItem[]> }
 
+/** מספר הסועדים בכל ארוחה, כטקסט מהשדה. "0" או ריק: הארוחה לא רלוונטית */
+type DinersPlan = Record<string, string>
+
+function dinersCount(text: string | undefined): number | undefined {
+  const n = Number(text)
+  return text?.trim() && Number.isInteger(n) && n >= 0 && n <= LIMITS.dinersMax ? n : undefined
+}
+
 /**
- * המלצה ליום או לשבוע (DESIGN §5.3): ממלאת רק ארוחות ריקות, מוצגת כטיוטה,
+ * המלצה ליום או לשבוע (DESIGN §5.3). שלב ראשון (v1.2.0): כמה סועדים בכל ארוחה,
+ * ו-0 או X לארוחה לא רלוונטית. שלב שני: טיוטה שממלאת רק ארוחות ריקות,
  * ונשמרת רק באישור. "הגרלה מחדש" מחליפה את כל הטיוטה.
  */
 export function RecommendDialog({
@@ -46,18 +63,28 @@ export function RecommendDialog({
   const [usage, setUsage] = useState<Usage>()
   const [draft, setDraft] = useState<Draft>()
   const [status, setStatus] = useState<'idle' | 'saving' | 'error'>('idle')
+  const [diners, setDiners] = useState<DinersPlan>(() =>
+    Object.fromEntries(targets.map((t) => [targetKey(t), String(dinersFor(settings, t.mealType))])),
+  )
+  const [step, setStep] = useState<'setup' | 'draft'>('setup')
   const targetsKey = targets.map(targetKey).join(',')
+
+  const dinersOf = (t: PlanTarget) => dinersCount(diners[targetKey(t)])
+  const dinersValid = targets.every((t) => dinersOf(t) !== undefined)
+  const active = targets.filter((t) => (dinersOf(t) ?? 0) > 0)
+  const skipped = targets.filter((t) => dinersOf(t) === 0)
 
   const roll = (history: Usage) =>
     setDraft({
       key: targetsKey,
-      plan: recommendMany(targets, {
+      plan: recommendMany(active, {
         foods,
         usage: history,
         kosherSeparation: settings.kosherSeparation,
         rng: Math.random,
         templates: settings.mealTemplates,
         diners: settings.defaultDiners,
+        dinersFor: (t) => dinersOf(t) ?? dinersFor(settings, t.mealType),
         leftoversFor: (t) => leftoversFor(t, days, foods),
       }),
     })
@@ -66,9 +93,7 @@ export function RecommendDialog({
     let cancelled = false
     loadUsage(plannerId, targets)
       .then((history) => {
-        if (cancelled) return
-        setUsage(history)
-        roll(history)
+        if (!cancelled) setUsage(history)
       })
       .catch((error: unknown) => {
         console.error(error)
@@ -77,36 +102,56 @@ export function RecommendDialog({
     return () => {
       cancelled = true
     }
-    // הטיוטה נבנית פעם אחת בפתיחה; הגרלה מחדש היא פעולה של המשתמש
   }, [plannerId, targetsKey]) // oxlint-disable-line react-hooks/exhaustive-deps
 
-  const plan = draft?.key === targetsKey ? draft.plan : undefined
-  const filled = targets.filter((t) => (plan?.get(targetKey(t))?.length ?? 0) > 0)
+  const plan = step === 'draft' && draft?.key === targetsKey ? draft.plan : undefined
+  const filled = active.filter((t) => (plan?.get(targetKey(t))?.length ?? 0) > 0)
+
+  const next = () => {
+    if (!usage || !dinersValid) return
+    roll(usage)
+    setStep('draft')
+  }
 
   const save = async () => {
     if (!plan) return
     setStatus('saving')
     try {
-      await writeOrQueue(
-        saveMeals(
-          plannerId,
-          uid,
-          filled.map((t) => ({
-            ...t,
-            entry: {
-              items: plan.get(targetKey(t))!,
-              diners: settings.defaultDiners,
-              source: 'recommended' as const,
-            },
-          })),
-        ),
-      )
+      const entries: { date: ISODate; mealType: PlanTarget['mealType']; entry: MealEntry }[] = [
+        ...filled.map((t) => ({
+          ...t,
+          entry: {
+            items: plan.get(targetKey(t))!,
+            diners: dinersOf(t)!,
+            source: 'recommended' as const,
+          },
+        })),
+        // ארוחות שסומנו כלא רלוונטיות נשמרות ככאלה
+        ...skipped.map((t) => ({
+          ...t,
+          entry: {
+            items: [],
+            diners: dinersFor(settings, t.mealType),
+            source: 'manual' as const,
+            skipped: true as const,
+          },
+        })),
+      ]
+      await writeOrQueue(saveMeals(plannerId, uid, entries))
       onClose()
     } catch (error) {
       console.error(error)
       setStatus('error')
     }
   }
+
+  const setCell = (t: PlanTarget, value: string) =>
+    setDiners((d) => ({ ...d, [targetKey(t)]: value }))
+  const toggleSkip = (t: PlanTarget) =>
+    setCell(t, dinersOf(t) === 0 ? String(dinersFor(settings, t.mealType)) : '0')
+
+  const dayDates = dates.filter((date) => targets.some((t) => t.date === date))
+  const columns = MEAL_TYPES.filter((m) => targets.some((t) => t.mealType === m))
 
   return (
     <Modal
@@ -115,33 +160,128 @@ export function RecommendDialog({
         kind === 'day' ? he.recommend.dayTitle(formatDayTitle(dates[0])) : he.recommend.weekTitle
       }
       onClose={onClose}
-      width={34}
+      width={step === 'setup' ? 40 : 34}
       footer={
-        <>
-          <button
-            type="button"
-            className="button-primary"
-            disabled={!plan || filled.length === 0 || status === 'saving'}
-            onClick={save}
-          >
-            {status === 'saving' ? he.recommend.saving : he.recommend.save}
-          </button>
-          <button
-            type="button"
-            className="button-secondary"
-            disabled={!usage || status === 'saving'}
-            onClick={() => usage && roll(usage)}
-          >
-            {he.recommend.reroll}
-          </button>
-          <button type="button" className="button-secondary" onClick={onClose}>
-            {he.modal.cancel}
-          </button>
-        </>
+        step === 'setup' ? (
+          <>
+            <button
+              type="button"
+              className="button-primary"
+              disabled={!usage || !dinersValid || targets.length === 0}
+              onClick={next}
+            >
+              {usage || targets.length === 0 ? he.recommend.next : he.loading}
+            </button>
+            <button type="button" className="button-secondary" onClick={onClose}>
+              {he.modal.cancel}
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="button-primary"
+              disabled={!plan || filled.length + skipped.length === 0 || status === 'saving'}
+              onClick={save}
+            >
+              {status === 'saving' ? he.recommend.saving : he.recommend.save}
+            </button>
+            <button
+              type="button"
+              className="button-secondary"
+              disabled={!usage || status === 'saving'}
+              onClick={() => usage && roll(usage)}
+            >
+              {he.recommend.reroll}
+            </button>
+            <button
+              type="button"
+              className="button-secondary"
+              disabled={status === 'saving'}
+              onClick={() => setStep('setup')}
+            >
+              {he.recommend.back}
+            </button>
+            <button type="button" className="button-secondary" onClick={onClose}>
+              {he.modal.cancel}
+            </button>
+          </>
+        )
       }
     >
       {targets.length === 0 ? (
         <p>{he.recommend.nothingEmpty}</p>
+      ) : step === 'setup' ? (
+        <>
+          <p className="muted small">{he.recommend.setupIntro}</p>
+          <div className="diners-plan-wrap">
+            <table className="diners-plan">
+              <thead>
+                <tr>
+                  <th scope="col">
+                    <span className="visually-hidden">{he.recommend.dayColumn}</span>
+                  </th>
+                  {columns.map((m) => (
+                    <th key={m} scope="col">
+                      {he.mealTypes[m]}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {dayDates.map((date) => (
+                  <tr key={date}>
+                    <th scope="row">
+                      {weekdayName(date)}
+                      <span className="muted small"> {formatShort(date)}</span>
+                    </th>
+                    {columns.map((m) => {
+                      const t = targets.find((x) => x.date === date && x.mealType === m)
+                      if (!t) {
+                        return (
+                          <td key={m} className="muted" title={he.recommend.planned}>
+                            —
+                          </td>
+                        )
+                      }
+                      const n = dinersOf(t)
+                      const label = he.recommend.dinersCell(he.mealTypes[m], formatDayTitle(date))
+                      return (
+                        <td key={m} className={n === 0 ? 'skipped' : undefined}>
+                          <div className="diners-cell">
+                            <input
+                              type="number"
+                              inputMode="numeric"
+                              min={0}
+                              max={LIMITS.dinersMax}
+                              aria-label={label}
+                              value={diners[targetKey(t)] ?? ''}
+                              aria-invalid={n === undefined}
+                              onChange={(e) => setCell(t, e.target.value)}
+                            />
+                            <button
+                              type="button"
+                              className="icon-button"
+                              aria-label={he.recommend.skip(label)}
+                              aria-pressed={n === 0}
+                              title={he.recommend.skipHint}
+                              onClick={() => toggleSkip(t)}
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        </td>
+                      )
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {!dinersValid && (
+            <p className="error small">{he.recommend.invalidDiners(LIMITS.dinersMax)}</p>
+          )}
+        </>
       ) : !plan ? (
         status === 'error' ? null : (
           <p className="muted">{he.loading}</p>
@@ -150,36 +290,42 @@ export function RecommendDialog({
         <>
           <p className="muted small">{he.recommend.intro}</p>
           <ul className="plan-preview">
-            {dates
-              .filter((date) => targets.some((t) => t.date === date))
-              .map((date) => (
-                <li key={date}>
-                  <h3>{formatDayTitle(date)}</h3>
-                  <dl>
-                    {targets
-                      .filter((t) => t.date === date)
-                      .map((t) => {
-                        const items = plan.get(targetKey(t)) ?? []
-                        return (
-                          <div key={t.mealType} style={{ display: 'contents' }}>
-                            <dt>{he.mealTypes[t.mealType]}</dt>
-                            <dd>
-                              {items.length > 0 ? (
-                                items
+            {dayDates.map((date) => (
+              <li key={date}>
+                <h3>{formatDayTitle(date)}</h3>
+                <dl>
+                  {targets
+                    .filter((t) => t.date === date)
+                    .map((t) => {
+                      const items = plan.get(targetKey(t)) ?? []
+                      const n = dinersOf(t) ?? 0
+                      return (
+                        <div key={t.mealType} style={{ display: 'contents' }}>
+                          <dt>{he.mealTypes[t.mealType]}</dt>
+                          <dd>
+                            {n === 0 ? (
+                              <span className="muted">{he.week.skipped}</span>
+                            ) : items.length > 0 ? (
+                              <>
+                                {items
                                   .map((i) =>
                                     i.leftoverFrom ? `${i.name} (${he.week.leftover})` : i.name,
                                   )
-                                  .join(' · ')
-                              ) : (
-                                <span className="muted">{he.recommend.noMatch}</span>
-                              )}
-                            </dd>
-                          </div>
-                        )
-                      })}
-                  </dl>
-                </li>
-              ))}
+                                  .join(' · ')}
+                                {n !== dinersFor(settings, t.mealType) && (
+                                  <span className="tag">{he.week.dinersBadge(n)}</span>
+                                )}
+                              </>
+                            ) : (
+                              <span className="muted">{he.recommend.noMatch}</span>
+                            )}
+                          </dd>
+                        </div>
+                      )
+                    })}
+                </dl>
+              </li>
+            ))}
           </ul>
         </>
       )}
