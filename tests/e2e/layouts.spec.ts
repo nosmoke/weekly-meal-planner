@@ -11,7 +11,8 @@ async function chooseStyle(page: Page, name: string) {
   await goTo(page, '#/settings')
   await page.getByRole('radio', { name }).check()
   await goTo(page, '#/')
-  await expect(page.locator('.days')).toBeVisible()
+  await expect(page.locator('.week-header')).toBeVisible()
+  await expect(page.locator('.days')).toBeAttached()
 }
 
 test(
@@ -89,23 +90,47 @@ test(
 )
 
 test(
-  'pastel on a computer shows one day at a time too, and night makes today big',
-  { tag: '@v1.5.0' },
+  'on a computer, pop shows seven columns, night a bento with today big, and pastel a table of meals',
+  { tag: ['@v1.5.0', '@v1.5.1'] },
   async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.setViewportSize({ width: 1366, height: 768 })
     await signInToWeek(page, GUY.email, GUY.name)
-    await chooseStyle(page, 'פסטל')
-    await expect(page.getByRole('group', { name: 'ימי השבוע' })).toBeVisible()
-    await expect(page.locator('.day:visible')).toHaveCount(1)
-    // אין סרגל תחתון במחשב
-    await expect(page.getByRole('navigation', { name: 'ניווט' })).toHaveCount(0)
+    await planToday(page, 'ערב', ['שקשוקה'])
 
+    // פופ: שבעה טורים באותה שורה, ופס מחולק לפי ארוחות
+    await chooseStyle(page, 'פופ')
+    const tops = await page
+      .locator('.day')
+      .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
+    expect(new Set(tops).size).toBe(1)
+    await expect(page.locator('.week-segments > span')).toHaveCount(21)
+    await expect(page.locator('.week-segments > span.filled')).toHaveCount(1)
+    await expect(page.locator('.day.today li[data-meal="dinner"]')).toHaveAttribute(
+      'data-filled',
+      'true',
+    )
+
+    // לילה: פס השבוע, והיום גדול בבנטו
     await chooseStyle(page, 'לילה')
-    await expect(page.getByRole('group', { name: 'ימי השבוע' })).toBeHidden()
+    await expect(page.getByRole('group', { name: 'ימי השבוע' })).toBeVisible()
     await expect(page.locator('.day:visible')).toHaveCount(7)
     const today = (await page.locator('.day.today').boundingBox())!
     const other = (await page.locator('.day:not(.today)').first().boundingBox())!
     expect(today.width).toBeGreaterThan(other.width * 1.5)
+    expect(today.height).toBeGreaterThan(other.height * 1.5)
+
+    // פסטל: טבלה, פס לכל ארוחה וטור לכל יום, בלי סרגל תחתון
+    await chooseStyle(page, 'פסטל')
+    await expect(page.locator('.days')).toBeHidden()
+    const lanes = page.getByRole('group', { name: 'התפריט השבועי' })
+    await expect(lanes.getByRole('region')).toHaveCount(3)
+    const dinner = lanes.getByRole('region', { name: 'ערב' })
+    await expect(dinner.locator('.lane-cell')).toHaveCount(7)
+    await expect(dinner.locator('.lane-cell.today')).toContainText('שקשוקה')
+    await expect(page.getByRole('navigation', { name: 'ניווט' })).toHaveCount(0)
+    // לחיצה על משבצת ריקה פותחת את עורך הארוחה
+    await lanes.getByRole('region', { name: 'בוקר' }).locator('.lane-cell.today').click()
+    await expect(page.getByRole('dialog')).toBeVisible()
   },
 )
 
