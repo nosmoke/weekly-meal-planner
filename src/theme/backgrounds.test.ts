@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { backgroundFiles, normalizeBackground, NO_BACKGROUND } from './backgrounds'
+import {
+  AUTO_BACKGROUND,
+  backgroundFiles,
+  normalizeBackground,
+  NO_BACKGROUND,
+  resolveBackground,
+} from './backgrounds'
 
 describe('normalizeBackground', () => {
-  it('defaults to the vegetables background when nothing was chosen', () => {
-    expect(normalizeBackground(undefined)).toBe('vegetables')
+  it('follows the style when nothing was chosen', () => {
+    expect(normalizeBackground(undefined)).toBe(AUTO_BACKGROUND)
+    expect(normalizeBackground(AUTO_BACKGROUND)).toBe(AUTO_BACKGROUND)
   })
   it('keeps a known background and "none"', () => {
     expect(normalizeBackground('vegetables')).toBe('vegetables')
@@ -29,5 +36,13 @@ describe('backgroundFiles', () => {
     expect(files['landscape-dark']).toBe('landscape-light')
     const single = backgroundFiles({ id: 'y', variants: ['landscape-dark'] })
     expect(single['portrait-light']).toBe('landscape-dark')
+  })
+})
+
+describe('resolveBackground', () => {
+  it('turns "by style" into the background the style recommends', () => {
+    expect(resolveBackground(AUTO_BACKGROUND, 'vegetables')).toBe('vegetables')
+    expect(resolveBackground(AUTO_BACKGROUND, NO_BACKGROUND)).toBe(NO_BACKGROUND)
+    expect(resolveBackground('dogs', NO_BACKGROUND)).toBe('dogs')
   })
 })

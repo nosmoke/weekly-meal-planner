@@ -1,15 +1,25 @@
 import { he } from '../i18n/he'
-import { BACKGROUNDS, NO_BACKGROUND, type BackgroundPreference } from '../theme/backgrounds'
+import {
+  AUTO_BACKGROUND,
+  BACKGROUNDS,
+  NO_BACKGROUND,
+  type BackgroundPreference,
+} from '../theme/backgrounds'
+import { RECOMMENDED_BACKGROUND, type StylePreference } from '../theme/styles'
 import { SettingsCard } from './SettingsCard'
 
 type Props = {
   value: BackgroundPreference
+  /** הסגנון הנוכחי, כדי לסמן את הרקע שמומלץ לו */
+  style: StylePreference
   onChange: (pref: BackgroundPreference) => void
 }
 
 /** בחירת רקע אישית (DESIGN §7.1). חלה מיד ונשמרת בפרופיל. */
-export function BackgroundSettings({ value, onChange }: Props) {
+export function BackgroundSettings({ value, style, onChange }: Props) {
+  const recommended = RECOMMENDED_BACKGROUND[style]
   const options = [
+    { id: AUTO_BACKGROUND, label: he.background.auto },
     ...BACKGROUNDS.map((b) => ({ id: b.id, label: he.background.names[b.id] ?? b.id })),
     { id: NO_BACKGROUND, label: he.background.none },
   ]
@@ -27,6 +37,9 @@ export function BackgroundSettings({ value, onChange }: Props) {
               onChange={() => onChange(option.id)}
             />
             {option.label}
+            {option.id === recommended && (
+              <span className="recommended"> · {he.background.recommended}</span>
+            )}
           </label>
         ))}
       </fieldset>

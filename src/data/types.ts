@@ -61,7 +61,7 @@ export type UserProfile = {
   photoURL?: string
   defaultPlannerId: string
   /** background: מזהה רקע או 'none' (DESIGN §7.1). בלי ערך: הבחירה שבמכשיר */
-  preferences: { theme: ThemePreference; background?: string }
+  preferences: { theme: ThemePreference; background?: string; style?: string }
   createdAt: Timestamp
 }
 
@@ -103,14 +103,14 @@ export type Food = {
   archived?: boolean
   /** v1.1: כמה מנות יוצאות מהכנה אחת. מנות שנשארות הן שאריות ליומיים הבאים (DESIGN §5.4) */
   yieldServings?: number
-  /** v1.4: זמני הכנה ותנור */
+  /** v1.5: זמני הכנה ותנור */
   prep?: {
     activeMinutes?: number
     cookMinutes?: number
     oven?: { tempC: number; minutes: number }
     advance?: { kind: 'thaw' | 'soak' | 'marinate' | 'other'; hoursBefore: number }
   }
-  /** v1.3: מקור חיצוני, למשל פפריקה */
+  /** v1.4: מקור חיצוני, למשל פפריקה */
   external?: { source: 'paprika'; id: string; url?: string }
   createdAt: Timestamp
   updatedAt: Timestamp
@@ -131,7 +131,7 @@ export type MealEntry = {
   diners: number
   note?: string
   source: 'manual' | 'recommended'
-  /** v1.4: שעת הגשה רצויה, "HH:MM" */
+  /** v1.5: שעת הגשה רצויה, "HH:MM" */
   serveTime?: string
   /** v1.2.0: ארוחה לא רלוונטית (לא אוכלים בבית). בלי פריטים, ולא מקבלת המלצה */
   skipped?: true

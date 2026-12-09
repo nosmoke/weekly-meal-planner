@@ -27,11 +27,13 @@ export const BACKGROUNDS: readonly Background[] = [
   },
 ]
 
-/** 'none' או מזהה של רקע */
+/** 'auto' (לפי הסגנון), 'none' או מזהה של רקע */
 export type BackgroundPreference = string
 
 export const NO_BACKGROUND = 'none'
-export const DEFAULT_BACKGROUND: BackgroundPreference = 'vegetables'
+/** v1.3.0: הרקע המומלץ לסגנון שנבחר (DESIGN §7.2) */
+export const AUTO_BACKGROUND = 'auto'
+export const DEFAULT_BACKGROUND: BackgroundPreference = AUTO_BACKGROUND
 
 const STORAGE_KEY = 'background'
 const ALL_VARIANTS: readonly BackgroundVariant[] = [
@@ -48,7 +50,16 @@ export function findBackground(pref: BackgroundPreference): Background | undefin
 /** מזהה לא מוכר נחשב "ללא רקע". */
 export function normalizeBackground(value: unknown): BackgroundPreference {
   if (value === undefined || value === null) return DEFAULT_BACKGROUND
+  if (value === AUTO_BACKGROUND) return AUTO_BACKGROUND
   return typeof value === 'string' && findBackground(value) ? value : NO_BACKGROUND
+}
+
+/** הרקע שמוצג בפועל: "לפי הסגנון" הופך לרקע המומלץ לסגנון */
+export function resolveBackground(
+  pref: BackgroundPreference,
+  recommended: BackgroundPreference,
+): BackgroundPreference {
+  return pref === AUTO_BACKGROUND ? recommended : pref
 }
 
 /**

@@ -126,6 +126,15 @@ describe('users/{uid}', () => {
     await assertFails(updateDoc(doc(db, 'users', alice.uid), { createdAt: serverTimestamp() }))
   })
 
+  it('lets the user choose one of the styles, and nothing else', async () => {
+    const db = as(env, alice)
+    const ref = doc(db, 'users', alice.uid)
+    await setDoc(ref, profile(alice))
+    await assertSucceeds(updateDoc(ref, { 'preferences.style': 'pastel' }))
+    await assertFails(updateDoc(ref, { 'preferences.style': 'retro' }))
+    await assertFails(updateDoc(ref, { 'preferences.style': 3 }))
+  })
+
   it('lets the user choose a background id or none, and nothing else', async () => {
     const db = as(env, alice)
     await setDoc(doc(db, 'users', alice.uid), profile(alice))

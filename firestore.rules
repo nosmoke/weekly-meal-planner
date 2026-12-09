@@ -95,11 +95,14 @@ service cloud.firestore {
         && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 2048))
         && isShortString(data.defaultPlannerId, 128)
         && data.preferences is map
-        && data.preferences.keys().hasOnly(['theme', 'background'])
+        && data.preferences.keys().hasOnly(['theme', 'background', 'style'])
         && validTheme(data.preferences.theme)
         && (!('background' in data.preferences)
           || (data.preferences.background is string
-            && data.preferences.background.matches('^[a-z0-9-]{1,32}$')));
+            && data.preferences.background.matches('^[a-z0-9-]{1,32}$')))
+        // v1.3.0: סגנון עיצוב
+        && (!('style' in data.preferences)
+          || data.preferences.style in ['classic', 'pop', 'night', 'pastel']);
     }
 
     match /users/{uid} {
