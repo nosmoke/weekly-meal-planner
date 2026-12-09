@@ -91,3 +91,25 @@ test('plans a meal with the keyboard only', { tag: '@v1.0.0' }, async ({ page })
   // הפוקוס חוזר לשורה שממנה נפתחה החלונית
   await expect(row).toBeFocused()
 })
+
+// v1.3.0: כל סגנון, בבהיר ובכהה
+for (const style of ['פופ', 'לילה', 'פסטל'] as const) {
+  for (const theme of ['בהיר', 'כהה'] as const) {
+    test(`the "${style}" style is accessible (${theme})`, { tag: '@v1.3.0' }, async ({ page }) => {
+      await signInToWeek(page, GUY.email, GUY.name)
+      await goTo(page, '#/settings')
+      await page.getByRole('radio', { name: style }).check()
+      await openMenu(page)
+      await page.getByRole('radio', { name: theme }).click()
+      await page.keyboard.press('Escape')
+      await expectAccessible(page, `settings ${style} ${theme}`)
+
+      await goTo(page, '#/')
+      await planToday(page, 'ערב', ['פסטה'])
+      await expectAccessible(page, `week ${style} ${theme}`)
+      await todayMeal(page, 'ערב').click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await expectAccessible(page, `meal editor ${style} ${theme}`)
+    })
+  }
+}

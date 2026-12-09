@@ -19,19 +19,28 @@ import { SettingsScreen } from './components/SettingsScreen'
 import { SharingSettings } from './components/SharingSettings'
 import { SignInScreen } from './components/SignInScreen'
 import { WeekScreen } from './components/WeekScreen'
-import { saveBackgroundToProfile, saveThemePreferenceToProfile, selectPlanner } from './data/users'
+import {
+  saveBackgroundToProfile,
+  saveStyleToProfile,
+  saveThemePreferenceToProfile,
+  selectPlanner,
+} from './data/users'
 import { he } from './i18n/he'
 import { parseHash, parseJoinHash, useHash } from './routing/useHashRoute'
 import { useSession } from './session/useSession'
 import type { ThemePreference } from './theme/theme'
 import { useTheme } from './theme/useTheme'
 import { useBackground } from './theme/useBackground'
+import { useStyle } from './theme/useStyle'
+import { isStylePreference, type StylePreference } from './theme/styles'
+import { StyleSettings } from './components/StyleSettings'
 import type { BackgroundPreference } from './theme/backgrounds'
 
 export function App() {
   const { state, signIn, signOut } = useAuth()
   const theme = useTheme()
-  const background = useBackground()
+  const style = useStyle()
+  const background = useBackground(style.preference)
 
   if (state.status === 'signedIn') {
     // key: מצב נקי לכל משתמש שמתחבר
@@ -40,6 +49,7 @@ export function App() {
         key={state.user.uid}
         user={state.user}
         theme={theme}
+        style={style}
         background={background}
         signOut={signOut}
       />
@@ -62,6 +72,7 @@ export function App() {
 type SignedInProps = {
   user: User
   theme: ReturnType<typeof useTheme>
+  style: ReturnType<typeof useStyle>
   background: ReturnType<typeof useBackground>
   signOut: () => Promise<void>
 }
@@ -88,7 +99,7 @@ function saveMenuCollapsed(collapsed: boolean): void {
   }
 }
 
-function SignedInApp({ user, theme, background, signOut }: SignedInProps) {
+function SignedInApp({ user, theme, style, background, signOut }: SignedInProps) {
   const hash = useHash()
   const route = parseHash(hash)
   const joinPlannerId = parseJoinHash(hash)
@@ -131,6 +142,22 @@ function SignedInApp({ user, theme, background, signOut }: SignedInProps) {
     syncedBackground.current = true
     if (profileBackground !== background.preference) background.setPreference(profileBackground)
   }, [profileBackground, background])
+
+  // הסגנון שבפרופיל, כמו ערכת הצבעים (DESIGN §7.2)
+  const profileStyle = session.status === 'ready' ? session.profile.preferences.style : undefined
+  const syncedStyle = useRef(false)
+  useEffect(() => {
+    if (!isStylePreference(profileStyle) || syncedStyle.current) return
+    syncedStyle.current = true
+    if (profileStyle !== style.preference) style.setPreference(profileStyle)
+  }, [profileStyle, style])
+
+  const changeStyle = (pref: StylePreference) => {
+    style.setPreference(pref)
+    if (session.status === 'ready' || session.status === 'noPlanner') {
+      saveStyleToProfile(user.uid, pref).catch(console.error)
+    }
+  }
 
   const changeBackground = (pref: BackgroundPreference) => {
     background.setPreference(pref)
@@ -271,7 +298,12 @@ function SignedInApp({ user, theme, background, signOut }: SignedInProps) {
                     profile={session.profile}
                     planners={session.planners}
                   />
-                  <BackgroundSettings value={background.preference} onChange={changeBackground} />
+                  <StyleSettings value={style.preference} onChange={changeStyle} />
+                  <BackgroundSettings
+                    value={background.preference}
+                    style={style.preference}
+                    onChange={changeBackground}
+                  />
                   <InstallCard />
                 </section>
               </div>
