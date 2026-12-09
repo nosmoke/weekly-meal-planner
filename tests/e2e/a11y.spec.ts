@@ -8,7 +8,7 @@ import {
   signIn,
   signInToWeek,
   todayMeal,
-  openMenu,
+  chooseTheme,
 } from './helpers'
 
 // v1.0.0: נגישות. כל מסך נסרק ב-axe (WCAG 2.1 AA), בתצוגה בהירה וכהה.
@@ -38,9 +38,8 @@ test('the sign-in screen is accessible', { tag: '@v1.0.0' }, async ({ page }) =>
 for (const theme of ['בהיר', 'כהה'] as const) {
   test(`the main screens are accessible (${theme})`, { tag: '@v1.0.0' }, async ({ page }) => {
     await signInToWeek(page, GUY.email, GUY.name)
-    await openMenu(page)
-    await page.getByRole('radio', { name: theme }).click()
-    await page.keyboard.press('Escape')
+    await chooseTheme(page, theme)
+    await goTo(page, '#/')
     await planToday(page, 'ערב', ['פסטה'])
     await expectAccessible(page, 'week')
 
@@ -99,9 +98,7 @@ for (const style of ['פופ', 'לילה', 'פסטל'] as const) {
       await signInToWeek(page, GUY.email, GUY.name)
       await goTo(page, '#/settings')
       await page.getByRole('radio', { name: style }).check()
-      await openMenu(page)
-      await page.getByRole('radio', { name: theme }).click()
-      await page.keyboard.press('Escape')
+      await chooseTheme(page, theme)
       await expectAccessible(page, `settings ${style} ${theme}`)
 
       await goTo(page, '#/')

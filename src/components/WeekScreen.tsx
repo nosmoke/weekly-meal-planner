@@ -36,6 +36,7 @@ import type { PlanTarget } from '../recommend/recommend'
 import { writeOrQueue } from '../net/offline'
 import { leftoverRange } from '../week/leftovers'
 import { advanceTasks, formatTime, quickLimit, type AdvanceTask } from '../prep/prep'
+import { DayMenu, type DayAction } from './DayMenu'
 import { setDayQuick } from '../data/days'
 import { downloadWeekIcs } from '../calendar/download'
 import type { StylePreference } from '../theme/styles'
@@ -103,6 +104,57 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
     id ? canonicalCook(planner.settings, id) : undefined
   const withCanonicalCook = <T extends { cook?: string }>(entry: T | undefined) =>
     entry?.cook ? { ...entry, cook: canonicalCook(planner.settings, entry.cook) } : entry
+
+  /** v2.1.0: בפריסות הסגנונות רק מספר היום. החודש כבר בכותרת השבוע */
+  const dayLabel = (date: ISODate, isToday: boolean) => (
+    <>
+      <span className="day-name">{weekdayName(date)}</span>{' '}
+      <span className="muted small day-date">
+        {layout === 'night' && isToday ? date.slice(8) : Number(date.slice(8))}
+        <span className="day-month"> {formatMonth(date)}</span>
+      </span>
+    </>
+  )
+
+  /** v2.6.0: הפעולות של יום, לתפריט שנפתח מכותרת היום (DayMenu) */
+  const dayActions = (date: ISODate): DayAction[] => {
+    const day = days?.[date]
+    const hasMeals = Boolean(day && Object.keys(day.meals).length > 0)
+    const fixedQuick = (planner.settings.quickDays ?? []).includes(dayOfWeek(date))
+    return [
+      {
+        key: 'quick',
+        label: he.quick.toggle,
+        checked: fixedQuick || day?.quick === true,
+        disabled: !days || fixedQuick,
+        hint: fixedQuick ? he.quick.fixedHint : undefined,
+        onSelect: () =>
+          void writeOrQueue(
+            setDayQuick(planner.id, uid, date, day?.quick !== true, day !== undefined),
+          ).catch(console.error),
+      },
+      { key: 'recommend', label: he.recommend.day, onSelect: () => openRecommend('day', [date]) },
+      ...(hasMeals
+        ? [
+            {
+              key: 'copy',
+              label: he.week.copyDay,
+              onSelect: () => setCopying({ kind: 'day', date }),
+            },
+            {
+              key: 'clear',
+              label: he.week.clearDay,
+              danger: true,
+              onSelect: () =>
+                setClearing({
+                  title: he.clear.dayTitle(formatDayTitle(date)),
+                  days: daysWithMeals([date]),
+                }),
+            },
+          ]
+        : []),
+    ]
+  }
   const [cookFilter, setCookFilter] = useState('')
   const nameOf = (id: string) => cooks.find((c) => c.id === id)?.name ?? '?'
   const cookOf = (date: ISODate, mealType: MealType, entry: MealEntry | undefined) =>
@@ -406,7 +458,6 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
           {dates.map((date) => {
             const day = days[date]
             const isToday = date === todayDate
-            const hasMeals = Boolean(day && Object.keys(day.meals).length > 0)
             return (
               <li
                 key={date}
@@ -420,67 +471,17 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                 <div className="day-header">
                   {/* v2.1.0: בפריסות הסגנונות רק מספר היום. החודש כבר בכותרת השבוע */}
                   <h3>
-                    <span className="day-name">{weekdayName(date)}</span>{' '}
-                    <span className="muted small day-date">
-                      {layout === 'night' && isToday ? date.slice(8) : Number(date.slice(8))}
-                      <span className="day-month"> {formatMonth(date)}</span>
-                    </span>
+                    {canEdit ? (
+                      <DayMenu title={formatDayTitle(date)} actions={dayActions(date)}>
+                        {dayLabel(date, isToday)}
+                      </DayMenu>
+                    ) : (
+                      dayLabel(date, isToday)
+                    )}
                   </h3>
                   {isToday && <span className="badge">{he.week.today}</span>}
                   {quickLimit(date, day, planner.settings) !== undefined && (
                     <span className="badge quick-badge">{he.quick.badge}</span>
-                  )}
-                  {canEdit && (
-                    <div className="day-actions push-end">
-                      <button
-                        type="button"
-                        className="link-button small"
-                        aria-pressed={day?.quick === true}
-                        disabled={(planner.settings.quickDays ?? []).includes(dayOfWeek(date))}
-                        title={
-                          (planner.settings.quickDays ?? []).includes(dayOfWeek(date))
-                            ? he.quick.fixedHint
-                            : undefined
-                        }
-                        onClick={() =>
-                          writeOrQueue(
-                            setDayQuick(planner.id, uid, date, day?.quick !== true),
-                          ).catch(console.error)
-                        }
-                      >
-                        {he.quick.toggle}
-                      </button>
-                      <button
-                        type="button"
-                        className="link-button small"
-                        onClick={() => openRecommend('day', [date])}
-                      >
-                        {he.recommend.day}
-                      </button>
-                      {hasMeals && (
-                        <button
-                          type="button"
-                          className="link-button small"
-                          onClick={() => setCopying({ kind: 'day', date })}
-                        >
-                          {he.week.copyDay}
-                        </button>
-                      )}
-                      {hasMeals && (
-                        <button
-                          type="button"
-                          className="link-button small"
-                          onClick={() =>
-                            setClearing({
-                              title: he.clear.dayTitle(formatDayTitle(date)),
-                              days: daysWithMeals([date]),
-                            })
-                          }
-                        >
-                          {he.week.clearDay}
-                        </button>
-                      )}
-                    </div>
                   )}
                   {(tasksByDate.get(date) ?? []).length > 0 && (
                     <ul className="advance-tasks" aria-label={he.schedule.aheadTitle}>
@@ -508,7 +509,14 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                           <span className="meal-icon" aria-hidden="true">
                             <MealIcon mealType={mealType} />
                           </span>
-                          {he.mealTypes[mealType]}
+                          <span
+                            className="meal-type-name"
+                            data-short={
+                              he.mealTypesShort[mealType as keyof typeof he.mealTypesShort]
+                            }
+                          >
+                            {he.mealTypes[mealType]}
+                          </span>
                         </span>
                         <span className="meal-content">
                           {entry?.skipped ? (
@@ -576,14 +584,31 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
 
       {days && layout === 'pastel' && (
         <div className="meal-lanes" role="group" aria-label={he.week.title}>
-          <div className="lane-days" aria-hidden="true">
+          <div className="lane-days">
             <span />
-            {dates.map((date) => (
-              <span key={date} className={date === todayDate ? 'lane-day today' : 'lane-day'}>
-                <span className="lane-day-name">{weekdayName(date)}</span>
-                <span className="lane-day-date">{Number(date.slice(8))}</span>
-              </span>
-            ))}
+            {dates.map((date) => {
+              // v2.6.0: גם בפסטל, לחיצה על היום פותחת את התפריט שלו, ויש סטיקר "מעט זמן"
+              const label = (
+                <>
+                  <span className="lane-day-name">{weekdayName(date)}</span>
+                  <span className="lane-day-date">{Number(date.slice(8))}</span>
+                  {quickLimit(date, days[date], planner.settings) !== undefined && (
+                    <span className="badge quick-badge lane-quick">{he.quick.badge}</span>
+                  )}
+                </>
+              )
+              return (
+                <span key={date} className={date === todayDate ? 'lane-day today' : 'lane-day'}>
+                  {canEdit ? (
+                    <DayMenu title={formatDayTitle(date)} actions={dayActions(date)}>
+                      {label}
+                    </DayMenu>
+                  ) : (
+                    label
+                  )}
+                </span>
+              )
+            })}
           </div>
           {mealTypes.map((mealType) => (
             <section

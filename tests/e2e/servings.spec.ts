@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { GUY, goTo, resetEmulators, signInToWeek, todayMeal } from './helpers'
+import { GUY, goTo, resetEmulators, signInToWeek, todayMeal, dayMenuItem } from './helpers'
 
 // v1.2.0: מנות בארוחה שמתמלאות אוטומטית, סועדים לכל ארוחה, והגדרת סועדים להמלצה
 
@@ -155,7 +155,7 @@ test('a meal can be marked as not relevant', { tag: '@v1.2.0' }, async ({ page }
   await expect(dialog).toBeHidden()
   await expect(todayMeal(page, 'צהריים')).toContainText('לא רלוונטית')
 
-  await page.locator('.day.today').getByRole('button', { name: 'המלצה ליום' }).click()
+  await (await dayMenuItem(page.locator('.day.today'), 'המלצה ליום')).click()
   // רק הארוחות שעוד לא תוכננו
   await expect(dialog.locator('.diners-plan thead th[scope=col]')).toHaveText([
     'יום',

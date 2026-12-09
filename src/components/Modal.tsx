@@ -13,9 +13,10 @@ type Props = {
   variant?: 'sheet'
 }
 
-/** חלונית מודאלית נגישה (<dialog>): Esc ולחיצה על הרקע סוגרות. */
+/** חלונית מודאלית נגישה (<dialog>): Esc ולחיצה על הרקע (לחיצה ושחרור) סוגרות. */
 export function Modal({ open, title, onClose, children, footer, width = 36, variant }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
+  const pressedBackdrop = useRef(false)
 
   // החלונית בדרך כלל יורדת מהמסך יחד עם הרכיב שלה, ואז הדפדפן לא מחזיר את הפוקוס.
   // מחזירים אותו בעצמנו לאלמנט שפתח אותה.
@@ -45,8 +46,15 @@ export function Modal({ open, title, onClose, children, footer, width = 36, vari
       style={{ width: `min(${width}rem, calc(100vw - 2rem))` }}
       aria-label={title}
       onClose={onClose}
+      // v2.6.0: סוגרים רק כשגם הלחיצה וגם השחרור על הרקע. לחיצה בפנים ושחרור בחוץ
+      // (למשל בבחירת טקסט) לא סוגרת
+      onPointerDown={(event) => {
+        pressedBackdrop.current = event.target === event.currentTarget
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose()
+        const fromBackdrop = pressedBackdrop.current
+        pressedBackdrop.current = false
+        if (fromBackdrop && event.target === event.currentTarget) onClose()
       }}
     >
       {open && (

@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 /** עזרים משותפים לבדיקות מקצה לקצה. ה-Emulators רצים בפרויקט הדמו. */
 const PROJECT = 'demo-weekly-meal-planner'
@@ -149,4 +149,18 @@ export async function openMenu(page: Page): Promise<void> {
   const toggle = page.getByRole('button', { name: 'תפריט', exact: true })
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
   await expect(page.locator('.side-menu.open')).toBeVisible()
+}
+
+/** v2.6.0: פעולה מהתפריט של יום. פותח את התפריט מכותרת היום אם הוא סגור. */
+export async function dayMenuItem(day: Locator, name: string): Promise<Locator> {
+  const menu = day.getByRole('menu')
+  if (!(await menu.isVisible())) await day.locator('.day-menu-trigger').click()
+  await expect(menu).toBeVisible()
+  return menu.locator('[role^="menuitem"]', { hasText: name })
+}
+
+/** v2.6.0: בהיר, כהה או לפי הסגנון, בכרטיס "מראה" שבהגדרות (ירד מתפריט הצד). */
+export async function chooseTheme(page: Page, name: 'בהיר' | 'כהה' | 'לפי הסגנון') {
+  await goTo(page, '#/settings')
+  await page.locator('.settings-card.appearance').getByRole('radio', { name }).click()
 }

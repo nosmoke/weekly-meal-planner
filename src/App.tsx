@@ -301,8 +301,6 @@ function SignedInApp({ user, theme, style, background, signOut }: SignedInProps)
               : undefined
           }
           admin={admin}
-          theme={theme.preference}
-          onThemeChange={changeTheme}
           onSignOut={signOut}
         />
         <div className="app-content">
@@ -407,6 +405,8 @@ function SignedInApp({ user, theme, style, background, signOut }: SignedInProps)
                     onChange={changeStyle}
                     layout={style.layoutPreference}
                     onLayoutChange={changeLayout}
+                    theme={theme.preference}
+                    onThemeChange={changeTheme}
                   />
                   <BackgroundSettings
                     value={background.preference}

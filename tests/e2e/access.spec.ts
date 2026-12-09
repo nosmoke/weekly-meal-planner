@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test'
-import { allowUser, GUY, resetEmulators, signIn, signInToWeek, openMenu } from './helpers'
+import {
+  allowUser,
+  GUY,
+  resetEmulators,
+  signIn,
+  signInToWeek,
+  openMenu,
+  chooseTheme,
+} from './helpers'
 
 // v0.1.0–v0.2.0: התחברות, רשימת מורשים, לוח ראשון, תצוגה וחלונית "מה חדש"
 
@@ -43,13 +51,12 @@ test(
 
 test('keeps the chosen theme in the profile', { tag: '@v0.1.0' }, async ({ page }) => {
   await signInToWeek(page, GUY.email, GUY.name)
-  await openMenu(page)
-  await page.getByRole('radio', { name: 'כהה' }).click()
+  await chooseTheme(page, 'כהה')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   // מכשיר אחר: localStorage ריק, והבחירה נטענת מהפרופיל
   await page.evaluate(() => localStorage.clear())
   await page.reload()
-  await expect(page.locator('.days')).toBeVisible()
+  await expect(page.locator('.settings-card.appearance')).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
 })
 

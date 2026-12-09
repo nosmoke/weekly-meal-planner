@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { GUY, planToday, resetEmulators, signInToWeek, todayMeal } from './helpers'
+import { GUY, planToday, resetEmulators, signInToWeek, todayMeal, dayMenuItem } from './helpers'
 
 // v0.7.0: ניקוי יום או שבוע, עם אישור וביטול
 
@@ -11,7 +11,7 @@ test('clears a whole day after confirmation', { tag: '@v0.7.0' }, async ({ page 
   await planToday(page, 'ערב', ['חזה עוף'])
 
   const today = page.locator('.day.today')
-  await today.getByRole('button', { name: 'ניקוי היום' }).click()
+  await (await dayMenuItem(today, 'ניקוי היום')).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('למחוק את כל 2 הארוחות המתוכננות?')
   await dialog.getByRole('button', { name: 'מחיקה' }).click()
@@ -21,7 +21,7 @@ test('clears a whole day after confirmation', { tag: '@v0.7.0' }, async ({ page 
   await expect(todayMeal(page, 'ערב')).toContainText('הוספה')
   await expect(page.getByRole('status')).toContainText('2 ארוחות נמחקו.')
   // אין יותר מה לנקות
-  await expect(today.getByRole('button', { name: 'ניקוי היום' })).toHaveCount(0)
+  await expect(await dayMenuItem(today, 'ניקוי היום')).toHaveCount(0)
 
   await page.reload()
   await expect(todayMeal(page, 'ערב')).toContainText('הוספה')
@@ -30,7 +30,7 @@ test('clears a whole day after confirmation', { tag: '@v0.7.0' }, async ({ page 
 test('cancelling the confirmation keeps the meals', { tag: '@v0.7.0' }, async ({ page }) => {
   await signInToWeek(page, GUY.email, GUY.name)
   await planToday(page, 'ערב', ['פסטה'])
-  await page.locator('.day.today').getByRole('button', { name: 'ניקוי היום' }).click()
+  await (await dayMenuItem(page.locator('.day.today'), 'ניקוי היום')).click()
   await page.getByRole('dialog').getByRole('button', { name: 'ביטול' }).click()
   await expect(page.getByRole('dialog')).toBeHidden()
   await expect(todayMeal(page, 'ערב')).toContainText('פסטה')

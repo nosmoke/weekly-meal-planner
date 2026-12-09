@@ -7,6 +7,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  updateDoc,
   where,
   writeBatch,
 } from 'firebase/firestore'
@@ -59,15 +60,25 @@ export async function saveMeal(
 }
 
 /**
- * מסמן יום כ"מעט זמן" או מבטל (DESIGN §5.5, v1.7.0). meals ריק במיזוג לא נוגע
- * בארוחות, ורק מבטיח שיש מפה כשהיום עוד לא קיים.
+ * מסמן יום כ"מעט זמן" או מבטל (DESIGN §5.5, v1.7.0).
+ * v2.6.0: יום שכבר קיים מתעדכן בלי לגעת ב-meals. מפה ריקה במיזוג (merge) לא מתמזגת
+ * אלא מחליפה את כל הארוחות, וכך נמחקו הארוחות של היום. רק יום חדש נוצר עם meals ריק.
  */
 export async function setDayQuick(
   plannerId: string,
   uid: string,
   date: ISODate,
   quick: boolean,
+  dayExists: boolean,
 ): Promise<void> {
+  if (dayExists) {
+    await updateDoc(doc(daysCollection(plannerId), date), {
+      quick: quick ? true : deleteField(),
+      updatedAt: serverTimestamp(),
+      updatedBy: uid,
+    })
+    return
+  }
   await setDoc(
     doc(daysCollection(plannerId), date),
     {
@@ -77,7 +88,7 @@ export async function setDayQuick(
       updatedAt: serverTimestamp(),
       updatedBy: uid,
     },
-    { merge: true },
+    { mergeFields: ['date', 'quick', 'updatedAt', 'updatedBy', 'meals'] },
   )
 }
 

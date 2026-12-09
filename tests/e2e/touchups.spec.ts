@@ -1,5 +1,14 @@
 import { expect, test, type Page } from '@playwright/test'
-import { GUY, goTo, openMenu, planToday, resetEmulators, signInToWeek, todayMeal } from './helpers'
+import {
+  GUY,
+  goTo,
+  openMenu,
+  planToday,
+  resetEmulators,
+  signInToWeek,
+  todayMeal,
+  chooseTheme,
+} from './helpers'
 
 // v2.1.0: עדכוני עיצוב לפי עיצובי הייחוס, "לפי הסגנון" ואישור התנתקות (DESIGN §7, §7.3)
 
@@ -38,14 +47,11 @@ async function planLeftovers(page: Page) {
 
 test('"by style" picks light or dark for each style', { tag: '@v2.1.0' }, async ({ page }) => {
   await signInToWeek(page, GUY.email, GUY.name)
-  await openMenu(page)
-  await expect(page.getByRole('radio', { name: 'לפי הסגנון' })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  )
+  await goTo(page, '#/settings')
+  await expect(
+    page.locator('.settings-card.appearance').getByRole('radio', { name: 'לפי הסגנון' }),
+  ).toHaveAttribute('aria-checked', 'true')
   await expect(page.getByRole('radio', { name: 'לפי המכשיר' })).toHaveCount(0)
-  await page.keyboard.press('Escape')
-  await expect(page.locator('.side-menu.open')).toHaveCount(0)
   // קלאסי ולילה כהים, פופ ופסטל בהירים
   await expect(html(page)).toHaveAttribute('data-theme', 'dark')
   await chooseStyle(page, 'פופ')
@@ -59,11 +65,8 @@ test('"by style" picks light or dark for each style', { tag: '@v2.1.0' }, async 
   await expect(html(page)).toHaveAttribute('data-theme', 'light')
 
   // בחירה ידנית גוברת על הסגנון
-  await openMenu(page)
-  await page.getByRole('radio', { name: 'כהה' }).click()
+  await chooseTheme(page, 'כהה')
   await expect(html(page)).toHaveAttribute('data-theme', 'dark')
-  await page.keyboard.press('Escape')
-  await expect(page.locator('.side-menu.open')).toHaveCount(0)
   await chooseStyle(page, 'פופ')
   await expect(html(page)).toHaveAttribute('data-theme', 'dark')
 })

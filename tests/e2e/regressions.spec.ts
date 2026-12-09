@@ -10,6 +10,7 @@ import {
   signIn,
   signInToWeek,
   todayMeal,
+  dayMenuItem,
 } from './helpers'
 
 /**
@@ -95,7 +96,7 @@ test(
   async ({ page }) => {
     // נמצא בפיתוח של 0.6.0: אחרי השמירה הימים התעדכנו, רשימת היעדים התרוקנה והמסך קרס
     await signInToWeek(page, GUY.email, GUY.name)
-    await page.locator('.day.today').getByRole('button', { name: 'המלצה ליום' }).click()
+    await (await dayMenuItem(page.locator('.day.today'), 'המלצה ליום')).click()
     await page.getByRole('dialog').getByRole('button', { name: 'להמלצה' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'שמירת ההמלצה' }).click()
     await expect(page.getByRole('dialog')).toBeHidden()
@@ -254,5 +255,156 @@ test(
       const tab = (await bar.getByRole('link', { name }).boundingBox())!
       expect(tab.x + tab.width <= fab.x || tab.x >= fab.x + fab.width).toBe(true)
     }
+  },
+)
+
+test(
+  'snack labels fit inside their pill on the Night today card',
+  { tag: '@v2.6.0' },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await signInToWeek(page, GUY.email, GUY.name)
+    await goTo(page, '#/settings')
+    await page.getByRole('radio', { name: 'לילה' }).check()
+    const board = page.locator('.settings-card', {
+      has: page.getByRole('heading', { name: 'הגדרות הלוח' }),
+    })
+    await board.getByLabel('ארוחות ביניים').check()
+    await board.getByRole('button', { name: 'שמירה' }).click()
+    await expect(board.getByText('נשמר')).toBeVisible()
+    await goTo(page, '#/')
+    for (const meal of ['morningSnack', 'afternoonSnack']) {
+      const pill = page.locator(`.day.today li[data-meal="${meal}"] .meal-type`)
+      await expect(pill).toBeVisible()
+      // השם המלא נשאר לקוראי מסך ולחיפוש
+      await expect(pill).toContainText('ביניים של')
+      const fits = await pill.evaluate(
+        (el) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1,
+      )
+      expect(fits).toBe(true)
+    }
+    await page
+      .locator('.day.today')
+      .screenshot({ path: 'test-results/night-snacks.png', animations: 'disabled' })
+  },
+)
+
+test(
+  'a dialog stays open when the mouse is pressed inside and released outside',
+  { tag: '@v2.6.0' },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto('')
+    await page.locator('.app-footer').getByRole('button', { name: 'מדריך' }).click()
+    const dialog = page.getByRole('dialog', { name: 'מדריך קצר' })
+    await expect(dialog).toBeVisible()
+    const heading = (await dialog.getByRole('heading', { name: 'מדריך קצר' }).boundingBox())!
+    // לחיצה בפנים ושחרור בחוץ, כמו בבחירת טקסט
+    await page.mouse.move(heading.x + heading.width / 2, heading.y + heading.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(8, 8, { steps: 5 })
+    await page.mouse.up()
+    await expect(dialog).toBeVisible()
+    // לחיצה ושחרור על הרקע סוגרים
+    await page.mouse.click(8, 8)
+    await expect(dialog).toBeHidden()
+  },
+)
+
+test(
+  '"little time" keeps the meals already planned for that day',
+  { tag: '@v2.6.0' },
+  async ({ page }) => {
+    await signInToWeek(page, GUY.email, GUY.name)
+    await planToday(page, 'ערב', ['חזה עוף'])
+    const today = page.locator('.day.today')
+    await (await dayMenuItem(today, 'מעט זמן')).click()
+    await expect(today.locator('.quick-badge')).toBeVisible()
+    await page.reload()
+    await expect(todayMeal(page, 'ערב')).toContainText('חזה עוף')
+    // וגם ביטול הסימון לא נוגע בארוחות
+    await (await dayMenuItem(page.locator('.day.today'), 'מעט זמן')).click()
+    await expect(page.locator('.day.today .quick-badge')).toHaveCount(0)
+    await page.reload()
+    await expect(todayMeal(page, 'ערב')).toContainText('חזה עוף')
+  },
+)
+
+test('servings of the same kind add up toward the diners', { tag: '@v2.6.0' }, async ({ page }) => {
+  await signInToWeek(page, GUY.email, GUY.name)
+  await todayMeal(page, 'ערב').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('סועדים').fill('3')
+  for (const food of ['שניצל', 'טונה']) {
+    await dialog.locator('.combobox input').fill(food)
+    await dialog.locator('.suggestions button', { hasText: food }).first().click()
+  }
+  const item = (food: string) => dialog.locator('.meal-items li').filter({ hasText: food })
+  await item('שניצל').getByLabel('מנות').fill('1')
+  await item('טונה').getByLabel('מנות').fill('2')
+  // מנה אחת ועוד שתיים הן שלוש מנות חלבון לשלושה סועדים
+  await expect(dialog.locator('.servings-note', { hasText: /חסר/ })).toHaveCount(0)
+  // מנה אחת בלבד: המחסור מוצג פעם אחת, בפריט האחרון מהסוג
+  await item('טונה').getByLabel('מנות').fill('1')
+  await expect(dialog.locator('.servings-note', { hasText: /חסר/ })).toHaveCount(1)
+  await expect(item('טונה')).toContainText('חסרה מנה אחת')
+})
+
+test(
+  'the servings box stays in place when its hint appears or changes',
+  { tag: '@v2.6.0' },
+  async ({ page }) => {
+    await signInToWeek(page, GUY.email, GUY.name)
+    await todayMeal(page, 'ערב').click()
+    const dialog = page.getByRole('dialog')
+    await dialog.locator('.combobox input').fill('פסטה')
+    await dialog.locator('.suggestions button', { hasText: 'פסטה' }).first().click()
+    const input = dialog.locator('.meal-items li').first().getByLabel('מנות')
+    const at = async () => (await input.boundingBox())!.x
+    const start = await at()
+    for (const n of ['3', '4', '12', '1']) {
+      await input.fill(n)
+      await expect(dialog.locator('.servings-note').first()).toBeVisible()
+      expect(Math.abs((await at()) - start)).toBeLessThan(1)
+    }
+  },
+)
+
+test(
+  'the cook sticker does not cover dish names in a narrow day',
+  { tag: '@v2.6.0' },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await signInToWeek(page, GUY.email, GUY.name)
+    await goTo(page, '#/settings')
+    const guests = page.locator('.settings-card.guest-cooks')
+    await guests.getByLabel('שם המבשל').fill('גיא הראל-עילם הגדול')
+    await guests.getByRole('button', { name: 'הוספה' }).click()
+    await page.getByRole('radio', { name: 'לילה' }).check()
+    await goTo(page, '#/')
+    // יום שאינו היום: עמודה צרה
+    const day = page.locator('.days > .day:not(.today)').first()
+    await day.locator('li[data-meal="dinner"] .meal-row').click()
+    const dialog = page.getByRole('dialog')
+    for (const food of ['פסטה', 'חזה עוף', 'אורז']) {
+      await dialog.locator('.combobox input').fill(food)
+      await dialog.locator('.suggestions button', { hasText: food }).first().click()
+    }
+    await dialog
+      .getByRole('combobox', { name: 'מי מבשל' })
+      .selectOption({ label: 'גיא הראל-עילם הגדול' })
+    await dialog.getByRole('button', { name: 'שמירה' }).click()
+    await expect(dialog).toBeHidden()
+    const row = day.locator('li[data-meal="dinner"] .meal-row')
+    const tag = (await row.locator('.cook-tag').boundingBox())!
+    const content = (await row.locator('.meal-content').boundingBox())!
+    const overlap =
+      tag.x < content.x + content.width &&
+      content.x < tag.x + tag.width &&
+      tag.y < content.y + content.height &&
+      content.y < tag.y + tag.height
+    expect(overlap).toBe(false)
+    // השמות לא נדחסים למילה בשורה
+    expect(content.width).toBeGreaterThan(60)
   },
 )
