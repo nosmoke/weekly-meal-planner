@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { GUY, createPlanner, goTo, resetEmulators, signInToWeek } from './helpers'
+import { GUY, createPlanner, goTo, resetEmulators, signInToWeek, dayMenuItem } from './helpers'
 
 // v1.7.0: זמני הכנה, לוח זמנים לארוחה, הכנה מוקדמת, ימים עם מעט זמן, ושאריות בהמלצה
 
@@ -110,11 +110,8 @@ test(
 
     // סימון יום, וההמלצה לארוחה בוחרת רק את הזריז
     const day = page.locator('.day').nth(2)
-    await day.getByRole('button', { name: 'מעט זמן' }).click()
-    await expect(day.getByRole('button', { name: 'מעט זמן' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    await (await dayMenuItem(day, 'מעט זמן')).click()
+    await expect(await dayMenuItem(day, 'מעט זמן')).toHaveAttribute('aria-checked', 'true')
     await expect(day.locator('.quick-badge')).toBeVisible()
     for (let i = 0; i < 4; i++) {
       const dialog = await planMeal(page, 2, 'ערב', [])
@@ -133,7 +130,7 @@ test(
     await goTo(page, '#/')
     const tuesday = page.locator('.day', { has: page.locator('h3', { hasText: 'שלישי' }) })
     await expect(tuesday.locator('.quick-badge')).toBeVisible()
-    await expect(tuesday.getByRole('button', { name: 'מעט זמן' })).toBeDisabled()
+    await expect(await dayMenuItem(tuesday, 'מעט זמן')).toBeDisabled()
   },
 )
 

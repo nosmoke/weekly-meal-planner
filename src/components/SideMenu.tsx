@@ -2,10 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { PlannerWithId } from '../data/types'
 import { he } from '../i18n/he'
 import { routeHref, type Route } from '../routing/useHashRoute'
-import type { ThemePreference } from '../theme/theme'
-import { ThemeToggle } from './ThemeToggle'
 import { NAV } from './nav'
-import { NavIcon } from './NavIcon'
+import { NavIcon, SignOutIcon } from './NavIcon'
 import { Modal } from './Modal'
 
 type Props = {
@@ -20,15 +18,12 @@ type Props = {
   planners?: { list: PlannerWithId[]; currentId: string; onSelect: (id: string) => void }
   /** מנהל: מסך הכניסות מופיע בתפריט (DESIGN §6.1) */
   admin?: boolean
-  theme: ThemePreference
-  onThemeChange: (pref: ThemePreference) => void
   onSignOut: () => void
 }
 
 /** תפריט הצד (DESIGN §8): ניווט, בחירת לוח, תצוגה והתנתקות. */
 export function SideMenu(props: Props) {
-  const { id, docked, open, onClose, route, planners, admin, theme, onThemeChange, onSignOut } =
-    props
+  const { id, docked, open, onClose, route, planners, admin, onSignOut } = props
   const ref = useRef<HTMLElement>(null)
   const drawer = !docked
   // v2.1.0: התנתקות רק אחרי אישור
@@ -117,16 +112,15 @@ export function SideMenu(props: Props) {
           </nav>
         )}
         <div className="side-menu-footer">
-          {!rail && <ThemeToggle value={theme} onChange={onThemeChange} />}
           {rail ? (
             <button
               type="button"
-              className="icon-button"
+              className="icon-button rail-sign-out"
               aria-label={he.signOut}
               title={he.signOut}
               onClick={() => setConfirmingSignOut(true)}
             >
-              <span aria-hidden="true">⎋</span>
+              <SignOutIcon />
             </button>
           ) : (
             <button

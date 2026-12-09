@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { GUY, planToday, resetEmulators, signInToWeek, todayMeal } from './helpers'
+import { GUY, planToday, resetEmulators, signInToWeek, todayMeal, dayMenuItem } from './helpers'
 
 // v0.4.0: תפריט שבועי, עריכת ארוחה, ניווט, העתקה וסנכרון
 
@@ -76,7 +76,7 @@ test('copies a day and a whole week', { tag: '@v0.4.0' }, async ({ page }) => {
   await signInToWeek(page, GUY.email, GUY.name)
   await planToday(page, 'ערב', ['פסטה'])
 
-  await page.locator('.day.today').getByRole('button', { name: 'העתקת היום' }).click()
+  await (await dayMenuItem(page.locator('.day.today'), 'העתקת היום')).click()
   await page.getByRole('dialog').getByRole('button', { name: 'העתקה' }).click()
   await expect(page.getByText('הועתק.')).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: 'סגירה' }).first().click()

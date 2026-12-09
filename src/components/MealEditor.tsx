@@ -217,14 +217,36 @@ export function MealEditor({
     )
   }
 
-  /** עודף שיישאר, או מחסור שצריך להשלים במאכל אחר */
-  const servingsNote = (item: MealItem): string | undefined => {
-    const n =
-      item.servings ??
-      (item.leftoverFrom
-        ? currentDiners
-        : plannedServings(item, foodById.get(item.foodId ?? ''), currentDiners))
-    if (n < currentDiners) return he.mealEditor.servingsShort(currentDiners - n)
+  const servingsOf = (item: MealItem) =>
+    item.servings ??
+    (item.leftoverFrom
+      ? currentDiners
+      : plannedServings(item, foodById.get(item.foodId ?? ''), currentDiners))
+
+  /**
+   * עודף שיישאר, או מחסור שצריך להשלים במאכל אחר. v2.6.0: המחסור נספר לפי סוג המאכל
+   * בכל הארוחה: נקניקיות למנה אחת וטונה לשתיים הן שלוש מנות חלבון. הוא מוצג פעם אחת,
+   * בפריט האחרון מהסוג הזה.
+   */
+  const servingsNote = (item: MealItem, index: number): string | undefined => {
+    const n = servingsOf(item)
+    const shared = (other: MealItem, category: string) =>
+      other.categories.some((c) => c === category)
+    const best = item.categories
+      .map((category) => ({
+        category,
+        total: items.reduce(
+          (sum, other) => sum + (shared(other, category) ? servingsOf(other) : 0),
+          0,
+        ),
+      }))
+      .sort((a, b) => b.total - a.total)[0]
+    const total = best?.total ?? n
+    const last = best
+      ? items.findLastIndex((other) => shared(other, best.category)) === index
+      : true
+    if (total < currentDiners)
+      return last ? he.mealEditor.servingsShort(currentDiners - total) : undefined
     if (n > currentDiners && item.foodId && !item.leftoverFrom)
       return he.mealEditor.servingsExtra(n - currentDiners)
     return undefined
@@ -417,6 +439,12 @@ export function MealEditor({
                               : undefined
                             return recipe ? <RecipeLink recipe={recipe} /> : null
                           })()}
+                          {/* v2.6.0: ההערה מתחת לשם, כדי שכפתורי המנות לא יזוזו כשהיא משתנה */}
+                          {servingsNote(item, index) && (
+                            <small className="servings-note muted">
+                              {servingsNote(item, index)}
+                            </small>
+                          )}
                         </span>
                         <label className="servings">
                           <span className="visually-hidden">{he.mealEditor.servings}</span>
@@ -439,9 +467,6 @@ export function MealEditor({
                             onChange={(e) => setServings(index, e.target.value)}
                           />
                         </label>
-                        {servingsNote(item) && (
-                          <small className="servings-note muted">{servingsNote(item)}</small>
-                        )}
                         <button
                           type="button"
                           className={

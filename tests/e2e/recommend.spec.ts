@@ -1,5 +1,13 @@
 import { expect, test, type Page } from '@playwright/test'
-import { goTo, GUY, planToday, resetEmulators, signInToWeek, todayMeal } from './helpers'
+import {
+  goTo,
+  GUY,
+  planToday,
+  resetEmulators,
+  signInToWeek,
+  todayMeal,
+  dayMenuItem,
+} from './helpers'
 
 // v0.6.0: המלצות לארוחה, ליום ולשבוע, נעילה ותבניות
 
@@ -50,14 +58,14 @@ test(
     const today = page.locator('.day.today')
 
     // ביטול: שום דבר לא נשמר
-    await today.getByRole('button', { name: 'המלצה ליום' }).click()
+    await (await dayMenuItem(today, 'המלצה ליום')).click()
     await page.getByRole('dialog').getByRole('button', { name: 'להמלצה' }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog.locator('.plan-preview dt')).toHaveText(['בוקר', 'צהריים'])
     await dialog.getByRole('button', { name: 'ביטול' }).click()
     await expect(todayMeal(page, 'בוקר')).toContainText('הוספה')
 
-    await today.getByRole('button', { name: 'המלצה ליום' }).click()
+    await (await dayMenuItem(today, 'המלצה ליום')).click()
     await page.getByRole('dialog').getByRole('button', { name: 'להמלצה' }).click()
     await dialog.getByRole('button', { name: 'הגרלה מחדש' }).click()
     await dialog.getByRole('button', { name: 'שמירת ההמלצה' }).click()

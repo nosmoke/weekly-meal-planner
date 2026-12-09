@@ -5,19 +5,40 @@ import {
   type LayoutPreference,
   type StylePreference,
 } from '../theme/styles'
+import type { ThemePreference } from '../theme/theme'
 import { SettingsCard } from './SettingsCard'
+import { ThemeToggle } from './ThemeToggle'
 
 type Props = {
   value: StylePreference
   onChange: (pref: StylePreference) => void
   layout: LayoutPreference
   onLayoutChange: (pref: LayoutPreference) => void
+  /** v2.6.0: בהיר, כהה או לפי הסגנון. עבר לכאן מסרגל הצד */
+  theme: ThemePreference
+  onThemeChange: (pref: ThemePreference) => void
 }
 
-/** בחירת סגנון עיצוב אישית (DESIGN §7.2). חלה מיד ונשמרת בפרופיל. */
-export function StyleSettings({ value, onChange, layout, onLayoutChange }: Props) {
+/**
+ * מראה (DESIGN §7.2): סגנון, בהיר או כהה, ופריסה. חל מיד ונשמר בפרופיל. v2.6.0: התצוגה
+ * הבהירה או הכהה עברה לכאן מסרגל הצד, עם תצוגה מקדימה קטנה.
+ */
+export function StyleSettings({
+  value,
+  onChange,
+  layout,
+  onLayoutChange,
+  theme,
+  onThemeChange,
+}: Props) {
   return (
-    <SettingsCard id="style" title={he.style.title}>
+    <SettingsCard id="style" title={he.style.title} className="appearance">
+      <div className="appearance-preview" aria-hidden="true">
+        <span className="appearance-preview-title">{he.style.previewTitle}</span>
+        <span className="appearance-preview-line" />
+        <span className="appearance-preview-line short" />
+        <span className="appearance-preview-chip">{he.style.previewChip}</span>
+      </div>
       <fieldset className="style-options">
         <legend className="muted small">{he.style.hint}</legend>
         {STYLES.map((id) => (
@@ -38,6 +59,10 @@ export function StyleSettings({ value, onChange, layout, onLayoutChange }: Props
           </label>
         ))}
       </fieldset>
+      <div className="field appearance-theme">
+        <span className="muted small">{he.style.themeHint}</span>
+        <ThemeToggle value={theme} onChange={onThemeChange} />
+      </div>
       <label className="checkbox">
         <input
           type="checkbox"

@@ -7,7 +7,7 @@ import {
   signIn,
   signInToWeek,
   uidOf,
-  openMenu,
+  chooseTheme,
 } from './helpers'
 
 // v0.8.0: רקעים לבחירה, לפי כיוון המסך והתצוגה
@@ -37,8 +37,7 @@ test(
     await expect.poll(() => requested).toEqual(['vegetables/portrait-dark.webp'])
 
     // בתצוגה בהירה נטענת הגרסה הבהירה
-    await openMenu(page)
-    await page.getByRole('radio', { name: 'בהיר' }).click()
+    await chooseTheme(page, 'בהיר')
     await expect.poll(() => requested).toContain('vegetables/portrait-light.webp')
 
     // בסיבוב המסך נטענת התמונה לרוחב
