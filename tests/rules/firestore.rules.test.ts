@@ -380,6 +380,24 @@ describe('planner subcollections', () => {
     await assertSucceeds(setDoc(ref, { ...food(bob.uid), yieldServings: 8 }))
   })
 
+  it('validates where the recipe is, and the Paprika id', async () => {
+    const db = as(env, bob)
+    // כל בדיקה במסמך חדש, כדי לבדוק יצירה
+    let n = 0
+    const ref = () => doc(db, `planners/p1/foods/r${n++}`)
+    const ok = (extra: object) => assertSucceeds(setDoc(ref(), { ...food(bob.uid), ...extra }))
+    const bad = (extra: object) => assertFails(setDoc(ref(), { ...food(bob.uid), ...extra }))
+    await ok({ recipe: { kind: 'book', title: 'ספר הבית', page: '12' } })
+    await ok({ recipe: { kind: 'link', url: 'https://example.com/r' } })
+    await ok({ external: { source: 'paprika', id: 'A1', url: 'https://example.com/r' } })
+    await bad({ recipe: { kind: 'video', note: 'x' } })
+    await bad({ recipe: { kind: 'link', url: 'javascript:alert(1)' } })
+    await bad({ recipe: { kind: 'note', note: 'x'.repeat(301) } })
+    await bad({ recipe: { kind: 'note', note: 'x', extra: 1 } })
+    await bad({ external: { source: 'other', id: 'A1' } })
+    await bad({ external: { source: 'paprika', id: 'A1', url: 'data:text/html,x' } })
+  })
+
   it('keeps createdAt fixed on update', async () => {
     const ref = doc(as(env, bob), 'planners/p1/foods/f3')
     await setDoc(ref, food(bob.uid))

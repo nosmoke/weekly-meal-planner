@@ -4,8 +4,10 @@ import { CATEGORIES, SNACK_MEAL_TYPES, type PlannerWithId, type Role } from '../
 import { toExportFile } from '../foods/exchange'
 import { EMPTY_FILTER, filterFoods, type FoodFilter } from '../foods/filter'
 import { he } from '../i18n/he'
+import { RecipeLink } from './RecipeLink'
 import { FoodEditor } from './FoodEditor'
 import { FoodImportDialog } from './FoodImportDialog'
+import { PaprikaImportDialog } from './PaprikaImportDialog'
 
 type Props = {
   uid: string
@@ -33,7 +35,7 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
   const [error, setError] = useState(false)
   const [filter, setFilter] = useState<FoodFilter>(EMPTY_FILTER)
   const [editing, setEditing] = useState<Editing>()
-  const [importing, setImporting] = useState<'file' | 'planner'>()
+  const [importing, setImporting] = useState<'file' | 'planner' | 'paprika'>()
   const [seeding, setSeeding] = useState(false)
 
   useEffect(
@@ -108,6 +110,9 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
                   </button>
                   <button type="button" onClick={() => setImporting('planner')}>
                     {he.foods.copyFromPlanner}
+                  </button>
+                  <button type="button" onClick={() => setImporting('paprika')}>
+                    {he.foods.importPaprika}
                   </button>
                 </>
               )}
@@ -208,6 +213,7 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
                   </button>
                   <div className="food-main">
                     <span className="food-name">{food.name}</span>
+                    {food.recipe && <RecipeLink recipe={food.recipe} />}
                     <span className="food-meta">
                       {food.categories.map((c) => (
                         <span key={c} className={`tag tag-${c}`}>
@@ -249,7 +255,17 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
         />
       )}
 
-      {importing && foods && (
+      {importing === 'paprika' && foods && (
+        <PaprikaImportDialog
+          plannerId={planner.id}
+          uid={uid}
+          existing={foods}
+          snacksEnabled={planner.settings.snacksEnabled}
+          onClose={() => setImporting(undefined)}
+        />
+      )}
+
+      {importing && importing !== 'paprika' && foods && (
         <FoodImportDialog
           source={importing}
           plannerId={planner.id}

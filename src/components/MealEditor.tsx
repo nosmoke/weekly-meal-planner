@@ -10,6 +10,7 @@ import {
   type MealType,
 } from '../data/types'
 import { he } from '../i18n/he'
+import { RecipeLink } from './RecipeLink'
 import type { ISODate } from '../week/dates'
 import { loadUsage } from '../recommend/history'
 import { recommendMeal, templateFor, type Usage } from '../recommend/recommend'
@@ -328,6 +329,12 @@ export function MealEditor({
                           {item.leftoverFrom && (
                             <span className="tag">{he.mealEditor.leftoverTag}</span>
                           )}
+                          {(() => {
+                            const recipe = item.foodId
+                              ? foodById.get(item.foodId)?.recipe
+                              : undefined
+                            return recipe ? <RecipeLink recipe={recipe} /> : null
+                          })()}
                         </span>
                         <label className="servings">
                           <span className="visually-hidden">{he.mealEditor.servings}</span>

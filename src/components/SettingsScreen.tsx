@@ -4,6 +4,7 @@ import {
   LIMITS,
   MEAL_TYPES,
   SNACK_MEAL_TYPES,
+  dinersFor,
   type MealType,
   type PlannerWithId,
   type Role,
@@ -23,25 +24,22 @@ export function SettingsScreen({ planner, role }: Props) {
   const readOnly = role === 'viewer'
   const [name, setName] = useState(planner.name)
   const [weekStartDay, setWeekStartDay] = useState<WeekDay>(planner.settings.weekStartDay)
-  const [diners, setDiners] = useState(String(planner.settings.defaultDiners))
   const [snacksEnabled, setSnacksEnabled] = useState(planner.settings.snacksEnabled)
   const [kosherSeparation, setKosherSeparation] = useState(planner.settings.kosherSeparation)
-  const [mealDiners, setMealDiners] = useState<Partial<Record<MealType, string>>>(() =>
-    Object.fromEntries(
-      Object.entries(planner.settings.mealDiners ?? {}).map(([m, n]) => [m, String(n)]),
-    ),
+  // v1.4.0: אין יותר מספר סועדים כללי. כל ארוחה מקבלת מספר משלה, וארוחה שעוד
+  // אין לה מתחילה מהמספר הכללי הישן (dinersFor)
+  const [mealDiners, setMealDiners] = useState<Record<MealType, string>>(
+    () =>
+      Object.fromEntries(
+        MEAL_TYPES.map((m) => [m, String(dinersFor(planner.settings, m))]),
+      ) as Record<MealType, string>,
   )
   const [status, setStatus] = useState<Status>('idle')
 
   const trimmed = name.trim()
   const nameValid = trimmed.length > 0 && trimmed.length <= LIMITS.plannerNameMax
-  const dinersNumber = Number(diners)
-  const dinersValid =
-    Number.isInteger(dinersNumber) &&
-    dinersNumber >= LIMITS.dinersMin &&
-    dinersNumber <= LIMITS.dinersMax
-  const validCount = (text: string | undefined) => {
-    if (!text?.trim()) return true
+  const validCount = (text: string) => {
+    if (!text.trim()) return false
     const n = Number(text)
     return Number.isInteger(n) && n >= LIMITS.dinersMin && n <= LIMITS.dinersMax
   }
@@ -50,7 +48,7 @@ export function SettingsScreen({ planner, role }: Props) {
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
-    if (readOnly || !nameValid || !dinersValid || !mealDinersValid) return
+    if (readOnly || !nameValid || !mealDinersValid) return
     setStatus('saving')
     try {
       await updatePlanner(planner.id, {
@@ -58,10 +56,7 @@ export function SettingsScreen({ planner, role }: Props) {
         settings: {
           ...planner.settings,
           weekStartDay,
-          defaultDiners: dinersNumber,
-          mealDiners: Object.fromEntries(
-            MEAL_TYPES.filter((m) => mealDiners[m]?.trim()).map((m) => [m, Number(mealDiners[m])]),
-          ),
+          mealDiners: Object.fromEntries(MEAL_TYPES.map((m) => [m, Number(mealDiners[m])])),
           snacksEnabled,
           kosherSeparation,
         },
@@ -112,28 +107,6 @@ export function SettingsScreen({ planner, role }: Props) {
             </select>
           </label>
 
-          <label className="field">
-            <span>{he.settings.defaultDiners}</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={LIMITS.dinersMin}
-              max={LIMITS.dinersMax}
-              value={diners}
-              onChange={(e) => {
-                setDiners(e.target.value)
-                setStatus('idle')
-              }}
-              aria-invalid={!dinersValid}
-            />
-            <small className="muted">{he.settings.defaultDinersHint}</small>
-            {!dinersValid && (
-              <small className="error">
-                {he.settings.invalidDiners(LIMITS.dinersMin, LIMITS.dinersMax)}
-              </small>
-            )}
-          </label>
-
           <fieldset className="field meal-diners">
             <legend>{he.settings.mealDiners}</legend>
             <div className="meal-diners-row">
@@ -145,8 +118,8 @@ export function SettingsScreen({ planner, role }: Props) {
                     inputMode="numeric"
                     min={LIMITS.dinersMin}
                     max={LIMITS.dinersMax}
-                    placeholder={dinersValid ? String(dinersNumber) : ''}
-                    value={mealDiners[m] ?? ''}
+                    required
+                    value={mealDiners[m]}
                     onChange={(e) => {
                       setMealDiners((d) => ({ ...d, [m]: e.target.value }))
                       setStatus('idle')
@@ -199,7 +172,7 @@ export function SettingsScreen({ planner, role }: Props) {
               <button
                 type="submit"
                 className="button-primary"
-                disabled={!nameValid || !dinersValid || !mealDinersValid}
+                disabled={!nameValid || !mealDinersValid}
               >
                 {status === 'saving' ? he.settings.saving : he.settings.save}
               </button>

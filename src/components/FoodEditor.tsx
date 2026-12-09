@@ -7,9 +7,12 @@ import {
   type Category,
   type Food,
   type MealType,
+  type RecipeSource,
 } from '../data/types'
 import { normalizeName, toFoodFields, type FoodFields } from '../foods/exchange'
 import { he } from '../i18n/he'
+import { RECIPE_KINDS, RECIPE_LIMITS, safeUrl, sanitizeRecipe } from '../foods/recipe'
+import { RecipeLink } from './RecipeLink'
 import { ChipGroup } from './ChipGroup'
 import { Modal } from './Modal'
 
@@ -37,6 +40,11 @@ export function FoodEditor({ plannerId, uid, food, allFoods, snacksEnabled, onCl
   const [favorite, setFavorite] = useState(food?.favorite ?? false)
   const [kosherType, setKosherType] = useState<Food['kosherType'] | ''>(food?.kosherType ?? '')
   const [yieldText, setYieldText] = useState(food?.yieldServings ? String(food.yieldServings) : '')
+  const [recipeKind, setRecipeKind] = useState<RecipeSource['kind'] | ''>(food?.recipe?.kind ?? '')
+  const [recipeTitle, setRecipeTitle] = useState(food?.recipe?.title ?? '')
+  const [recipePage, setRecipePage] = useState(food?.recipe?.page ?? '')
+  const [recipeUrl, setRecipeUrl] = useState(food?.recipe?.url ?? '')
+  const [recipeNote, setRecipeNote] = useState(food?.recipe?.note ?? '')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const [touched, setTouched] = useState(false)
@@ -51,9 +59,27 @@ export function FoodEditor({ plannerId, uid, food, allFoods, snacksEnabled, onCl
     categories: categories.length === 0 ? he.foodEditor.pickCategory : undefined,
     mealTypes: mealTypes.length === 0 ? he.foodEditor.pickMeal : undefined,
     yield: yieldText.trim() && !validYield(yieldText) ? he.foodEditor.invalidYield : undefined,
+    recipeUrl:
+      recipeUrl.trim() && (recipeKind === 'link' || recipeKind === 'app') && !safeUrl(recipeUrl)
+        ? he.recipe.invalidUrl
+        : undefined,
   }
+  const recipe = recipeKind
+    ? sanitizeRecipe({
+        kind: recipeKind,
+        title: recipeTitle,
+        page: recipePage,
+        url: recipeUrl,
+        note: recipeNote,
+      })
+    : undefined
   const valid =
-    !errors.name && !errors.duplicate && !errors.categories && !errors.mealTypes && !errors.yield
+    !errors.name &&
+    !errors.duplicate &&
+    !errors.categories &&
+    !errors.mealTypes &&
+    !errors.yield &&
+    !errors.recipeUrl
 
   // ארוחות ביניים מוצגות רק כשהן מופעלות, אבל ערכים קיימים נשמרים
   const mealOptions = MEAL_TYPES.filter(
@@ -87,6 +113,8 @@ export function FoodEditor({ plannerId, uid, food, allFoods, snacksEnabled, onCl
     // שדות אופציונליים: ריק מוחק את הערך הקודם
     delete fields.kosherType
     delete fields.yieldServings
+    delete fields.recipe
+    if (recipe) fields.recipe = recipe
     if (kosherType) fields.kosherType = kosherType
     if (yieldText.trim()) fields.yieldServings = Number(yieldText)
     void run(() =>
@@ -186,6 +214,76 @@ export function FoodEditor({ plannerId, uid, food, allFoods, snacksEnabled, onCl
             <small className="muted">{he.foodEditor.yieldHint}</small>
             {errors.yield && <small className="error">{errors.yield}</small>}
           </label>
+
+          <fieldset className="field recipe-fields">
+            <legend>{he.recipe.title}</legend>
+            <select
+              aria-label={he.recipe.kindLabel}
+              value={recipeKind}
+              onChange={(e) => setRecipeKind(e.target.value as RecipeSource['kind'] | '')}
+            >
+              <option value="">{he.recipe.none}</option>
+              {RECIPE_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {he.recipe.kinds[k]}
+                </option>
+              ))}
+            </select>
+            {(recipeKind === 'book' || recipeKind === 'app') && (
+              <label className="field">
+                <span>{recipeKind === 'book' ? he.recipe.bookTitle : he.recipe.appTitle}</span>
+                <input
+                  type="text"
+                  maxLength={RECIPE_LIMITS.title}
+                  value={recipeTitle}
+                  onChange={(e) => setRecipeTitle(e.target.value)}
+                />
+              </label>
+            )}
+            {recipeKind === 'book' && (
+              <label className="field">
+                <span>{he.recipe.page}</span>
+                <input
+                  type="text"
+                  maxLength={RECIPE_LIMITS.page}
+                  value={recipePage}
+                  onChange={(e) => setRecipePage(e.target.value)}
+                />
+              </label>
+            )}
+            {(recipeKind === 'link' || recipeKind === 'app') && (
+              <label className="field">
+                <span>{he.recipe.url}</span>
+                <input
+                  type="url"
+                  dir="ltr"
+                  inputMode="url"
+                  maxLength={RECIPE_LIMITS.url}
+                  placeholder="https://"
+                  value={recipeUrl}
+                  onChange={(e) => setRecipeUrl(e.target.value)}
+                  aria-invalid={Boolean(errors.recipeUrl)}
+                />
+                {errors.recipeUrl && <small className="error">{errors.recipeUrl}</small>}
+              </label>
+            )}
+            {recipeKind && (
+              <label className="field">
+                <span>{he.recipe.note}</span>
+                <input
+                  type="text"
+                  maxLength={RECIPE_LIMITS.note}
+                  value={recipeNote}
+                  onChange={(e) => setRecipeNote(e.target.value)}
+                />
+              </label>
+            )}
+            {recipe && (
+              <small className="muted">
+                {he.recipe.preview} <RecipeLink recipe={recipe} />
+              </small>
+            )}
+          </fieldset>
 
           <label className="checkbox">
             <input

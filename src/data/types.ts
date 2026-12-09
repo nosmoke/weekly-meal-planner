@@ -43,8 +43,9 @@ export type PlannerSettings = {
   weekStartDay: WeekDay
   snacksEnabled: boolean
   kosherSeparation: boolean
+  /** v1.4.0: לא מוצג יותר בהגדרות. נשאר רק לגיבוי ללוחות ישנים שאין להם mealDiners */
   defaultDiners: number
-  /** v1.2.0: מספר סועדים ברירת מחדל לכל ארוחה. ארוחה שאין לה מספר: defaultDiners */
+  /** v1.2.0: מספר סועדים ברירת מחדל לכל ארוחה. מ-v1.4.0 נשמר לכל הארוחות */
   mealDiners?: Partial<Record<MealType, number>>
   mealTemplates?: MealTemplates
 }
@@ -92,6 +93,18 @@ export type Invite = {
   updatedAt: Timestamp
 }
 
+/** v1.4.0: איפה המתכון של מאכל (DESIGN §4.3) */
+export type RecipeSource = {
+  kind: 'book' | 'app' | 'link' | 'note'
+  /** שם הספר או האפליקציה */
+  title?: string
+  /** עמוד בספר, טקסט חופשי (למשל "12–13") */
+  page?: string
+  /** קישור למתכון, http או https */
+  url?: string
+  note?: string
+}
+
 /** planners/{plannerId}/foods/{foodId} */
 export type Food = {
   name: string
@@ -110,6 +123,8 @@ export type Food = {
     oven?: { tempC: number; minutes: number }
     advance?: { kind: 'thaw' | 'soak' | 'marinate' | 'other'; hoursBefore: number }
   }
+  /** v1.4: איפה המתכון */
+  recipe?: RecipeSource
   /** v1.4: מקור חיצוני, למשל פפריקה */
   external?: { source: 'paprika'; id: string; url?: string }
   createdAt: Timestamp
