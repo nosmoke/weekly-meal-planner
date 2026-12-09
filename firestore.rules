@@ -169,7 +169,7 @@ service cloud.firestore {
 
     function validSettings(s) {
       return s is map
-        && s.keys().hasOnly(['weekStartDay', 'snacksEnabled', 'kosherSeparation', 'defaultDiners', 'mealDiners', 'mealTemplates', 'quickDays', 'quickMaxMinutes', 'dayCooks'])
+        && s.keys().hasOnly(['weekStartDay', 'snacksEnabled', 'kosherSeparation', 'defaultDiners', 'mealDiners', 'mealTemplates', 'quickDays', 'quickMaxMinutes', 'dayCooks', 'mealCooks'])
         && s.keys().hasAll(['weekStartDay', 'snacksEnabled', 'kosherSeparation', 'defaultDiners'])
         && isIntBetween(s.weekStartDay, 0, 6)
         && s.snacksEnabled is bool
@@ -180,11 +180,12 @@ service cloud.firestore {
           && s.quickDays.hasOnly([0, 1, 2, 3, 4, 5, 6])))
         && (!('quickMaxMinutes' in s) || isIntBetween(s.quickMaxMinutes, 5, 240))
         && (!('dayCooks' in s) || validDayCooks(s.dayCooks))
+        && (!('mealCooks' in s) || validMealCooks(s.mealCooks))
         && (!('mealDiners' in s) || validMealDiners(s.mealDiners))
         && (!('mealTemplates' in s) || validTemplates(s.mealTemplates));
     }
 
-    // v1.10.0: מי מבשל בכל יום בשבוע: מפתח '0' עד '6', ערך uid
+    // v1.10.0: מי מבשל בכל יום בשבוע: מפתח '0' עד '6', ערך uid. לא בשימוש מ-v1.10.1
     function validCookIfPresent(d, key) {
       return !(key in d) || isShortString(d[key], 128);
     }
@@ -199,6 +200,33 @@ service cloud.firestore {
         && validCookIfPresent(d, '4')
         && validCookIfPresent(d, '5')
         && validCookIfPresent(d, '6');
+    }
+
+    // v1.10.1: מי מבשל בכל ארוחה, לפי יום בשבוע: '0' עד '6' -> סוג ארוחה -> uid
+    function validCooksOfDay(d) {
+      return d is map
+        && d.keys().hasOnly(['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'])
+        && validCookIfPresent(d, 'breakfast')
+        && validCookIfPresent(d, 'morningSnack')
+        && validCookIfPresent(d, 'lunch')
+        && validCookIfPresent(d, 'afternoonSnack')
+        && validCookIfPresent(d, 'dinner');
+    }
+
+    function validCooksOfDayIfPresent(m, key) {
+      return !(key in m) || validCooksOfDay(m[key]);
+    }
+
+    function validMealCooks(m) {
+      return m is map
+        && m.keys().hasOnly(['0', '1', '2', '3', '4', '5', '6'])
+        && validCooksOfDayIfPresent(m, '0')
+        && validCooksOfDayIfPresent(m, '1')
+        && validCooksOfDayIfPresent(m, '2')
+        && validCooksOfDayIfPresent(m, '3')
+        && validCooksOfDayIfPresent(m, '4')
+        && validCooksOfDayIfPresent(m, '5')
+        && validCooksOfDayIfPresent(m, '6');
     }
 
     // v1.2.0: מספר סועדים ברירת מחדל לכל ארוחה

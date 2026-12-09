@@ -44,10 +44,24 @@ export function SettingsScreen({ planner, role }: Props) {
   const [quickMax, setQuickMax] = useState(
     String(planner.settings.quickMaxMinutes ?? DEFAULT_QUICK_MAX_MINUTES),
   )
-  // v1.10.0: מי מבשל בכל יום (DESIGN §5.8)
-  const [dayCooks, setDayCooks] = useState<string[]>(() =>
-    he.weekDays.map((_, i) => planner.settings.dayCooks?.[`${i as WeekDay}`] ?? ''),
+  // v1.10.1: מי מבשל בכל ארוחה בכל יום (DESIGN §5.8). ריק: לא משנה.
+  // לוח ששמר ב-v1.10.0 מבשל לכל יום מתחיל ממנו בכל הארוחות של אותו יום
+  const [mealCooks, setMealCooks] = useState<Record<string, Partial<Record<MealType, string>>>>(
+    () =>
+      planner.settings.mealCooks ??
+      Object.fromEntries(
+        Object.entries(planner.settings.dayCooks ?? {}).flatMap(([day, cook]) =>
+          cook ? [[day, Object.fromEntries(MEAL_TYPES.map((m) => [m, cook]))]] : [],
+        ),
+      ),
   )
+  const setMealCook = (day: number, mealType: MealType, cook: string) => {
+    setMealCooks((all) => {
+      const { [mealType]: _old, ...others } = all[day] ?? {}
+      return { ...all, [day]: cook ? { ...others, [mealType]: cook } : others }
+    })
+    setStatus('idle')
+  }
   const cooks = cookOptions(planner)
   const [status, setStatus] = useState<Status>('idle')
 
@@ -69,15 +83,15 @@ export function SettingsScreen({ planner, role }: Props) {
     if (readOnly || !nameValid || !mealDinersValid || !quickMaxValid) return
     setStatus('saving')
     try {
-      const { dayCooks: _old, ...rest } = planner.settings
+      const { dayCooks: _legacy, mealCooks: _old, ...rest } = planner.settings
       const chosenCooks = Object.fromEntries(
-        dayCooks.flatMap((cook, day) => (cook ? [[String(day), cook]] : [])),
+        Object.entries(mealCooks).filter(([, meals]) => Object.keys(meals).length > 0),
       )
       await updatePlanner(planner.id, {
         name: trimmed,
         settings: {
           ...rest,
-          ...(Object.keys(chosenCooks).length > 0 ? { dayCooks: chosenCooks } : {}),
+          ...(Object.keys(chosenCooks).length > 0 ? { mealCooks: chosenCooks } : {}),
           weekStartDay,
           mealDiners: Object.fromEntries(MEAL_TYPES.map((m) => [m, Number(mealDiners[m])])),
           snacksEnabled,
@@ -222,30 +236,47 @@ export function SettingsScreen({ planner, role }: Props) {
           </div>
 
           {cooks.length > 1 && (
-            <fieldset className="field day-cooks">
+            <fieldset className="field meal-cooks">
               <legend>{he.cooks.settingsTitle}</legend>
               <small className="muted">{he.cooks.settingsHint}</small>
-              <div className="day-cooks-grid">
-                {he.weekDays.map((day, i) => (
-                  <label key={i} className="field">
-                    <span>{day}</span>
-                    <select
-                      value={dayCooks[i]}
-                      onChange={(e) => {
-                        const value = e.target.value
-                        setDayCooks((list) => list.map((c, k) => (k === i ? value : c)))
-                        setStatus('idle')
-                      }}
-                    >
-                      <option value="">{he.cooks.nobody}</option>
-                      {cooks.map((c) => (
-                        <option key={c.uid} value={c.uid}>
-                          {c.name}
-                        </option>
+              <div className="meal-cooks-wrap">
+                <table className="meal-cooks-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">
+                        <span className="visually-hidden">{he.recommend.dayColumn}</span>
+                      </th>
+                      {shownMeals.map((m) => (
+                        <th key={m} scope="col">
+                          {he.mealTypes[m]}
+                        </th>
                       ))}
-                    </select>
-                  </label>
-                ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {he.weekDays.map((day, i) => (
+                      <tr key={i}>
+                        <th scope="row">{day}</th>
+                        {shownMeals.map((m) => (
+                          <td key={m}>
+                            <select
+                              aria-label={he.cooks.cell(he.mealTypes[m], day)}
+                              value={mealCooks[i]?.[m] ?? ''}
+                              onChange={(e) => setMealCook(i, m, e.target.value)}
+                            >
+                              <option value="">{he.cooks.any}</option>
+                              {cooks.map((c) => (
+                                <option key={c.uid} value={c.uid}>
+                                  {c.name}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </fieldset>
           )}

@@ -1,26 +1,32 @@
-import type { Food, MealEntry, Planner, PlannerSettings, WeekDay } from '../data/types'
+import type { Food, MealEntry, MealType, Planner, PlannerSettings, WeekDay } from '../data/types'
 import { dayOfWeek, type ISODate } from '../week/dates'
 
 /**
- * מי מבשל (DESIGN §5.8, v1.10.0). לכל מאכל אפשר לסמן מי מחברי הלוח יודע להכין
- * אותו, ולכל ארוחה מי מבשל: ידנית, או לפי היום בשבוע.
+ * מי מבשל (DESIGN §5.8). לכל מאכל אפשר לסמן מי מחברי הלוח יודע להכין אותו, ולכל
+ * ארוחה מי מבשל: ידנית, או לפי ברירת המחדל של היום והארוחה (v1.10.1).
  */
 
-/** המבשל הקבוע ביום הזה בשבוע, אם הוגדר */
-export function dayCook(
-  settings: Pick<PlannerSettings, 'dayCooks'>,
+/** בארוחה: "לא משנה", גם כשיש ברירת מחדל ליום ולארוחה */
+export const ANY_COOK = 'any'
+
+/** המבשל הקבוע בארוחה הזו ביום הזה בשבוע, אם הוגדר */
+export function defaultCook(
+  settings: Pick<PlannerSettings, 'mealCooks'>,
   weekday: WeekDay,
+  mealType: MealType,
 ): string | undefined {
-  return settings.dayCooks?.[`${weekday}`] || undefined
+  return settings.mealCooks?.[`${weekday}`]?.[mealType] || undefined
 }
 
-/** מי מבשל בארוחה: מה שנבחר בה, ואם לא, לפי היום בשבוע */
+/** מי מבשל בארוחה: מה שנבחר בה ("לא משנה" = אף אחד), ואם לא, ברירת המחדל */
 export function cookFor(
   date: ISODate,
+  mealType: MealType,
   entry: Pick<MealEntry, 'cook'> | undefined,
-  settings: Pick<PlannerSettings, 'dayCooks'>,
+  settings: Pick<PlannerSettings, 'mealCooks'>,
 ): string | undefined {
-  return entry?.cook || dayCook(settings, dayOfWeek(date))
+  if (entry?.cook === ANY_COOK) return undefined
+  return entry?.cook || defaultCook(settings, dayOfWeek(date), mealType)
 }
 
 /** האם המבשל יודע להכין את המאכל. מאכל בלי רשימה: כל אחד. בלי מבשל: הכול מתאים */

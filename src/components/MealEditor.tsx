@@ -25,6 +25,7 @@ import { defaultServings, leftoverItem, leftoversFor, plannedServings } from '..
 import { weekdayName } from '../week/format'
 import { CATEGORY_ICONS, neededCategories, recentFoods, searchFoods } from '../search/foodSearch'
 import { DEFAULT_SERVE_TIMES, advanceFor, formatTime, planSchedule } from '../prep/prep'
+import { ANY_COOK } from '../cooks/cooks'
 
 type Props = {
   plannerId: string
@@ -40,9 +41,9 @@ type Props = {
   days: Day[]
   /** v1.7.0: יום עם מעט זמן: ההמלצה בוחרת מאכלים עד כמה דקות */
   quickMinutes?: number
-  /** v1.10.0: חברי הלוח, לבחירת מבשל, והמבשל הקבוע של היום (DESIGN §5.8) */
+  /** v1.10.0: חברי הלוח, לבחירת מבשל, והמבשל הקבוע של הארוחה ביום הזה (DESIGN §5.8) */
   cooks?: { uid: string; name: string }[]
-  dayCook?: string
+  defaultCook?: string
   onClose: () => void
 }
 
@@ -62,7 +63,7 @@ export function MealEditor({
   days,
   quickMinutes,
   cooks = [],
-  dayCook,
+  defaultCook,
   onClose,
 }: Props) {
   const [items, setItems] = useState<MealItem[]>(() => withCurrentFood(entry?.items ?? [], foods))
@@ -80,10 +81,10 @@ export function MealEditor({
   const [recommending, setRecommending] = useState(false)
   const [recommended, setRecommended] = useState(false)
   const [noMatch, setNoMatch] = useState(false)
-  // מי מבשל: ריק = לפי היום
+  // מי מבשל: ריק = ברירת המחדל, ANY_COOK = לא משנה
   const [cook, setCook] = useState(entry?.cook ?? '')
   const [cookGap, setCookGap] = useState(false)
-  const activeCook = cook || dayCook
+  const activeCook = cook === ANY_COOK ? undefined : cook || defaultCook
   const nameOf = (id: string) => cooks.find((c) => c.uid === id)?.name ?? '?'
 
   // חיפוש חכם (DESIGN §5.7, v1.9.0)
@@ -638,8 +639,9 @@ export function MealEditor({
                 }}
               >
                 <option value="">
-                  {dayCook ? he.cooks.byDay(nameOf(dayCook)) : he.cooks.nobody}
+                  {defaultCook ? he.cooks.byDefault(nameOf(defaultCook)) : he.cooks.any}
                 </option>
+                {defaultCook && <option value={ANY_COOK}>{he.cooks.any}</option>}
                 {cooks.map((c) => (
                   <option key={c.uid} value={c.uid}>
                     {c.name}
