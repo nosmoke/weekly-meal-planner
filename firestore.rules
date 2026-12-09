@@ -95,7 +95,7 @@ service cloud.firestore {
         && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 2048))
         && isShortString(data.defaultPlannerId, 128)
         && data.preferences is map
-        && data.preferences.keys().hasOnly(['theme', 'background', 'style', 'layout', 'reminders'])
+        && data.preferences.keys().hasOnly(['theme', 'background', 'style', 'layout', 'reminders', 'notifications'])
         && validTheme(data.preferences.theme)
         && (!('background' in data.preferences)
           || (data.preferences.background is string
@@ -106,7 +106,20 @@ service cloud.firestore {
         && (!('layout' in data.preferences)
           || data.preferences.layout in ['style', 'standard'])
         // v1.8.0: תזכורות ביומן (DESIGN §5.6)
-        && (!('reminders' in data.preferences) || validReminders(data.preferences.reminders));
+        && (!('reminders' in data.preferences) || validReminders(data.preferences.reminders))
+        // v2.0.0: התראות בטלפון ובמייל (DESIGN §5.9)
+        && (!('notifications' in data.preferences) || validNotifications(data.preferences.notifications));
+    }
+
+    function validNotifications(n) {
+      return n is map
+        && n.keys().hasOnly(['push', 'email', 'weekPlan', 'timeZone'])
+        && n.keys().hasAll(['push', 'email', 'timeZone'])
+        && n.push is bool
+        && n.email is bool
+        && (!('weekPlan' in n) || n.weekPlan is bool)
+        && n.timeZone is string
+        && n.timeZone.matches('^[A-Za-z_]+(/[A-Za-z0-9_+-]+){0,2}$|^UTC$');
     }
 
     function validReminders(r) {
@@ -127,6 +140,23 @@ service cloud.firestore {
         && validUserProfile(request.resource.data)
         && request.resource.data.createdAt == resource.data.createdAt;
       allow list, delete: if false;
+
+      // v2.0.0: מכשירים שמקבלים התראות פוש. מזהה המסמך הוא אסימון ה-FCM. רק המשתמש עצמו
+      match /pushTokens/{token} {
+        allow read, delete: if signedIn() && request.auth.uid == uid;
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && token.size() <= 1024
+          && request.resource.data.keys().hasOnly(['token', 'userAgent', 'updatedAt'])
+          && request.resource.data.token == token
+          && (!('userAgent' in request.resource.data)
+            || (request.resource.data.userAgent is string && request.resource.data.userAgent.size() <= 300))
+          && request.resource.data.updatedAt == request.time;
+      }
+    }
+
+    // v2.0.0: יומן ההתראות שנשלחו, כדי לא לשלוח פעמיים. רק השרת (Admin SDK) כותב וקורא
+    match /notificationLog/{id} {
+      allow read, write: if false;
     }
 
     // ---------- מעקב כניסות (v1.6.0, DESIGN §6.5) ----------

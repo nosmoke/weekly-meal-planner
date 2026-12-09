@@ -60,6 +60,8 @@ export type IcsEvent = {
   description?: string
   /** כמה דקות לפני ההתחלה ההתראה (שלילי: אחרי) */
   alarmBefore: number
+  /** v2.0.0: הארוחה שהאירוע שייך לה, כדי לדעת מי מבשל */
+  meal: { date: ISODate; mealType: MealType }
 }
 
 /** האירועים של התאריכים, לפי הסדר */
@@ -105,6 +107,7 @@ export function calendarEvents(input: IcsInput): IcsEvent[] {
           .filter(Boolean)
           .join('\n'),
         alarmBefore: reminders.leadMinutes,
+        meal: { date: day.date, mealType },
       })
       advanceFor(dishes, serveTime).forEach((task, index) => {
         const date = addDays(day.date, task.dayOffset)
@@ -127,6 +130,7 @@ export function calendarEvents(input: IcsInput): IcsEvent[] {
             day.date,
           ),
           alarmBefore,
+          meal: { date: day.date, mealType },
         })
       })
     }

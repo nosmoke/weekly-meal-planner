@@ -45,11 +45,15 @@
  ┌───────────────────────────────┐
  │ React + TypeScript (Vite)     │
  │  ├─ Firebase Auth (Google)    │──► Firebase Authentication
- │  └─ Firestore SDK             │──► Cloud Firestore  ◄── Security Rules
- └───────────────────────────────┘
+ │  ├─ Firestore SDK             │──► Cloud Firestore  ◄── Security Rules
+ │  └─ Service worker (Web Push) │◄── Firebase Cloud Messaging
+ └───────────────────────────────┘         ▲
+                                           │
+ Cloud Functions (v2.0.0) ─────────────────┘  ── מייל (Gmail SMTP)
+   sendReminders: כל 5 דקות (Cloud Scheduler), קורא את Firestore עם Admin SDK
 ```
 
-אין שרת משלנו. האתר הוא קבצים סטטיים, וכל ההגנה על המידע נעשית ב-Firestore Security Rules.
+האתר הוא קבצים סטטיים, וכל ההגנה על המידע מהדפדפן נעשית ב-Firestore Security Rules. מ-`v2.0.0` יש רכיב שרת אחד: פונקציה מתוזמנת ששולחת התראות (§5.9). היא לא מקבלת בקשות מבחוץ, ורק קוראת את Firestore וכותבת ליומן ההתראות.
 
 | שכבה | בחירה | נימוק |
 |------|-------|-------|
@@ -81,6 +85,8 @@ planners/{plannerId}/invites/{email}
 allowedUsers/{email}
 signins/{uid}
 admins/{uid}
+users/{uid}/pushTokens/{token}     // v2.0.0: מכשירים להתראות בטלפון (§5.9)
+notificationLog/{id}               // v2.0.0: התראות שנשלחו. רק השרת
 ```
 
 ### 4.1 `users/{uid}`
@@ -99,6 +105,12 @@ admins/{uid}
     style?: 'classic' | 'pop' | 'night' | 'pastel',  // סגנון עיצוב (§7.2). בלי ערך: הבחירה שבמכשיר (v1.3.0)
     layout?: 'style' | 'standard',           // v1.5.0: פריסת הסגנון או הפריסה הרגילה (§7.3). בלי ערך: הבחירה שבמכשיר
     reminders?: { leadMinutes: number, eveningTime: 'HH:MM' },  // v1.8.0: תזכורות ביומן (§5.6). 0–120 דקות
+    notifications?: {                     // v2.0.0: התראות מהשרת (§5.9)
+      push: boolean,                      // יש לפחות מכשיר אחד רשום (pushTokens)
+      email: boolean,                     // מייל לכתובת של החשבון
+      weekPlan?: boolean,                 // "עוד לא תכננת את השבוע הבא"
+      timeZone: string,                   // IANA, מהמכשיר ששמר את ההגדרה
+    },
   },
   createdAt: Timestamp,
 }
@@ -397,6 +409,19 @@ type MealTemplates = Partial<Record<MealType, MealSlot[]>>  // עד 8 משבצו
 - **סינון**: במאגר, רק מה שהמבשל שנבחר יודע להכין (כולל מאכלים בלי סימון). במסך השבוע, ארוחות של מבשלים אחרים מעומעמות.
 - **תצוגה**: מי מבשל מוצג בשורה של כל ארוחה.
 
+### 5.9 התראות בטלפון ובמייל (`v2.0.0`)
+
+רק ערוצים חינמיים: פוש לטלפון ומייל. בלי SMS ובלי וואטסאפ. כל ערוץ מופעל או מכובה לכל משתמש בנפרד, בכרטיס "התראות בטלפון ובמייל" בהגדרות. ההגדרה אישית ונשמרת ב-`preferences.notifications`.
+
+- **מה נשלח**: אותן תזכורות כמו בייצוא ליומן (§5.6, `calendarEvents`): כשמגיע הזמן להתחיל להכין (לפי `leadMinutes`), והכנה מוקדמת כמו הפשרה (בלילה: בשעת הערב). ובנוסף, אם הופעל, "עוד לא תכננת את השבוע הבא": בשעת הערב ביום שלפני תחילת השבוע, אם בשבוע הבא אין אף ארוחה.
+- **למי**: ארוחה שיש לה מבשל (§5.8) רק למבשל. בלי מבשל ("לא משנה"), לכל חברי הלוח שהפעילו התראות. כל משתמש מקבל תזכורות מכל הלוחות שהוא חבר בהם.
+- **מתי**: `sendReminders` (Cloud Functions v2, `functions/src/index.ts`) רצה כל 5 דקות דרך Cloud Scheduler. לכל משתמש היא מחשבת את השעה המקומית לפי `timeZone`, ושולחת כל תזכורת שזמנה נפל ב-15 הדקות האחרונות. לפני כל שליחה היא יוצרת מסמך ב-`notificationLog` עם מזהה קבוע (`create`, שנכשל אם כבר קיים), ולכן כל תזכורת נשלחת פעם אחת גם כשריצות חופפות. ריצה שהתפספסה לגמרי לא נשלחת באיחור של יותר מ-15 דקות.
+- **הלוגיקה** ב-`src/notify/reminders.ts`, פונקציות טהורות עם בדיקות יחידה. הפונקציה בענן נבנית עם esbuild ומייבאת אותן ואת `he.ts` מהאפליקציה, כך שהטקסטים והחישוב זהים לאפליקציה.
+- **פוש** (`src/notify/push.ts`): Web Push דרך Firebase Cloud Messaging. כל מכשיר נרשם בנפרד, בלחיצה (באייפון חובה), ומקבל אסימון שנשמר ב-`users/{uid}/pushTokens/{token}`. השרת שולח הודעת data בלבד, וה-service worker מציג אותה (`public/push-sw.js`, שנטען ל-SW של Workbox עם `importScripts`). לחיצה על ההתראה פותחת את האפליקציה. אסימון שפג נמחק בשליחה הבאה. באייפון זה עובד רק באפליקציה שנוספה למסך הבית (iOS 16.4 ומעלה). דורש את המפתח הציבורי של Web Push (`webPushVapidKey` ב-`src/firebase/config.ts`). כל עוד הוא ריק, הבחירה נעולה עם הסבר.
+- **מייל**: Gmail SMTP (`nodemailer`) עם סיסמת אפליקציה של חשבון Gmail ייעודי, חינמי עד כ-500 מיילים ביום. המשתמש והסיסמה הם סודות ב-Secret Manager (`SMTP_USER`, `SMTP_PASS`), ולא בקוד.
+- **אבטחה**: `pushTokens` נקרא ונכתב רק על ידי המשתמש עצמו, עם השדות `token`, `userAgent` ו-`updatedAt` בלבד. `notificationLog` סגור לגמרי לדפדפן. הפונקציה רצה עם Admin SDK ועוקפת את הכללים, ולכן היא לא מקבלת קלט מבחוץ.
+- **עלות**: בשימוש ביתי הכול בתוך המכסה החינמית (Cloud Functions, Cloud Scheduler, FCM, Gmail). יש להגדיר התראת תקציב של 1$ ב-Google Cloud Billing.
+
 ## 6. הרשאות וכללי אבטחה
 
 | פעולה | owner | editor | viewer |
@@ -575,6 +600,12 @@ function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
   - דומיין מורשה: `nosmoke.github.io`, שהבעלות עליו מאומתת ב-Google Search Console כנכס מסוג URL prefix (`https://nosmoke.github.io/`). `github.io` הוא סיומת ציבורית, ולכן אין אימות DNS, וקובץ האימות חייב לשבת בשורש הדומיין. הוא נשמר בריפו נפרד, `nosmoke/nosmoke.github.io` (אתר המשתמש ב-Pages), ולא בריפו הזה, שמוגש מתחת ל-`/weekly-meal-planner/`.
   - גם אחרי האימות, ייתכן שמסך ההתחברות עדיין יציג את `weekly-meal-planner-27213.firebaseapp.com` ("להמשך אל…"), כי ההתחברות עוברת דרך ה-`authDomain` של Firebase. העלמת הכתובת דורשת דומיין משלנו ל-`authDomain`.
 - **פריסה**: רק מגרסה מתויגת, לפי §10. merge ל-`main` לבד לא משנה את האתר.
+- **Cloud Functions** (`v2.0.0`, §5.9): נפרסות בשחרור, בשלב `functions` של `release.yml`, רק אם הוגדר ב-GitHub הסוד `FIREBASE_SERVICE_ACCOUNT`. בלעדיו השלב מדלג, והאתר משתחרר כרגיל. הגדרה חד פעמית:
+  1. Google Cloud Billing → Budgets & alerts: תקציב של 1$ עם התראה במייל.
+  2. Firebase Console → Project settings → Cloud Messaging → Web Push certificates → Generate key pair. המפתח הציבורי נכנס ל-`webPushVapidKey` ב-`src/firebase/config.ts`.
+  3. חשבון Gmail לשליחה: אימות דו שלבי, ואז Google Account → Security → App passwords. ב-Google Cloud Console → Secret Manager יוצרים שני סודות: `SMTP_USER` (כתובת ה-Gmail) ו-`SMTP_PASS` (סיסמת האפליקציה).
+  4. Google Cloud Console → IAM → Service Accounts: חשבון שירות עם התפקידים Cloud Functions Admin, Cloud Scheduler Admin, Service Account User, Secret Manager Secret Accessor, Artifact Registry Administrator, Cloud Build Editor ו-Firebase Admin. מפתח JSON שלו נשמר ב-GitHub → Settings → Secrets → Actions בשם `FIREBASE_SERVICE_ACCOUNT`.
+  5. בפריסה הראשונה Google מבקש להפעיל APIs (Cloud Functions, Cloud Build, Artifact Registry, Cloud Scheduler, Eventarc, Secret Manager). אם הפריסה נכשלת על API כבוי, מפעילים אותו לפי הקישור בשגיאה ומריצים שוב את ה-workflow.
 - **פיתוח מקומי**: `npm run dev` מול Firebase Emulator Suite, כדי לא לגעת בנתונים אמיתיים.
 
 ## 10. גרסאות ושחרורים

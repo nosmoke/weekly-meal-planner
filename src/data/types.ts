@@ -77,6 +77,8 @@ export type UserProfile = {
     layout?: string
     /** v1.8.0: תזכורות ביומן (DESIGN §5.6) */
     reminders?: ReminderPreferences
+    /** v2.0.0: התראות בטלפון ובמייל (DESIGN §5.9) */
+    notifications?: NotificationPreferences
   }
   createdAt: Timestamp
 }
@@ -196,3 +198,15 @@ export const LIMITS = {
 
 /** v1.8.0: כמה דקות לפני תחילת ההכנה מגיעה ההתראה, ומתי מזכירים בערב הכנה מוקדמת ללילה או לבוקר */
 export type ReminderPreferences = { leadMinutes: number; eveningTime: string }
+
+/**
+ * v2.0.0: התראות מהשרת (DESIGN §5.9). כל ערוץ בנפרד. timeZone: אזור הזמן של
+ * המכשיר שבו נשמרה ההגדרה, כי התאריכים והשעות בתפריט הם מקומיים.
+ */
+export type NotificationPreferences = {
+  push: boolean
+  email: boolean
+  /** "עוד לא תכננת את השבוע הבא", בערב שלפני תחילת השבוע */
+  weekPlan?: boolean
+  timeZone: string
+}

@@ -43,6 +43,7 @@ import { BottomNav } from './components/BottomNav'
 import { SigninsScreen } from './components/SigninsScreen'
 import { countSignin, isAdmin } from './data/signins'
 import { StyleSettings } from './components/StyleSettings'
+import { NotificationSettings } from './components/NotificationSettings'
 import { ReminderSettings } from './components/ReminderSettings'
 import { ShortcutsDialog } from './components/ShortcutsDialog'
 import { actionFor, emitShortcut, isTyping } from './shortcuts/shortcuts'
@@ -406,6 +407,11 @@ function SignedInApp({ user, theme, style, background, signOut }: SignedInProps)
                     onChange={changeBackground}
                   />
                   <ReminderSettings uid={user.uid} value={session.profile.preferences.reminders} />
+                  <NotificationSettings
+                    uid={user.uid}
+                    email={session.profile.email}
+                    value={session.profile.preferences.notifications}
+                  />
                   <InstallCard />
                 </section>
               </div>
