@@ -43,6 +43,7 @@ import { BottomNav } from './components/BottomNav'
 import { SigninsScreen } from './components/SigninsScreen'
 import { countSignin, isAdmin } from './data/signins'
 import { StyleSettings } from './components/StyleSettings'
+import { ReminderSettings } from './components/ReminderSettings'
 import { ShortcutsDialog } from './components/ShortcutsDialog'
 import { actionFor, emitShortcut, isTyping } from './shortcuts/shortcuts'
 import { clearUndo, undoLast } from './shortcuts/undo'
@@ -343,6 +344,7 @@ function SignedInApp({ user, theme, style, background, signOut }: SignedInProps)
                 planner={session.planner}
                 role={session.role}
                 layout={style.layout}
+                reminders={session.profile.preferences.reminders}
               />
             )}
             {admin && route === 'signins' && <SigninsScreen />}
@@ -403,6 +405,7 @@ function SignedInApp({ user, theme, style, background, signOut }: SignedInProps)
                     style={style.preference}
                     onChange={changeBackground}
                   />
+                  <ReminderSettings uid={user.uid} value={session.profile.preferences.reminders} />
                   <InstallCard />
                 </section>
               </div>

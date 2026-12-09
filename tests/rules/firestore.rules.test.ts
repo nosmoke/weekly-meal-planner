@@ -142,6 +142,20 @@ describe('users/{uid}', () => {
     await assertFails(updateDoc(ref, { 'preferences.layout': true }))
   })
 
+  it('validates the calendar reminder preferences (v1.8.0)', async () => {
+    const db = as(env, alice)
+    const ref = doc(db, 'users', alice.uid)
+    await setDoc(ref, profile(alice))
+    const save = (reminders: unknown) => updateDoc(ref, { 'preferences.reminders': reminders })
+    await assertSucceeds(save({ leadMinutes: 10, eveningTime: '21:00' }))
+    await assertSucceeds(save({ leadMinutes: 0, eveningTime: '07:30' }))
+    await assertFails(save({ leadMinutes: 121, eveningTime: '21:00' }))
+    await assertFails(save({ leadMinutes: 1.5, eveningTime: '21:00' }))
+    await assertFails(save({ leadMinutes: 10, eveningTime: '25:00' }))
+    await assertFails(save({ leadMinutes: 10 }))
+    await assertFails(save({ leadMinutes: 10, eveningTime: '21:00', extra: 1 }))
+  })
+
   it('lets the user choose a background id or none, and nothing else', async () => {
     const db = as(env, alice)
     await setDoc(doc(db, 'users', alice.uid), profile(alice))

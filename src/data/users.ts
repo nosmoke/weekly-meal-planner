@@ -5,7 +5,7 @@ import type { LayoutPreference, StylePreference } from '../theme/styles'
 import type { ThemePreference } from '../theme/theme'
 import { seedFoods } from './foods'
 import { addPlannerToBatch } from './planners'
-import type { UserProfile } from './types'
+import type { ReminderPreferences, UserProfile } from './types'
 
 function userRef(uid: string) {
   return doc(getDb(), 'users', uid)
@@ -83,6 +83,13 @@ export async function saveStyleToProfile(uid: string, style: StylePreference): P
 
 export async function saveLayoutToProfile(uid: string, layout: LayoutPreference): Promise<void> {
   await updateDoc(userRef(uid), { 'preferences.layout': layout })
+}
+
+export async function saveRemindersToProfile(
+  uid: string,
+  reminders: ReminderPreferences,
+): Promise<void> {
+  await updateDoc(userRef(uid), { 'preferences.reminders': reminders })
 }
 
 export async function saveDisplayName(uid: string, displayName: string): Promise<void> {

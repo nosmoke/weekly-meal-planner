@@ -66,7 +66,14 @@ export type UserProfile = {
   photoURL?: string
   defaultPlannerId: string
   /** background: מזהה רקע או 'none' (DESIGN §7.1). בלי ערך: הבחירה שבמכשיר */
-  preferences: { theme: ThemePreference; background?: string; style?: string; layout?: string }
+  preferences: {
+    theme: ThemePreference
+    background?: string
+    style?: string
+    layout?: string
+    /** v1.8.0: תזכורות ביומן (DESIGN §5.6) */
+    reminders?: ReminderPreferences
+  }
   createdAt: Timestamp
 }
 
@@ -178,3 +185,6 @@ export const LIMITS = {
   dinersMin: 1,
   dinersMax: 30,
 } as const
+
+/** v1.8.0: כמה דקות לפני תחילת ההכנה מגיעה ההתראה, ומתי מזכירים בערב הכנה מוקדמת ללילה או לבוקר */
+export type ReminderPreferences = { leadMinutes: number; eveningTime: string }
