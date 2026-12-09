@@ -52,6 +52,8 @@ export type PlannerSettings = {
   quickDays?: WeekDay[]
   /** v1.7.0: עד כמה דקות מאכל נחשב זריז. ברירת מחדל: 30 */
   quickMaxMinutes?: number
+  /** v1.10.0: מי מבשל בדרך כלל בכל יום בשבוע ('0' = ראשון) -> uid (DESIGN §5.8) */
+  dayCooks?: Partial<Record<`${WeekDay}`, string>>
 }
 
 /** כמה סועדים בדרך כלל בארוחה הזו */
@@ -134,6 +136,8 @@ export type Food = {
     oven?: { tempC: number; minutes: number }
     advance?: { kind: 'thaw' | 'soak' | 'marinate' | 'other'; hoursBefore: number }
   }
+  /** v1.10.0: מי מחברי הלוח יודע להכין (uid). ריק או חסר: כל אחד */
+  cooks?: string[]
   /** v1.4: איפה המתכון */
   recipe?: RecipeSource
   /** v1.4: מקור חיצוני, למשל פפריקה */
@@ -161,6 +165,8 @@ export type MealEntry = {
   serveTime?: string
   /** v1.2.0: ארוחה לא רלוונטית (לא אוכלים בבית). בלי פריטים, ולא מקבלת המלצה */
   skipped?: true
+  /** v1.10.0: מי מבשל (uid). חסר: לפי היום בשבוע (settings.dayCooks) */
+  cook?: string
 }
 
 /** planners/{plannerId}/days/{YYYY-MM-DD} */

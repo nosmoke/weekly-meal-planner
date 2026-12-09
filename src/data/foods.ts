@@ -84,7 +84,10 @@ export function createFood(
   return { food: { ...food, id: ref.id } as FoodWithId, saved }
 }
 
-export async function addFood(plannerId: string, uid: string, food: FoodFields) {
+/** v1.10.0: מי יודע להכין שייך ללוח, ולכן לא עובר בייצוא (FoodFields) */
+export type EditableFood = FoodFields & Pick<Food, 'cooks'>
+
+export async function addFood(plannerId: string, uid: string, food: EditableFood) {
   await addFoods(plannerId, uid, [food])
 }
 
@@ -93,7 +96,7 @@ export async function saveFood(
   plannerId: string,
   uid: string,
   foodId: string,
-  food: FoodFields,
+  food: EditableFood,
   previous: FoodWithId,
 ) {
   const batch = writeBatch(getDb())

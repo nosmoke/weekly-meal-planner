@@ -4,6 +4,7 @@ import { subscribeFoods, type FoodWithId } from '../data/foods'
 import {
   dinersFor,
   type Day,
+  type MealEntry,
   type MealType,
   type PlannerWithId,
   type ReminderPreferences,
@@ -34,6 +35,7 @@ import { downloadWeekIcs } from '../calendar/download'
 import type { StylePreference } from '../theme/styles'
 import { onShortcut, takePending } from '../shortcuts/shortcuts'
 import { onUndone, pushUndo } from '../shortcuts/undo'
+import { cookFor, cookOptions, dayCook } from '../cooks/cooks'
 
 type Props = {
   uid: string
@@ -84,6 +86,12 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
   const [foods, setFoods] = useState<FoodWithId[]>([])
   const [error, setError] = useState(false)
   const [editing, setEditing] = useState<Editing>()
+  // v1.10.0: מי מבשל (DESIGN §5.8). הסינון מעמעם ארוחות של מבשלים אחרים
+  const cooks = useMemo(() => cookOptions(planner), [planner])
+  const [cookFilter, setCookFilter] = useState('')
+  const nameOf = (id: string) => cooks.find((c) => c.uid === id)?.name ?? '?'
+  const otherCook = (date: ISODate, entry: MealEntry | undefined) =>
+    Boolean(cookFilter) && cookFor(date, entry, planner.settings) !== cookFilter
   const [copying, setCopying] = useState<Copying>()
   const [clearing, setClearing] = useState<Clearing>()
   const [undo, setUndo] = useState<{
@@ -102,7 +110,11 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
       dates: forDates,
       targets: forDates.flatMap((date) =>
         mealTypes
-          .filter((mealType) => !days?.[date]?.meals[mealType])
+          .filter((mealType) => {
+            // ארוחה ריקה, או שנקבע לה רק מי מבשל
+            const entry = days?.[date]?.meals[mealType]
+            return !entry || (!entry.skipped && entry.items.length === 0 && !entry.note)
+          })
           .map((mealType) => ({ date, mealType })),
       ),
     })
@@ -227,6 +239,19 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
             >
               {he.recommend.week}
             </button>
+          )}
+          {days && cooks.length > 1 && (
+            <label className="cook-filter">
+              <span>{he.cooks.filter}</span>
+              <select value={cookFilter} onChange={(e) => setCookFilter(e.target.value)}>
+                <option value="">{he.cooks.filterAll}</option>
+                {cooks.map((c) => (
+                  <option key={c.uid} value={c.uid}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
           {canEdit && days && (
             <button
@@ -384,6 +409,11 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                   {quickLimit(date, day, planner.settings) !== undefined && (
                     <span className="badge quick-badge">{he.quick.badge}</span>
                   )}
+                  {dayCook(planner.settings, dayOfWeek(date)) && (
+                    <span className="badge cook-badge">
+                      {he.cooks.badge(nameOf(dayCook(planner.settings, dayOfWeek(date))!))}
+                    </span>
+                  )}
                   {canEdit && (
                     <div className="day-actions push-end">
                       <button
@@ -484,12 +514,20 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                           entry.diners !== dinersFor(planner.settings, mealType) && (
                             <span className="tag">{he.week.dinersBadge(entry.diners)}</span>
                           )}
+                        {entry?.cook &&
+                          !entry.skipped &&
+                          entry.cook !== dayCook(planner.settings, dayOfWeek(date)) && (
+                            <span className="tag cook-tag">
+                              {he.cooks.badge(nameOf(entry.cook))}
+                            </span>
+                          )}
                       </>
                     )
                     return (
                       <li
                         key={mealType}
                         data-meal={mealType}
+                        className={otherCook(date, entry) ? 'other-cook' : undefined}
                         data-filled={
                           entry && !entry.skipped && entry.items.length > 0 ? 'true' : undefined
                         }
@@ -568,6 +606,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                   'lane-cell',
                   filled ? 'filled' : 'empty',
                   date === todayDate ? 'today' : '',
+                  otherCook(date, entry) ? 'other-cook' : '',
                 ].join(' ')
                 return canEdit ? (
                   <button
@@ -609,6 +648,8 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
           kosherSeparation={planner.settings.kosherSeparation}
           days={Object.values(days ?? {})}
           quickMinutes={quickLimit(editing.date, days?.[editing.date], planner.settings)}
+          cooks={cooks}
+          dayCook={dayCook(planner.settings, dayOfWeek(editing.date))}
           onClose={() => setEditing(undefined)}
         />
       )}
@@ -623,6 +664,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
           foods={foods}
           settings={planner.settings}
           days={Object.values(days ?? {})}
+          cooks={cooks}
           onClose={() => setRecommending(undefined)}
         />
       )}

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { addFood, patchFood, saveFood, type FoodWithId } from '../data/foods'
+import { addFood, patchFood, saveFood, type EditableFood, type FoodWithId } from '../data/foods'
 import {
   CATEGORIES,
   MEAL_TYPES,
@@ -9,7 +9,7 @@ import {
   type MealType,
   type RecipeSource,
 } from '../data/types'
-import { normalizeName, toFoodFields, type FoodFields } from '../foods/exchange'
+import { normalizeName, toFoodFields } from '../foods/exchange'
 import { he } from '../i18n/he'
 import { RECIPE_KINDS, RECIPE_LIMITS, safeUrl, sanitizeRecipe } from '../foods/recipe'
 import { RecipeLink } from './RecipeLink'
@@ -24,6 +24,8 @@ type Props = {
   food?: FoodWithId
   allFoods: FoodWithId[]
   snacksEnabled: boolean
+  /** v1.10.0: חברי הלוח, לבחירת מי יודע להכין */
+  cooks?: { uid: string; name: string }[]
   onClose: () => void
 }
 
@@ -43,7 +45,15 @@ function wholeOrEmpty(text: string, min: number, max: number): boolean {
 
 const str = (n: number | undefined) => (n === undefined ? '' : String(n))
 
-export function FoodEditor({ plannerId, uid, food, allFoods, snacksEnabled, onClose }: Props) {
+export function FoodEditor({
+  plannerId,
+  uid,
+  food,
+  allFoods,
+  snacksEnabled,
+  cooks = [],
+  onClose,
+}: Props) {
   const [name, setName] = useState(food?.name ?? '')
   const [categories, setCategories] = useState<Category[]>(food?.categories ?? [])
   const [mealTypes, setMealTypes] = useState<MealType[]>(food?.mealTypes ?? [])
@@ -63,6 +73,7 @@ export function FoodEditor({ plannerId, uid, food, allFoods, snacksEnabled, onCl
   const [ovenMinutes, setOvenMinutes] = useState(str(food?.prep?.oven?.minutes))
   const [advanceKind, setAdvanceKind] = useState<AdvanceKind | ''>(food?.prep?.advance?.kind ?? '')
   const [advanceHours, setAdvanceHours] = useState(str(food?.prep?.advance?.hoursBefore))
+  const [foodCooks, setFoodCooks] = useState<string[]>(food?.cooks ?? [])
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const [touched, setTouched] = useState(false)
@@ -141,7 +152,7 @@ export function FoodEditor({ plannerId, uid, food, allFoods, snacksEnabled, onCl
     event.preventDefault()
     setTouched(true)
     if (!valid) return
-    const fields: FoodFields = {
+    const fields: EditableFood = {
       ...(food ? toFoodFields(food) : {}),
       name: trimmed,
       categories: CATEGORIES.filter((c) => categories.includes(c)),
@@ -162,6 +173,10 @@ export function FoodEditor({ plannerId, uid, food, allFoods, snacksEnabled, onCl
     if (recipe) fields.recipe = recipe
     if (kosherType) fields.kosherType = kosherType
     if (yieldText.trim()) fields.yieldServings = Number(yieldText)
+    // רק חברים שעדיין בלוח. אף אחד: כל אחד יכול. בלי בחירה מוצגת: בלי שינוי
+    const known =
+      cooks.length > 1 ? foodCooks.filter((c) => cooks.some((m) => m.uid === c)) : foodCooks
+    if (known.length > 0) fields.cooks = known
     void run(() =>
       food ? saveFood(plannerId, uid, food.id, fields, food) : addFood(plannerId, uid, fields),
     )
@@ -229,6 +244,18 @@ export function FoodEditor({ plannerId, uid, food, allFoods, snacksEnabled, onCl
             onChange={setMealTypes}
           />
           {touched && errors.mealTypes && <small className="error">{errors.mealTypes}</small>}
+
+          {cooks.length > 1 && (
+            <div className="field">
+              <ChipGroup
+                label={he.cooks.foodTitle}
+                options={cooks.map((c) => ({ value: c.uid, label: c.name }))}
+                selected={foodCooks}
+                onChange={setFoodCooks}
+              />
+              <small className="muted">{he.cooks.foodHint}</small>
+            </div>
+          )}
 
           <label className="field">
             <span>{he.foodEditor.kosher}</span>

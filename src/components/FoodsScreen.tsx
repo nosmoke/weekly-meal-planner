@@ -9,6 +9,7 @@ import { RecipeLink } from './RecipeLink'
 import { FoodEditor } from './FoodEditor'
 import { FoodImportDialog } from './FoodImportDialog'
 import { PaprikaImportDialog } from './PaprikaImportDialog'
+import { cookOptions } from '../cooks/cooks'
 
 type Props = {
   uid: string
@@ -60,6 +61,7 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
   const [editing, setEditing] = useState<Editing>()
   const [importing, setImporting] = useState<'file' | 'planner' | 'paprika'>()
   const [seeding, setSeeding] = useState(false)
+  const cooks = useMemo(() => cookOptions(planner), [planner])
 
   useEffect(
     () =>
@@ -210,6 +212,22 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
               >
                 {he.foods.showArchived}
               </button>
+              {cooks.length > 1 && (
+                <label className="cook-filter">
+                  <span>{he.cooks.filter}</span>
+                  <select
+                    value={filter.cook ?? ''}
+                    onChange={(e) => update({ cook: e.target.value || undefined })}
+                  >
+                    <option value="">{he.cooks.filterAll}</option>
+                    {cooks.map((c) => (
+                      <option key={c.uid} value={c.uid}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
           </div>
 
@@ -244,6 +262,16 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
                           {he.categories[c]}
                         </span>
                       ))}
+                      {cooks.length > 1 && food.cooks?.length ? (
+                        <span className="tag cook-tag">
+                          {he.cooks.badge(
+                            food.cooks
+                              .map((c) => cooks.find((m) => m.uid === c)?.name)
+                              .filter(Boolean)
+                              .join(', '),
+                          )}
+                        </span>
+                      ) : null}
                       <span className="muted small">
                         {food.mealTypes
                           .filter((m) => snacksEnabled || !SNACK_MEAL_TYPES.includes(m))
@@ -275,6 +303,7 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
           food={editing.kind === 'edit' ? editing.food : undefined}
           allFoods={foods}
           snacksEnabled={planner.settings.snacksEnabled}
+          cooks={cooks}
           onClose={() => setEditing(undefined)}
         />
       )}
