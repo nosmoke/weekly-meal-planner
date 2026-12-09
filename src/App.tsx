@@ -16,6 +16,7 @@ import { ConnectionBanner } from './components/ConnectionBanner'
 import { InstallCard } from './components/InstallCard'
 import { SessionErrorScreen } from './components/SessionErrorScreen'
 import { SettingsScreen } from './components/SettingsScreen'
+import { GuestCooksSettings } from './components/GuestCooksSettings'
 import { SharingSettings } from './components/SharingSettings'
 import { SignInScreen } from './components/SignInScreen'
 import { WeekScreen } from './components/WeekScreen'
@@ -378,6 +379,11 @@ function SignedInApp({ user, theme, style, background, signOut }: SignedInProps)
                   />
                   <MealTemplatesSettings
                     key={`templates-${session.planner.id}`}
+                    planner={session.planner}
+                    role={session.role}
+                  />
+                  <GuestCooksSettings
+                    uid={user.uid}
                     planner={session.planner}
                     role={session.role}
                   />

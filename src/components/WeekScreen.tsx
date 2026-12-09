@@ -41,7 +41,7 @@ import { downloadWeekIcs } from '../calendar/download'
 import type { StylePreference } from '../theme/styles'
 import { onShortcut, takePending } from '../shortcuts/shortcuts'
 import { onUndone, pushUndo } from '../shortcuts/undo'
-import { cookFor, cookOptions, defaultCook } from '../cooks/cooks'
+import { canonicalCook, cookFor, cookOptions, defaultCook } from '../cooks/cooks'
 import { MealIcon } from './MealIcon'
 
 type Props = {
@@ -98,8 +98,13 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
   const [editing, setEditing] = useState<Editing>()
   // v1.10.0: מי מבשל (DESIGN §5.8). הסינון מעמעם ארוחות של מבשלים אחרים
   const cooks = useMemo(() => cookOptions(planner), [planner])
+  // v2.5.0: חבר שחובר למבשל בלי חשבון מוצג כמבשל הזה, גם בארוחות שסומנו לפני החיבור
+  const canonicalOrUndefined = (id: string | undefined) =>
+    id ? canonicalCook(planner.settings, id) : undefined
+  const withCanonicalCook = <T extends { cook?: string }>(entry: T | undefined) =>
+    entry?.cook ? { ...entry, cook: canonicalCook(planner.settings, entry.cook) } : entry
   const [cookFilter, setCookFilter] = useState('')
-  const nameOf = (id: string) => cooks.find((c) => c.uid === id)?.name ?? '?'
+  const nameOf = (id: string) => cooks.find((c) => c.id === id)?.name ?? '?'
   const cookOf = (date: ISODate, mealType: MealType, entry: MealEntry | undefined) =>
     cookFor(date, mealType, entry, planner.settings)
   const otherCook = (date: ISODate, mealType: MealType, entry: MealEntry | undefined) =>
@@ -258,7 +263,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
               <select value={cookFilter} onChange={(e) => setCookFilter(e.target.value)}>
                 <option value="">{he.cooks.filterAll}</option>
                 {cooks.map((c) => (
-                  <option key={c.uid} value={c.uid}>
+                  <option key={c.id} value={c.id}>
                     {c.name}
                   </option>
                 ))}
@@ -657,14 +662,16 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
           uid={uid}
           date={editing.date}
           mealType={editing.mealType}
-          entry={days?.[editing.date]?.meals[editing.mealType]}
+          entry={withCanonicalCook(days?.[editing.date]?.meals[editing.mealType])}
           foods={foods}
           defaultDiners={dinersFor(planner.settings, editing.mealType)}
           templates={planner.settings.mealTemplates}
           days={Object.values(days ?? {})}
           quickMinutes={quickLimit(editing.date, days?.[editing.date], planner.settings)}
           cooks={cooks}
-          defaultCook={defaultCook(planner.settings, dayOfWeek(editing.date), editing.mealType)}
+          defaultCook={canonicalOrUndefined(
+            defaultCook(planner.settings, dayOfWeek(editing.date), editing.mealType),
+          )}
           onClose={() => setEditing(undefined)}
         />
       )}

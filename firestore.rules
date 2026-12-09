@@ -202,7 +202,7 @@ service cloud.firestore {
 
     function validSettings(s) {
       return s is map
-        && s.keys().hasOnly(['weekStartDay', 'snacksEnabled', 'kosherSeparation', 'defaultDiners', 'mealDiners', 'mealTemplates', 'quickDays', 'quickMaxMinutes', 'dayCooks', 'mealCooks'])
+        && s.keys().hasOnly(['weekStartDay', 'snacksEnabled', 'kosherSeparation', 'defaultDiners', 'mealDiners', 'mealTemplates', 'quickDays', 'quickMaxMinutes', 'dayCooks', 'mealCooks', 'guestCooks'])
         && s.keys().hasAll(['weekStartDay', 'snacksEnabled', 'defaultDiners'])
         && isIntBetween(s.weekStartDay, 0, 6)
         && s.snacksEnabled is bool
@@ -214,6 +214,9 @@ service cloud.firestore {
           && s.quickDays.hasOnly([0, 1, 2, 3, 4, 5, 6])))
         && (!('quickMaxMinutes' in s) || isIntBetween(s.quickMaxMinutes, 5, 240))
         && (!('dayCooks' in s) || validDayCooks(s.dayCooks))
+        // v2.5.0: מבשלים בלי חשבון. הכללים לא יכולים לעבור על כל המבשלים, ולכן בודקים רק
+        // שזו מפה ושאין יותר מ-30. כל מבשל חדש נבדק בנפרד כשחבר עוזב (leavesPlanner)
+        && (!('guestCooks' in s) || (s.guestCooks is map && s.guestCooks.size() <= 30))
         && (!('mealCooks' in s) || validMealCooks(s.mealCooks))
         && (!('mealDiners' in s) || validMealDiners(s.mealDiners))
         && (!('mealTemplates' in s) || validTemplates(s.mealTemplates));
@@ -448,6 +451,28 @@ service cloud.firestore {
         && validMemberInfo(after.memberInfo[uid]);
     }
 
+    // v2.5.0: מבשל בלי חשבון: שם, ואולי החשבון שחובר אליו
+    function validGuestCook(g) {
+      return g is map
+        && g.keys().hasOnly(['name', 'uid'])
+        && g.keys().hasAll(['name'])
+        && isShortString(g.name, 40) && g.name.size() > 0
+        && (!('uid' in g) || isShortString(g.uid, 128));
+    }
+
+    // v2.5.0: מי שעוזב יכול להשאיר את עצמו כמבשל בלי חשבון, באותו מזהה. לא משנה שום דבר
+    // אחר בהגדרות.
+    function keepsSelfAsGuestCook(uid, before, after) {
+      let guestsBefore = before.settings.get('guestCooks', {});
+      let guestsAfter = after.settings.get('guestCooks', {});
+      let guests = guestsAfter.diff(guestsBefore);
+      return after.settings.diff(before.settings).affectedKeys().hasOnly(['guestCooks'])
+        && guests.addedKeys().hasOnly([uid])
+        && guests.changedKeys().size() == 0
+        && guests.removedKeys().size() == 0
+        && (!(uid in guestsAfter) || validGuestCook(guestsAfter[uid]));
+    }
+
     // עורך או צופה שעוזב את הלוח מסיר רק את עצמו.
     function leavesPlanner() {
       let uid = request.auth.uid;
@@ -455,7 +480,9 @@ service cloud.firestore {
       let after = request.resource.data;
       let removed = after.members.diff(before.members);
       return before.members.get(uid, null) in ['editor', 'viewer']
-        && onlyMembershipChanged()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['members', 'memberIds', 'memberInfo', 'settings', 'updatedAt'])
+        && keepsSelfAsGuestCook(uid, before, after)
         && removed.removedKeys() == [uid].toSet()
         && removed.addedKeys().size() == 0
         && removed.changedKeys().size() == 0

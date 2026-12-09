@@ -26,7 +26,7 @@ import { writeOrQueue } from '../net/offline'
 import { pushUndo, snapshotOf } from '../shortcuts/undo'
 import { leftoversFor } from '../week/leftovers'
 import { quickLimit } from '../prep/prep'
-import { cookFor } from '../cooks/cooks'
+import { cookFor, type CookOption } from '../cooks/cooks'
 import { neededCategories } from '../search/foodSearch'
 
 type Props = {
@@ -42,7 +42,7 @@ type Props = {
   days: Day[]
   settings: PlannerSettings
   /** v1.10.0: חברי הלוח, לשם המבשל */
-  cooks?: { uid: string; name: string }[]
+  cooks?: CookOption[]
   onClose: () => void
 }
 
@@ -85,7 +85,7 @@ export function RecommendDialog({
   // v1.10.0: מי מבשל: מה שנקבע בארוחה, ואם לא, ברירת המחדל (DESIGN §5.8)
   const entryOf = (t: PlanTarget) => days.find((d) => d.date === t.date)?.meals[t.mealType]
   const cookOf = (t: PlanTarget) => cookFor(t.date, t.mealType, entryOf(t), settings)
-  const nameOf = (id: string) => cooks.find((c) => c.uid === id)?.name ?? '?'
+  const nameOf = (id: string) => cooks.find((c) => c.id === id)?.name ?? '?'
   const dinersOf = (t: PlanTarget) => dinersCount(diners[targetKey(t)])
   const dinersValid = targets.every((t) => dinersOf(t) !== undefined)
   const active = targets.filter((t) => (dinersOf(t) ?? 0) > 0)
