@@ -2361,12 +2361,14 @@ a.recipe-link {
 
 :root[data-layout='pop'] .week-segments {
   display: flex;
-  flex: 1 1 10rem;
+  /* כשאין מקום לפס ברוחב סביר הוא יורד לשורה משלו, במקום להצטופף לעיגולים */
+  flex: 1 1 18rem;
   gap: 3px;
 }
 
 :root[data-layout='pop'] .week-segments > span {
   flex: 1;
+  min-width: 0.5rem;
   height: 0.875rem;
   border: 1.5px solid var(--color-text);
   border-radius: 4px;
@@ -3086,5 +3088,112 @@ a.recipe-link {
     background: color-mix(in srgb, var(--color-primary) 15%, var(--color-surface));
     color: var(--color-primary);
     font-weight: 600;
+  }
+}
+
+/* ───────────── v1.5.2: טאבלט. הפריסות במחשב צריכות רוחב, ובטאבלט מצמצמים (DESIGN §7.3) ───────────── */
+
+/* פופ: כותרת היום לא גולשת, והארוחות באותה שורה בכל הימים גם כשליום אחד יש יותר קישורים */
+@media (min-width: 48rem) and (min-height: 30rem) {
+  :root[data-layout='pop'] .day-header h3 {
+    min-width: 0;
+  }
+
+  :root[data-layout='pop'] .day-header h3 .muted {
+    font-size: 1.25rem;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  :root[data-layout='pop'] .days {
+    row-gap: 0.875rem;
+  }
+
+  :root[data-layout='pop'] .days > .day.card {
+    display: grid;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    row-gap: 0.625rem;
+  }
+
+  :root[data-layout='pop'] .days[data-meals='5'] > .day.card {
+    grid-row: span 6;
+  }
+
+  :root[data-layout='pop'] .days > .day.card > .meals {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    row-gap: 0.625rem;
+  }
+
+  :root[data-layout='pop'] .days[data-meals='5'] > .day.card > .meals {
+    grid-row: span 5;
+  }
+
+  :root[data-layout='pop'] .days > .day.card > .meals > li {
+    display: flex;
+    flex-direction: column;
+  }
+
+  :root[data-layout='pop'] .days > .day.card > .meals .meal-row {
+    flex: 1;
+  }
+}
+
+/* טאבלט (גם לרוחב): שבעה טורים צרים מדי */
+@media (min-width: 48rem) and (max-width: 79.99rem) and (min-height: 30rem) {
+  :root[data-layout='pop'] .days {
+    grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  }
+
+  :root[data-layout='pop'] .meal-row {
+    min-height: 4.5rem;
+  }
+
+  :root[data-layout='night'] .days {
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  }
+
+  :root[data-layout='night'] .days > .day.today {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+
+  :root[data-layout='night'] .week-title h2 {
+    font-size: 2.25rem;
+  }
+
+  :root[data-layout='night'] .day-chip {
+    justify-content: center;
+  }
+
+  :root[data-layout='night'] .day-chip-name {
+    padding-inline-start: 0;
+  }
+
+  :root:not([data-layout='classic']) .toolbar {
+    flex-wrap: wrap;
+  }
+}
+
+/* טאבלט לאורך: בפסטל כרטיס לכל יום במקום הטבלה, והכותרת בשתי שורות */
+@media (min-width: 48rem) and (max-width: 69.99rem) and (min-height: 30rem) {
+  :root[data-layout='pastel'] .meal-lanes {
+    display: none;
+  }
+
+  :root[data-layout='pastel'] .days {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  }
+
+  :root[data-layout='pastel'] .week-header {
+    grid-template-columns: 1fr;
+  }
+
+  :root[data-layout='pastel'] .toolbar {
+    grid-column: 1;
+    grid-row: auto;
   }
 }
