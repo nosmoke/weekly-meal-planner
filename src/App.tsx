@@ -29,7 +29,7 @@ import {
 import { he } from './i18n/he'
 import { parseHash, parseJoinHash, useHash } from './routing/useHashRoute'
 import { useSession } from './session/useSession'
-import type { ThemePreference } from './theme/theme'
+import { normalizeTheme, type ThemePreference } from './theme/theme'
 import { useTheme } from './theme/useTheme'
 import { useBackground } from './theme/useBackground'
 import { useStyle } from './theme/useStyle'
@@ -52,8 +52,8 @@ import type { BackgroundPreference } from './theme/backgrounds'
 
 export function App() {
   const { state, signIn, signOut } = useAuth()
-  const theme = useTheme()
   const style = useStyle()
+  const theme = useTheme(style.preference)
   const background = useBackground(style.preference)
 
   if (state.status === 'signedIn') {
@@ -139,7 +139,8 @@ function SignedInApp({ user, theme, style, background, signOut }: SignedInProps)
   const session = useSession(user, theme.preference, initialJoin)
 
   // הבחירה שבפרופיל חלה בכל המכשירים (DESIGN §7). נטענת פעם אחת, בטעינת הפרופיל.
-  const profileTheme = session.status === 'ready' ? session.profile.preferences.theme : undefined
+  const profileTheme =
+    session.status === 'ready' ? normalizeTheme(session.profile.preferences.theme) : undefined
   const syncedTheme = useRef(false)
   useEffect(() => {
     if (!profileTheme || syncedTheme.current) return

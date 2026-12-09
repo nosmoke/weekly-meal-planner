@@ -33,17 +33,18 @@ test(
     const requested = trackBackgrounds(page)
     await signInToWeek(page, GUY.email, GUY.name)
     await expect(html(page)).toHaveAttribute('data-background', 'vegetables')
-    await expect.poll(() => requested).toEqual(['vegetables/portrait-light.webp'])
+    // v2.1.0: קלאסי "לפי הסגנון" כהה
+    await expect.poll(() => requested).toEqual(['vegetables/portrait-dark.webp'])
 
-    // בתצוגה כהה נטענת הגרסה הכהה
+    // בתצוגה בהירה נטענת הגרסה הבהירה
     await openMenu(page)
-    await page.getByRole('radio', { name: 'כהה' }).click()
-    await expect.poll(() => requested).toContain('vegetables/portrait-dark.webp')
+    await page.getByRole('radio', { name: 'בהיר' }).click()
+    await expect.poll(() => requested).toContain('vegetables/portrait-light.webp')
 
     // בסיבוב המסך נטענת התמונה לרוחב
     await page.setViewportSize({ width: 915, height: 412 })
-    await expect.poll(() => requested).toContain('vegetables/landscape-dark.webp')
-    expect(requested).not.toContain('vegetables/landscape-light.webp')
+    await expect.poll(() => requested).toContain('vegetables/landscape-light.webp')
+    expect(requested).not.toContain('vegetables/landscape-dark.webp')
   },
 )
 

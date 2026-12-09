@@ -3,7 +3,7 @@
  * שדות עתידיים הם אופציונליים, כדי שגרסאות מתקדמות יוסיפו שדות בלי להעביר נתונים.
  */
 import type { Timestamp } from 'firebase/firestore'
-import type { ThemePreference } from '../theme/theme'
+import type { StoredThemePreference } from '../theme/theme'
 
 export type Role = 'owner' | 'editor' | 'viewer'
 
@@ -71,7 +71,7 @@ export type UserProfile = {
   defaultPlannerId: string
   /** background: מזהה רקע או 'none' (DESIGN §7.1). בלי ערך: הבחירה שבמכשיר */
   preferences: {
-    theme: ThemePreference
+    theme: StoredThemePreference
     background?: string
     style?: string
     layout?: string

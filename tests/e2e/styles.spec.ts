@@ -64,6 +64,6 @@ test('a background chosen by hand wins over the style', { tag: '@v1.3.0' }, asyn
   await page.getByText('כלבים', { exact: true }).click()
   await expect(html(page)).toHaveAttribute('data-background', 'dogs')
   // וחזרה ל"לפי הסגנון"
-  await page.getByText('לפי הסגנון', { exact: true }).click()
+  await page.getByRole('main').getByText('לפי הסגנון', { exact: true }).click()
   await expect(html(page)).not.toHaveAttribute('data-background')
 })

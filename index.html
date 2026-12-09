@@ -23,13 +23,13 @@
       ;(function () {
         try {
           var pref = localStorage.getItem('theme')
-          var dark =
-            pref === 'dark' ||
-            (pref !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-          document.documentElement.dataset.theme = dark ? 'dark' : 'light'
           var style = localStorage.getItem('style')
-          document.documentElement.dataset.style =
-            ['pop', 'night', 'pastel'].indexOf(style) >= 0 ? style : 'classic'
+          style = ['pop', 'night', 'pastel'].indexOf(style) >= 0 ? style : 'classic'
+          // "לפי הסגנון" (v2.1.0): פופ ופסטל בהירים, לילה וקלאסי כהים
+          var dark =
+            pref === 'dark' || (pref !== 'light' && (style === 'night' || style === 'classic'))
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+          document.documentElement.dataset.style = style
           document.documentElement.dataset.layout =
             localStorage.getItem('layout') === 'standard'
               ? 'classic'

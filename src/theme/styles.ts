@@ -15,6 +15,14 @@ export const RECOMMENDED_BACKGROUND: Record<StylePreference, string> = {
   pastel: 'happy-vegetables',
 }
 
+/** התצוגה של כל סגנון כשהבחירה היא "לפי הסגנון" (v2.1.0) */
+export const STYLE_THEME: Record<StylePreference, 'light' | 'dark'> = {
+  classic: 'dark',
+  pop: 'light',
+  night: 'dark',
+  pastel: 'light',
+}
+
 /** שלושה צבעים לתצוגה המקדימה של כל סגנון בהגדרות */
 export const STYLE_SWATCHES: Record<StylePreference, readonly string[]> = {
   classic: ['#2f7d4f', '#f7f5f0', '#e2ddd3'],
