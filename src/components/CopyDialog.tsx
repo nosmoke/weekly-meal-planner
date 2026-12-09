@@ -7,6 +7,7 @@ import { formatDayMonth, formatDayTitle } from '../week/format'
 import { planWeekCopy } from '../week/meals'
 import { Modal } from './Modal'
 import { writeOrQueue } from '../net/offline'
+import { loadSnapshot, pushUndo } from '../shortcuts/undo'
 
 type Props =
   | {
@@ -46,7 +47,13 @@ export function CopyDialog(props: Props) {
         props.kind === 'week'
           ? planWeekCopy(from, targetStart, props.days)
           : [{ meals: props.meals, to: targetStart }]
+      // מה שהיה ביעד, לביטול. בלי רשת ממשיכים בלי אפשרות ביטול
+      const before = await loadSnapshot(
+        plannerId,
+        copies.map((c) => c.to),
+      ).catch(() => [])
       await writeOrQueue(copyDays(plannerId, uid, copies))
+      pushUndo({ kind: 'copy', plannerId, uid, days: before })
       setStatus('done')
     } catch (error) {
       console.error(error)

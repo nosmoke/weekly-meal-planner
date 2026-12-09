@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { onShortcut, takePending } from '../shortcuts/shortcuts'
 import { patchFood, seedFoods, subscribeFoods, type FoodWithId } from '../data/foods'
 import { CATEGORIES, SNACK_MEAL_TYPES, type PlannerWithId, type Role } from '../data/types'
 import { toExportFile } from '../foods/exchange'
@@ -29,6 +30,28 @@ function downloadJson(data: unknown, filename: string) {
 }
 
 export function FoodsScreen({ uid, planner, role, planners }: Props) {
+  // "/" (DESIGN §8.1): פוקוס לחיפוש. אם השדה עוד לא קיים (המאגר נטען), כשיופיע
+  const [searchPending] = useState(() => Boolean(takePending('search')))
+  const focusWhenReady = useRef(searchPending)
+  const searchRef = useRef<HTMLInputElement | null>(null)
+  const setSearchInput = useCallback((el: HTMLInputElement | null) => {
+    searchRef.current = el
+    if (el && focusWhenReady.current) {
+      focusWhenReady.current = false
+      el.focus()
+    }
+  }, [])
+  useEffect(
+    () =>
+      onShortcut((action) => {
+        if (action !== 'search') return false
+        if (searchRef.current) searchRef.current.focus()
+        else focusWhenReady.current = true
+        return true
+      }),
+    [],
+  )
+
   const canEdit = role !== 'viewer'
   const snacksEnabled = planner.settings.snacksEnabled
   const [foods, setFoods] = useState<FoodWithId[]>()
@@ -150,6 +173,7 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
         <>
           <div className="filters">
             <input
+              ref={setSearchInput}
               type="search"
               value={filter.search}
               placeholder={he.foods.search}

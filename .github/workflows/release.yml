@@ -39,6 +39,56 @@ jobs:
             echo "release=true" >> "$GITHUB_OUTPUT"
           fi
 
+  # בדיקות הכללים ובדיקות מקצה לקצה רצות במקביל לבנייה. הפריסה מחכה לכולן.
+  rules:
+    needs: check
+    if: needs.check.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run test:rules
+
+  e2e:
+    name: End-to-end tests (${{ matrix.shard }}/4)
+    needs: check
+    if: needs.check.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+        env:
+          PW_SHARD: ${{ matrix.shard }}/4
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report-${{ matrix.shard }}
+          path: |
+            playwright-report
+            test-results
+          retention-days: 14
+
   build:
     needs: check
     if: needs.check.outputs.release == 'true'
@@ -56,14 +106,6 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 21
-      - run: npm run test:rules
-      - run: npx playwright install --with-deps chromium
-      - name: End-to-end tests (all features and fixed bugs)
-        run: npm run test:e2e
       - run: npm run build
 
       - uses: actions/configure-pages@v6
@@ -77,7 +119,7 @@ jobs:
           path: release-notes.md
 
   deploy:
-    needs: build
+    needs: [build, rules, e2e]
     runs-on: ubuntu-latest
     environment:
       name: github-pages

@@ -26,6 +26,15 @@ export async function allowUser(email: string): Promise<void> {
   if (!r.ok) throw new Error(`allowUser failed: ${r.status} ${await r.text()}`)
 }
 
+/** הופך משתמש למנהל (כמו מסמך admins/{uid} שנוצר מהקונסול) */
+export async function makeAdmin(uid: string): Promise<void> {
+  const r = await fetch(
+    `${FIRESTORE}/v1/projects/${PROJECT}/databases/(default)/documents/admins/${uid}`,
+    { method: 'PATCH', headers: ADMIN, body: JSON.stringify({ fields: {} }) },
+  )
+  if (!r.ok) throw new Error(`makeAdmin failed: ${r.status} ${await r.text()}`)
+}
+
 /**
  * פותח את האפליקציה בכתובת (ברירת מחדל: המסך הראשי) ומתחבר עם חשבון Google מדומה
  * (window.__emulatorSignIn, קיים רק בפיתוח מול ה-Emulators).

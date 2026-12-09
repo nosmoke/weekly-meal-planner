@@ -22,6 +22,8 @@ import type { PlanTarget } from '../recommend/recommend'
 import { writeOrQueue } from '../net/offline'
 import { leftoverRange } from '../week/leftovers'
 import type { StylePreference } from '../theme/styles'
+import { onShortcut, takePending } from '../shortcuts/shortcuts'
+import { onUndone, pushUndo } from '../shortcuts/undo'
 
 type Props = {
   uid: string
@@ -135,8 +137,30 @@ export function WeekScreen({ uid, planner, role, layout = 'classic' }: Props) {
 
   useEffect(() => subscribeFoods(planner.id, setFoods, (e) => console.error(e)), [planner.id])
 
+  // קיצורי מקלדת (DESIGN §8.1). "המלצה" שנלחצה לפני שהימים נטענו מחכה להם
+  const [wantsRecommend, setWantsRecommend] = useState(() => Boolean(takePending('recommend')))
+  useEffect(() => {
+    // המסך תמיד נפתח על השבוע הנוכחי, ולכן "היום" שחיכה כבר התקיים
+    takePending('today')
+    return onShortcut((action) => {
+      if (action === 'prevWeek') setOffset((o) => o - 1)
+      else if (action === 'nextWeek') setOffset((o) => o + 1)
+      else if (action === 'today') setOffset(0)
+      else if (action === 'recommend') setWantsRecommend(true)
+      else return false
+      return true
+    })
+  }, [])
+  useEffect(() => onUndone(() => setUndo(undefined)), [])
+
   const mealTypes = visibleMealTypes(planner.settings)
   const relative = weeksBetween(startOfWeek(todayDate, weekStartDay), start)
+
+  if (wantsRecommend && days) {
+    // בזמן רינדור, ולא באפקט: מצב שנגזר ממצב אחר
+    setWantsRecommend(false)
+    if (canEdit && !recommending) openRecommend('week', dates)
+  }
 
   return (
     <section className="week">
@@ -533,6 +557,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic' }: Props) {
           onCleared={(cleared) => {
             setClearing(undefined)
             setUndo({ days: cleared, status: 'idle' })
+            pushUndo({ kind: 'clear', plannerId: planner.id, uid, days: cleared })
           }}
           onClose={() => setClearing(undefined)}
         />

@@ -1,7 +1,7 @@
 import type { NavRoute } from './nav'
 
 /** אייקוני התפריט, לפי עיצובי הייחוס (DESIGN §7.3, v1.5.1). בכל הסגנונות */
-const PATHS: Record<NavRoute, React.ReactNode> = {
+const PATHS: Record<NavRoute | 'signins', React.ReactNode> = {
   home: (
     <>
       <rect x="3" y="4" width="18" height="17" rx="2" />
@@ -22,6 +22,7 @@ const PATHS: Record<NavRoute, React.ReactNode> = {
       <rect x="14" y="14" width="7" height="7" rx="1.5" />
     </>
   ),
+  signins: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
   settings: (
     <>
       <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12" />
@@ -32,7 +33,7 @@ const PATHS: Record<NavRoute, React.ReactNode> = {
   ),
 }
 
-export function NavIcon({ route }: { route: NavRoute }) {
+export function NavIcon({ route }: { route: NavRoute | 'signins' }) {
   return (
     <span className="nav-icon" aria-hidden="true">
       <svg
