@@ -9,10 +9,12 @@ type Props = {
   footer?: ReactNode
   /** רוחב מרבי, ב-rem */
   width?: number
+  /** v1.9.0: 'sheet' בטלפון: חלונית שעולה מלמטה */
+  variant?: 'sheet'
 }
 
 /** חלונית מודאלית נגישה (<dialog>): Esc ולחיצה על הרקע סוגרות. */
-export function Modal({ open, title, onClose, children, footer, width = 36 }: Props) {
+export function Modal({ open, title, onClose, children, footer, width = 36, variant }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
 
   // החלונית בדרך כלל יורדת מהמסך יחד עם הרכיב שלה, ואז הדפדפן לא מחזיר את הפוקוס.
@@ -39,7 +41,7 @@ export function Modal({ open, title, onClose, children, footer, width = 36 }: Pr
   return (
     <dialog
       ref={ref}
-      className="modal"
+      className={variant ? `modal ${variant}` : 'modal'}
       style={{ width: `min(${width}rem, calc(100vw - 2rem))` }}
       aria-label={title}
       onClose={onClose}

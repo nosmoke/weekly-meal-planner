@@ -1,6 +1,6 @@
-import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { saveMeal } from '../data/days'
-import type { FoodWithId } from '../data/foods'
+import { createFood, type FoodWithId } from '../data/foods'
 import {
   LIMITS,
   type MealEntry,
@@ -8,6 +8,7 @@ import {
   type MealTemplates,
   type Day,
   type MealType,
+  type Category,
 } from '../data/types'
 import { he } from '../i18n/he'
 import { RecipeLink } from './RecipeLink'
@@ -15,12 +16,14 @@ import type { ISODate } from '../week/dates'
 import { loadUsage } from '../recommend/history'
 import { recommendMeal, templateFor, type Usage } from '../recommend/recommend'
 import { formatDayTitle } from '../week/format'
-import { suggestFoods, withCurrentFood } from '../week/meals'
+import { withCurrentFood } from '../week/meals'
+import { totalMinutes } from '../prep/prep'
 import { Modal } from './Modal'
 import { writeOrQueue } from '../net/offline'
 import { pushUndo, snapshotOf } from '../shortcuts/undo'
 import { defaultServings, leftoverItem, leftoversFor, plannedServings } from '../week/leftovers'
 import { weekdayName } from '../week/format'
+import { CATEGORY_ICONS, neededCategories, recentFoods, searchFoods } from '../search/foodSearch'
 import { DEFAULT_SERVE_TIMES, advanceFor, formatTime, planSchedule } from '../prep/prep'
 
 type Props = {
@@ -73,11 +76,50 @@ export function MealEditor({
   const [recommended, setRecommended] = useState(false)
   const [noMatch, setNoMatch] = useState(false)
 
-  const suggestions = useMemo(() => {
-    if (!search.trim()) return []
-    const usedIds = items.flatMap((i) => (i.foodId ? [i.foodId] : []))
-    return suggestFoods(foods, mealType, search, usedIds, 6)
-  }, [foods, mealType, search, items])
+  // חיפוש חכם (DESIGN §5.7, v1.9.0)
+  const [chip, setChip] = useState<Category>()
+  const [created, setCreated] = useState<FoodWithId[]>([])
+  const allFoods = useMemo(
+    () => [...foods, ...created.filter((c) => !foods.some((f) => f.id === c.id))],
+    [foods, created],
+  )
+  const template = useMemo(() => templateFor(templates, mealType), [templates, mealType])
+  const needed = useMemo(() => neededCategories(template, items), [template, items])
+  const chipOptions = useMemo(() => {
+    const fromTemplate = template.flatMap((s) => s.categories)
+    return [...new Set([...needed, ...fromTemplate])]
+  }, [needed, template])
+  const usedIds = useMemo(() => items.flatMap((i) => (i.foodId ? [i.foodId] : [])), [items])
+  const results = useMemo(
+    () =>
+      searchFoods({
+        foods: allFoods,
+        mealType,
+        search,
+        excludeIds: usedIds,
+        needed,
+        category: chip,
+        usage,
+        date,
+        limit: 6,
+      }),
+    [allFoods, mealType, search, usedIds, needed, chip, usage, date],
+  )
+  const suggestions = results.map((r) => r.food)
+  const recent = useMemo(
+    () => (search.trim() ? [] : recentFoods(allFoods, usage, date, usedIds, 6)),
+    [allFoods, usage, date, usedIds, search],
+  )
+  // ההיסטוריה נטענת פעם אחת, להצעות ול"אחרונים"
+  useEffect(() => {
+    let active = true
+    loadUsage(plannerId, [{ date, mealType }])
+      .then((u) => active && setUsage((prev) => prev ?? u))
+      .catch(console.error)
+    return () => {
+      active = false
+    }
+  }, [plannerId, date, mealType])
   const leftovers = useMemo(
     () => leftoversFor({ date, mealType }, days, foods, items),
     [date, mealType, days, foods, items],
@@ -124,6 +166,19 @@ export function MealEditor({
   const addFree = () => {
     if (!trimmedSearch || trimmedSearch.length > 100) return
     addItem({ name: trimmedSearch, categories: ['other'], servings: currentDiners })
+  }
+
+  // מאכל חדש במאגר, בלי לצאת מהארוחה: הסוג מהצ'יפ, או מה שהכי חסר
+  const createAndAdd = () => {
+    if (!trimmedSearch || trimmedSearch.length > 100) return
+    const { food, saved } = createFood(plannerId, uid, {
+      name: trimmedSearch,
+      categories: [chip ?? needed[0] ?? 'other'],
+      mealTypes: [mealType],
+    })
+    saved.catch(console.error)
+    setCreated((list) => [...list, food])
+    addFood(food)
   }
 
   // שינוי מספר הסועדים מעדכן פריטים שהמנות שלהם היו כמספר הסועדים הקודם
@@ -274,6 +329,7 @@ export function MealEditor({
       title={he.mealEditor.title(he.mealTypes[mealType], formatDayTitle(date))}
       onClose={onClose}
       width={32}
+      variant="sheet"
       footer={
         <>
           <button
@@ -439,21 +495,90 @@ export function MealEditor({
                   onChange={(e) => setSearch(e.target.value)}
                   onKeyDown={handleSearchKey}
                 />
-                {trimmedSearch && (
-                  <ul className="suggestions" role="listbox">
-                    {suggestions.map((food) => (
-                      <li key={food.id}>
-                        <button type="button" onClick={() => addFood(food)}>
-                          {food.favorite && <span aria-hidden>★ </span>}
-                          {food.name}
-                          <span className="muted small">
-                            {' '}
-                            · {food.categories.map((c) => he.categories[c]).join(', ')}
-                          </span>
+                {chipOptions.length > 0 && (
+                  <div className="chip-row search-chips" role="group" aria-label={he.search.chips}>
+                    <button
+                      type="button"
+                      className="chip"
+                      aria-pressed={chip === undefined}
+                      onClick={() => setChip(undefined)}
+                    >
+                      {he.search.all}
+                    </button>
+                    {chipOptions.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        className={needed.includes(c) ? 'chip needed' : 'chip'}
+                        aria-pressed={chip === c}
+                        onClick={() => setChip(chip === c ? undefined : c)}
+                      >
+                        {CATEGORY_ICONS[c]} {he.categories[c]}
+                        {needed.includes(c) && (
+                          <span className="visually-hidden"> {he.search.missing}</span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {recent.length > 0 && (
+                  <div className="recent-foods">
+                    <span className="muted small">{he.search.recent}</span>
+                    <ul className="chip-row">
+                      {recent.map((food) => (
+                        <li key={food.id}>
+                          <button type="button" className="chip" onClick={() => addFood(food)}>
+                            + {food.name}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {!trimmedSearch && results.length > 0 && (
+                  <span className="muted small">{he.search.suggested}</span>
+                )}
+                {(trimmedSearch || results.length > 0) && (
+                  <ul className="suggestions" aria-label={he.search.results}>
+                    {results.map(({ food, daysAgo }) => {
+                      const minutes = totalMinutes(food.prep)
+                      return (
+                        <li key={food.id}>
+                          <button type="button" onClick={() => addFood(food)}>
+                            <span className="food-icon" aria-hidden>
+                              {CATEGORY_ICONS[food.categories[0] ?? 'other']}
+                            </span>
+                            <span className="suggestion-text">
+                              <span className="suggestion-name">
+                                {food.favorite && <span aria-hidden>★ </span>}
+                                {food.name}
+                              </span>
+                              <span className="muted small suggestion-meta">
+                                {[
+                                  food.categories.map((c) => he.categories[c]).join(', '),
+                                  minutes !== undefined ? he.prep.minutes(minutes) : '',
+                                  food.yieldServings ? he.search.servings(food.yieldServings) : '',
+                                  he.search.lastServed(daysAgo),
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </span>
+                            </span>
+                          </button>
+                        </li>
+                      )
+                    })}
+                    {trimmedSearch && !exactMatch && (
+                      <li>
+                        <button type="button" className="create" onClick={createAndAdd}>
+                          {he.search.create(
+                            trimmedSearch,
+                            he.categories[chip ?? needed[0] ?? 'other'],
+                          )}
                         </button>
                       </li>
-                    ))}
-                    {!exactMatch && (
+                    )}
+                    {trimmedSearch && !exactMatch && (
                       <li>
                         <button type="button" className="free" onClick={addFree}>
                           {he.mealEditor.addFree(trimmedSearch)}

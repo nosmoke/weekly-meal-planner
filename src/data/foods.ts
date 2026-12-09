@@ -4,6 +4,7 @@ import {
   getDocs,
   onSnapshot,
   serverTimestamp,
+  setDoc,
   updateDoc,
   writeBatch,
   type WriteBatch,
@@ -67,6 +68,20 @@ export async function addFoods(plannerId: string, uid: string, foods: FoodFields
 
 export async function seedFoods(plannerId: string, uid: string) {
   await addFoods(plannerId, uid, SEED_FOODS)
+}
+
+/**
+ * יוצר מאכל ומחזיר אותו מיד, עם המזהה (v1.9.0: יצירה מתוך עורך הארוחה). הכתיבה
+ * עצמה יכולה להמתין לרשת.
+ */
+export function createFood(
+  plannerId: string,
+  uid: string,
+  food: FoodFields,
+): { food: FoodWithId; saved: Promise<void> } {
+  const ref = doc(foodsCollection(plannerId))
+  const saved = setDoc(ref, { ...food, createdAt: serverTimestamp(), ...systemFields(uid) })
+  return { food: { ...food, id: ref.id } as FoodWithId, saved }
 }
 
 export async function addFood(plannerId: string, uid: string, food: FoodFields) {
