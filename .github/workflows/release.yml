@@ -118,8 +118,35 @@ jobs:
           name: release-notes
           path: release-notes.md
 
-  deploy:
+  # v2.8.1: כללי האבטחה נפרסים לפני האתר, כדי שגרסה חדשה לא תרוץ מול כללים ישנים
+  # (ב-v2.8.0 אי אפשר היה לשמור רוטב, כי הכללים בענן לא הכירו אותו). רק אם הוגדר
+  # FIREBASE_SERVICE_ACCOUNT, עם הרשאת Firebase Rules Admin; בלעדיו השלב מדלג עם אזהרה.
+  firestore-rules:
     needs: [build, rules, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Deploy Firestore rules
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          PROJECT: weekly-meal-planner-27213
+        run: |
+          if [ -z "$SERVICE_ACCOUNT" ]; then
+            echo "::warning::FIREBASE_SERVICE_ACCOUNT is not set. Deploy firestore.rules by hand: npx firebase deploy --only firestore:rules --project $PROJECT"
+            exit 0
+          fi
+          printf '%s' "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npm ci
+          npx firebase deploy --only firestore:rules --project "$PROJECT" --non-interactive
+
+  deploy:
+    needs: [build, rules, e2e, firestore-rules]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
