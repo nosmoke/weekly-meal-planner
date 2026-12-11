@@ -643,7 +643,7 @@ function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
 - **Firebase**: פרויקט `weekly-meal-planner-27213`.
   - Authentication: ספק Google מופעל, דומיינים מורשים `nosmoke.github.io` ו-`localhost`.
   - Firestore: במצב production, באזור קרוב (למשל `europe-west`).
-  - פריסת הכללים: בהתחלה דרך הקונסול או `firebase deploy --only firestore:rules` מהמחשב שלך. בהמשך אפשר להוסיף פריסה אוטומטית מ-CI עם Service Account שנשמר כ-GitHub Secret.
+  - פריסת הכללים (`v2.8.1`): בכל שחרור, לפני האתר, עם ה-Service Account שב-GitHub Secret `FIREBASE_SERVICE_ACCOUNT` (צריך הרשאת Firebase Rules Admin). כך גרסה חדשה לא רצה מול כללים ישנים: ב-`v2.8.0` הכללים לא נפרסו, ואי אפשר היה לשמור רוטב. בלי הסוד השלב מדלג עם אזהרה, ואז פורסים ידנית: `npx firebase deploy --only firestore:rules --project weekly-meal-planner-27213`, או מדביקים את `firestore.rules` בקונסול.
 - **מיתוג במסך ההתחברות של Google** (Google Auth Platform → Branding): שם האפליקציה והלוגו מוצגים רק אחרי ש-Google מאמת את המיתוג. הדרישות והמימוש:
   - דף בית ציבורי: `https://nosmoke.github.io/weekly-meal-planner/`. מסך הכניסה מתאר את האפליקציה, ו-`index.html` כולל `meta description`.
   - מדיניות פרטיות באותו דומיין: `public/privacy.html`, דף HTML סטטי שנקרא גם בלי JavaScript ובלי התחברות. הטקסט שלו כתוב רק בדף עצמו ולא ב-`src/i18n/he.ts`. בתחתית של כל מסך יש קישור אמיתי לדף, כדי ש-Google ימצא אותו, אבל באפליקציה לחיצה עליו פותחת חלונית (`PrivacyDialog`, מ-`v0.6.1`). החלונית מציגה את הקטע שבין `<!-- policy:start -->` ל-`<!-- policy:end -->` בדף, שנכלל ב-build (`?raw`), ולכן התוכן נכתב פעם אחת בלבד.
@@ -680,6 +680,7 @@ function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
 2. **ה-merge הוא השחרור.** ה-workflow `Release` רץ בכל push ל-`main`. אם לגרסה שב-`package.json` כבר יש טאג, הוא לא עושה כלום, ולכן merge רגיל בלי העלאת גרסה לא משנה את האתר.
 3. **בגרסה חדשה** (אין לה עדיין טאג) ה-workflow:
    - מריץ את כל הבדיקות (יחידה, כללים ומקצה לקצה) ו-build. כישלון באחת מהן עוצר את השחרור.
+   - פורס את כללי האבטחה ל-Firestore (`v2.8.1`, §9). כישלון עוצר את השחרור לפני האתר.
    - פורס ל-GitHub Pages.
    - יוצר את הטאג `vX.Y.Z` ואת ה-GitHub Release עם ה-release notes מתוך `CHANGELOG.md`.
 
