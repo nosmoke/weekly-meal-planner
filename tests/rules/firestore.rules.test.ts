@@ -576,6 +576,33 @@ describe('planner subcollections', () => {
     await assertSucceeds(setDoc(ref, { ...food(bob.uid), yieldServings: 8 }))
   })
 
+  it('accepts sauces: keeps for a few days and pairs with foods (v2.8.0)', async () => {
+    const db = as(env, bob)
+    let n = 0
+    const ref = () => doc(db, `planners/p1/foods/s${n++}`)
+    const sauce = (extra: object) => ({ ...food(bob.uid), categories: ['sauce'], ...extra })
+    await assertSucceeds(
+      setDoc(ref(), sauce({ yieldServings: 6, keepsDays: 4, pairsWith: ['pasta', 'tofu'] })),
+    )
+    await assertSucceeds(setDoc(ref(), sauce({ keepsDays: 1 })))
+    await assertSucceeds(setDoc(ref(), sauce({ keepsDays: 7, pairsWith: [] })))
+    await assertFails(setDoc(ref(), sauce({ keepsDays: 0 })))
+    await assertFails(setDoc(ref(), sauce({ keepsDays: 8 })))
+    await assertFails(setDoc(ref(), sauce({ keepsDays: 2.5 })))
+    await assertFails(setDoc(ref(), sauce({ keepsDays: '3' })))
+    await assertFails(setDoc(ref(), sauce({ pairsWith: 'pasta' })))
+    await assertFails(
+      setDoc(ref(), sauce({ pairsWith: Array.from({ length: 31 }, (_, i) => `f${i}`) })),
+    )
+    // כל שמונה הסוגים יחד
+    await assertSucceeds(
+      setDoc(ref(), {
+        ...food(bob.uid),
+        categories: ['protein', 'carb', 'vegetable', 'fruit', 'dairy', 'fat', 'sauce', 'other'],
+      }),
+    )
+  })
+
   it('validates where the recipe is, and the Paprika id', async () => {
     const db = as(env, bob)
     // כל בדיקה במסמך חדש, כדי לבדוק יצירה

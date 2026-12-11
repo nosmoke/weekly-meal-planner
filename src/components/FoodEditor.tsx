@@ -16,6 +16,8 @@ import { RecipeLink } from './RecipeLink'
 import { ChipGroup } from './ChipGroup'
 import { ADVANCE_KINDS, PREP_LIMITS, type AdvanceKind, type Prep } from '../prep/prep'
 import { Modal } from './Modal'
+import { MAX_KEEP_DAYS } from '../week/leftovers'
+import { PAIRS_MAX, isSauce } from '../sauces/sauces'
 
 type Props = {
   plannerId: string
@@ -73,6 +75,11 @@ export function FoodEditor({
   const [advanceKind, setAdvanceKind] = useState<AdvanceKind | ''>(food?.prep?.advance?.kind ?? '')
   const [advanceHours, setAdvanceHours] = useState(str(food?.prep?.advance?.hoursBefore))
   const [foodCooks, setFoodCooks] = useState<string[]>(food?.cooks ?? [])
+  // v2.8.0: כמה ימים השאריות טובות, ועם מה רוטב הולך (DESIGN §5.11)
+  const [keepText, setKeepText] = useState(str(food?.keepsDays))
+  const [pairs, setPairs] = useState<string[]>(food?.pairsWith ?? [])
+  const [pairSearch, setPairSearch] = useState('')
+  const sauce = categories.includes('sauce')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const [touched, setTouched] = useState(false)
@@ -87,6 +94,9 @@ export function FoodEditor({
     categories: categories.length === 0 ? he.foodEditor.pickCategory : undefined,
     mealTypes: mealTypes.length === 0 ? he.foodEditor.pickMeal : undefined,
     yield: yieldText.trim() && !validYield(yieldText) ? he.foodEditor.invalidYield : undefined,
+    keep: !wholeOrEmpty(keepText, 1, MAX_KEEP_DAYS)
+      ? he.sauces.invalidKeep(MAX_KEEP_DAYS)
+      : undefined,
     minutes:
       !wholeOrEmpty(activeText, 1, PREP_LIMITS.minutesMax) ||
       !wholeOrEmpty(cookText, 1, PREP_LIMITS.minutesMax)
@@ -124,6 +134,7 @@ export function FoodEditor({
     !errors.categories &&
     !errors.mealTypes &&
     !errors.yield &&
+    !errors.keep &&
     !errors.minutes &&
     !errors.oven &&
     !errors.advance &&
@@ -160,6 +171,7 @@ export function FoodEditor({
     }
     // שדות אופציונליים: ריק מוחק את הערך הקודם
     delete fields.yieldServings
+    delete fields.keepsDays
     delete fields.recipe
     delete fields.prep
     const prep: Prep = {}
@@ -170,6 +182,10 @@ export function FoodEditor({
     if (Object.keys(prep).length > 0) fields.prep = prep
     if (recipe) fields.recipe = recipe
     if (yieldText.trim()) fields.yieldServings = Number(yieldText)
+    if (keepText.trim()) fields.keepsDays = Number(keepText)
+    // רק מאכלים שעדיין במאגר. בלי סוג רוטב: נשאר מה שהיה, כדי שלא יימחק בטעות
+    const knownPairs = pairs.filter((id) => allFoods.some((f) => f.id === id)).slice(0, PAIRS_MAX)
+    if (knownPairs.length > 0) fields.pairsWith = knownPairs
     // רק חברים שעדיין בלוח. אף אחד: כל אחד יכול. בלי בחירה מוצגת: בלי שינוי
     const known =
       cooks.length > 1 ? foodCooks.filter((c) => cooks.some((m) => m.id === c)) : foodCooks
@@ -268,6 +284,34 @@ export function FoodEditor({
             <small className="muted">{he.foodEditor.yieldHint}</small>
             {errors.yield && <small className="error">{errors.yield}</small>}
           </label>
+
+          <label className="field">
+            <span>{he.sauces.keepsDays}</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_KEEP_DAYS}
+              value={keepText}
+              placeholder="2"
+              onChange={(e) => setKeepText(e.target.value)}
+              aria-invalid={Boolean(errors.keep)}
+            />
+            <small className="muted">{he.sauces.keepsHint}</small>
+            {errors.keep && <small className="error">{errors.keep}</small>}
+          </label>
+
+          {(sauce || pairs.length > 0) && (
+            <PairsPicker
+              self={food?.id}
+              allFoods={allFoods}
+              selected={pairs}
+              onChange={setPairs}
+              search={pairSearch}
+              onSearch={setPairSearch}
+            />
+          )}
+          {food && !sauce && <PairedSauces food={food} allFoods={allFoods} />}
 
           <fieldset className="field prep-fields">
             <legend>{he.prep.title}</legend>
@@ -452,5 +496,101 @@ export function FoodEditor({
         </fieldset>
       </form>
     </Modal>
+  )
+}
+
+/** v2.8.0: ברוטב: עם מה הוא הולך. הנבחרים כצ'יפים להסרה, וחיפוש להוספה (DESIGN §5.11) */
+function PairsPicker({
+  self,
+  allFoods,
+  selected,
+  onChange,
+  search,
+  onSearch,
+}: {
+  self?: string
+  allFoods: FoodWithId[]
+  selected: string[]
+  onChange: (ids: string[]) => void
+  search: string
+  onSearch: (text: string) => void
+}) {
+  const byId = new Map(allFoods.map((f) => [f.id, f]))
+  const term = normalizeName(search)
+  const matches = term
+    ? allFoods
+        .filter(
+          (f) =>
+            f.id !== self &&
+            !f.archived &&
+            !isSauce(f) &&
+            !selected.includes(f.id) &&
+            normalizeName(f.name).includes(term),
+        )
+        .slice(0, 6)
+    : []
+  return (
+    <fieldset className="field pairs-fields">
+      <legend>{he.sauces.pairsWith}</legend>
+      {selected.length > 0 ? (
+        <ul className="chip-row">
+          {selected.flatMap((id) => {
+            const f = byId.get(id)
+            return f
+              ? [
+                  <li key={id}>
+                    <button
+                      type="button"
+                      className="chip selected"
+                      aria-label={he.sauces.removePair(f.name)}
+                      onClick={() => onChange(selected.filter((s) => s !== id))}
+                    >
+                      {f.name} ✕
+                    </button>
+                  </li>,
+                ]
+              : []
+          })}
+        </ul>
+      ) : (
+        <small className="muted">{he.sauces.pairsHint}</small>
+      )}
+      {selected.length < PAIRS_MAX && (
+        <input
+          type="search"
+          value={search}
+          placeholder={he.sauces.pairsSearch}
+          aria-label={he.sauces.pairsSearch}
+          onChange={(e) => onSearch(e.target.value)}
+        />
+      )}
+      {matches.length > 0 && (
+        <ul className="chip-row">
+          {matches.map((f) => (
+            <li key={f.id}>
+              <button
+                type="button"
+                className="chip"
+                onClick={() => {
+                  onChange([...selected, f.id])
+                  onSearch('')
+                }}
+              >
+                + {f.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </fieldset>
+  )
+}
+
+/** v2.8.0: במאכל שאינו רוטב: אילו רטבים הולכים איתו (נקבע ברוטב) */
+function PairedSauces({ food, allFoods }: { food: FoodWithId; allFoods: FoodWithId[] }) {
+  const sauces = allFoods.filter((f) => !f.archived && isSauce(f) && f.pairsWith?.includes(food.id))
+  if (sauces.length === 0) return null
+  return (
+    <p className="muted small">{he.sauces.pairedSauces(sauces.map((s) => s.name).join(', '))}</p>
   )
 }

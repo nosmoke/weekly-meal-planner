@@ -4,6 +4,7 @@ import { sanitizePrep } from '../prep/prep'
  */
 import { CATEGORIES, MEAL_TYPES, type Category, type Food, type MealType } from '../data/types'
 import { safeUrl, sanitizeRecipe } from './recipe'
+import { MAX_KEEP_DAYS } from '../week/leftovers'
 
 function sanitizeExternal(raw: unknown): Food['external'] {
   if (typeof raw !== 'object' || raw === null) return undefined
@@ -18,7 +19,17 @@ function sanitizeExternal(raw: unknown): Food['external'] {
 /** השדות של מאכל שעוברים בין לוחות, בלי מזהים ושדות מערכת. */
 export type FoodFields = Pick<Food, 'name' | 'categories' | 'mealTypes'> &
   Partial<
-    Pick<Food, 'tags' | 'favorite' | 'archived' | 'yieldServings' | 'prep' | 'recipe' | 'external'>
+    Pick<
+      Food,
+      | 'tags'
+      | 'favorite'
+      | 'archived'
+      | 'yieldServings'
+      | 'keepsDays'
+      | 'prep'
+      | 'recipe'
+      | 'external'
+    >
   >
 
 export type SeedFood = FoodFields
@@ -42,6 +53,7 @@ const FIELD_KEYS = [
   'favorite',
   'archived',
   'yieldServings',
+  'keepsDays',
   'prep',
   'recipe',
   'external',
@@ -101,6 +113,14 @@ export function sanitizeFood(raw: unknown): FoodFields | undefined {
     raw.yieldServings <= 50
   ) {
     food.yieldServings = raw.yieldServings
+  }
+  if (
+    typeof raw.keepsDays === 'number' &&
+    Number.isInteger(raw.keepsDays) &&
+    raw.keepsDays >= 1 &&
+    raw.keepsDays <= MAX_KEEP_DAYS
+  ) {
+    food.keepsDays = raw.keepsDays
   }
   const prep = sanitizePrep(raw.prep)
   if (prep) food.prep = prep

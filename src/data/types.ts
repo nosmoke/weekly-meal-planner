@@ -14,6 +14,7 @@ export const CATEGORIES = [
   'fruit',
   'dairy',
   'fat',
+  'sauce',
   'other',
 ] as const
 export type Category = (typeof CATEGORIES)[number]
@@ -140,6 +141,10 @@ export type Food = {
   archived?: boolean
   /** v1.1: כמה מנות יוצאות מהכנה אחת. מנות שנשארות הן שאריות ליומיים הבאים (DESIGN §5.4) */
   yieldServings?: number
+  /** v2.8.0: כמה ימים השאריות טובות (1–7). חסר: יומיים (DESIGN §5.4) */
+  keepsDays?: number
+  /** v2.8.0: ברוטב: המאכלים שהוא הולך איתם (מזהים, עד 30) (DESIGN §5.11) */
+  pairsWith?: string[]
   /** v1.7.0: זמני הכנה ותנור (DESIGN §5.5) */
   prep?: {
     activeMinutes?: number

@@ -216,5 +216,6 @@ export const CATEGORY_ICONS: Record<Category, string> = {
   fruit: '🍎',
   dairy: '🧀',
   fat: '🫒',
+  sauce: '🥫',
   other: '🍽️',
 }

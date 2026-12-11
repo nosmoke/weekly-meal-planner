@@ -357,11 +357,12 @@ service cloud.firestore {
     }
 
     function validFood(f) {
-      return f.keys().hasOnly(['name', 'categories', 'mealTypes', 'kosherType', 'tags', 'favorite', 'archived', 'yieldServings', 'prep', 'cooks', 'recipe', 'external', 'createdAt', 'updatedAt', 'updatedBy'])
+      return f.keys().hasOnly(['name', 'categories', 'mealTypes', 'kosherType', 'tags', 'favorite', 'archived', 'yieldServings', 'keepsDays', 'pairsWith', 'prep', 'cooks', 'recipe', 'external', 'createdAt', 'updatedAt', 'updatedBy'])
         && f.keys().hasAll(['name', 'categories', 'mealTypes', 'createdAt', 'updatedAt', 'updatedBy'])
         && isShortString(f.name, 100)
-        && f.categories is list && f.categories.size() >= 1 && f.categories.size() <= 7
-        && f.categories.hasOnly(['protein', 'carb', 'vegetable', 'fruit', 'dairy', 'fat', 'other'])
+        && f.categories is list && f.categories.size() >= 1 && f.categories.size() <= 8
+        // v2.8.0: 'sauce' (רוטב)
+        && f.categories.hasOnly(['protein', 'carb', 'vegetable', 'fruit', 'dairy', 'fat', 'sauce', 'other'])
         && f.mealTypes is list && f.mealTypes.size() >= 1 && f.mealTypes.size() <= 5
         && f.mealTypes.hasOnly(['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'])
         && (!('kosherType' in f) || f.kosherType in ['meat', 'dairy', 'parve'])
@@ -369,6 +370,9 @@ service cloud.firestore {
         && (!('favorite' in f) || f.favorite is bool)
         && (!('archived' in f) || f.archived is bool)
         && (!('yieldServings' in f) || isIntBetween(f.yieldServings, 1, 50))
+        // v2.8.0: כמה ימים השאריות טובות, ועם מה רוטב הולך (מזהי מאכלים)
+        && (!('keepsDays' in f) || isIntBetween(f.keepsDays, 1, 7))
+        && (!('pairsWith' in f) || (f.pairsWith is list && f.pairsWith.size() <= 30))
         && (!('prep' in f) || validPrep(f.prep))
         // v1.10.0: מי יודע להכין
         && (!('cooks' in f) || (f.cooks is list && f.cooks.size() <= 30))
