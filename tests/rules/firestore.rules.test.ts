@@ -586,7 +586,9 @@ describe('planner subcollections', () => {
     )
     await assertSucceeds(setDoc(ref(), sauce({ keepsDays: 1 })))
     await assertSucceeds(setDoc(ref(), sauce({ keepsDays: 7, pairsWith: [] })))
-    await assertFails(setDoc(ref(), sauce({ keepsDays: 0 })))
+    // 0: אי אפשר לשמור, רק באותו יום
+    await assertSucceeds(setDoc(ref(), sauce({ keepsDays: 0 })))
+    await assertFails(setDoc(ref(), sauce({ keepsDays: -1 })))
     await assertFails(setDoc(ref(), sauce({ keepsDays: 8 })))
     await assertFails(setDoc(ref(), sauce({ keepsDays: 2.5 })))
     await assertFails(setDoc(ref(), sauce({ keepsDays: '3' })))

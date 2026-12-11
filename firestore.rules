@@ -371,7 +371,7 @@ service cloud.firestore {
         && (!('archived' in f) || f.archived is bool)
         && (!('yieldServings' in f) || isIntBetween(f.yieldServings, 1, 50))
         // v2.8.0: כמה ימים השאריות טובות, ועם מה רוטב הולך (מזהי מאכלים)
-        && (!('keepsDays' in f) || isIntBetween(f.keepsDays, 1, 7))
+        && (!('keepsDays' in f) || isIntBetween(f.keepsDays, 0, 7))
         && (!('pairsWith' in f) || (f.pairsWith is list && f.pairsWith.size() <= 30))
         && (!('prep' in f) || validPrep(f.prep))
         // v1.10.0: מי יודע להכין

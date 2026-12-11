@@ -117,7 +117,7 @@ export function sanitizeFood(raw: unknown): FoodFields | undefined {
   if (
     typeof raw.keepsDays === 'number' &&
     Number.isInteger(raw.keepsDays) &&
-    raw.keepsDays >= 1 &&
+    raw.keepsDays >= 0 &&
     raw.keepsDays <= MAX_KEEP_DAYS
   ) {
     food.keepsDays = raw.keepsDays

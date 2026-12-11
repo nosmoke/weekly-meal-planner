@@ -15,7 +15,8 @@ export const MAX_KEEP_DAYS = 7
 /** כמה ימים אחרי ההכנה השאריות של המאכל עוד טובות */
 export function keepDays(food: Pick<FoodWithId, 'keepsDays'> | undefined): number {
   const n = food?.keepsDays
-  return n && Number.isInteger(n) && n >= 1 && n <= MAX_KEEP_DAYS ? n : LEFTOVER_DAYS
+  // 0: אי אפשר לשמור. מה שנשאר מוצע רק בארוחות מאוחרות יותר באותו יום
+  return n !== undefined && Number.isInteger(n) && n >= 0 && n <= MAX_KEEP_DAYS ? n : LEFTOVER_DAYS
 }
 
 /** הכי הרבה ימים שמאכל במאגר נשמר, כדי לדעת כמה ימים אחורה לטעון */

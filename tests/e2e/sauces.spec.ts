@@ -86,3 +86,42 @@ test(
     await expect(page.getByRole('dialog')).toContainText('רטבים שהולכים איתו: פסטו')
   },
 )
+
+test(
+  'a food that keeps for 0 days offers leftovers only later that day',
+  { tag: '@v2.8.2' },
+  async ({ page }) => {
+    await signInToWeek(page, GUY.email, GUY.name)
+    await goTo(page, '#/foods')
+    await page.getByLabel('חיפוש מאכל').fill('אורז')
+    await page
+      .locator('.food-list li')
+      .filter({ has: page.locator('.food-name', { hasText: 'אורז' }) })
+      .first()
+      .getByRole('button', { name: 'עריכה' })
+      .click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('כמה מנות יוצאות מהכנה אחת').fill('6')
+    await dialog.getByLabel('כמה ימים השאריות טובות').fill('0')
+    await dialog.getByRole('button', { name: 'שמירה' }).click()
+    await expect(dialog).toBeHidden()
+    await goTo(page, '#/')
+
+    await dayMeal(page, 0, 'צהריים').click()
+    await dialog.locator('.combobox input').fill('אורז')
+    await dialog.locator('.suggestions button', { hasText: 'אורז' }).first().click()
+    await dialog.getByRole('button', { name: 'שמירה' }).click()
+    await expect(dialog).toBeHidden()
+
+    // באותו יום בערב: מוצע
+    await dayMeal(page, 0, 'ערב').click()
+    await expect(dialog.locator('.leftovers button', { hasText: 'אורז' })).toContainText('4 מנות')
+    await dialog.getByRole('button', { name: 'ביטול' }).click()
+    await expect(dialog).toBeHidden()
+
+    // למחרת: לא
+    await dayMeal(page, 1, 'צהריים').click()
+    await expect(dialog.locator('.combobox input')).toBeVisible()
+    await expect(dialog.locator('.leftovers')).toHaveCount(0)
+  },
+)
