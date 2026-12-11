@@ -1,7 +1,8 @@
 import type { FoodWithId } from '../data/foods'
 import type { Category, Day, MealItem, MealSlot, MealTemplates, MealType } from '../data/types'
 import { addDays, daysBetween, type ISODate } from '../week/dates'
-import { LEFTOVER_DAYS, defaultServings, leftoverItem, type Leftover } from '../week/leftovers'
+import { defaultServings, keepDays, leftoverItem, type Leftover } from '../week/leftovers'
+import { goesWith, isSauce } from '../sauces/sauces'
 import { isQuick } from '../prep/prep'
 import { canCook } from '../cooks/cooks'
 import { MEAL_TYPES } from '../data/types'
@@ -124,11 +125,21 @@ export type RecommendInput = {
   cook?: string
 }
 
+/** v2.8.0: כמה פעמים מאכל שהולך עם שאריות של רוטב מועדף על מאכל אחר באותה משבצת */
+export const SAUCE_BOOST = 4
+
 /** המלצה לארוחה אחת. מחזירה את הפריטים הנעולים ואחריהם את מה שנבחר. */
 export function recommendMeal(input: RecommendInput): MealItem[] {
   const { foods, mealType, date, template, usage, rng } = input
   const locked = input.locked ?? []
   const chosenIds = new Set(locked.flatMap((i) => (i.foodId ? [i.foodId] : [])))
+  // v2.8.0: שאריות של רוטב (DESIGN §5.11): מעדיפים מאכל שהולך איתן, ומצרפים אותן אליו
+  const byId = new Map(foods.map((f) => [f.id, f]))
+  const sauceLeftovers = (input.leftovers ?? []).flatMap((l) => {
+    const sauce = byId.get(l.foodId)
+    return sauce && isSauce(sauce) ? [{ leftover: l, sauce }] : []
+  })
+  const goesWithSauce = (food: FoodWithId) => sauceLeftovers.some((s) => goesWith(s.sauce, food))
 
   // כל פריט נעול מכסה משבצת אחת שמתאימה לו
   const coveredBy = new Set<number>()
@@ -163,7 +174,10 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
     const quick = max === undefined ? all : all.filter((f) => isQuick(f, max))
     const candidates = quick.length > 0 ? quick : all
     const food = weightedPick(
-      candidates.map((f) => ({ value: f, weight: scoreFood(f, date, usage) })),
+      candidates.map((f) => ({
+        value: f,
+        weight: scoreFood(f, date, usage) * (goesWithSauce(f) ? SAUCE_BOOST : 1),
+      })),
       rng,
     )
     if (!food) return
@@ -175,6 +189,22 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
       ...(input.diners ? { servings: defaultServings(food, input.diners) } : {}),
     })
   })
+  // רוטב אחד לארוחה: שאריות של רוטב שהולך עם אחד המאכלים, אם עוד אין בה רוטב
+  const meal = [...locked, ...picked]
+  const dishes = meal.flatMap((i) => {
+    const food = i.foodId ? byId.get(i.foodId) : undefined
+    return food && !isSauce(food) ? [food] : []
+  })
+  const hasSauce = meal.some((i) => i.categories.includes('sauce'))
+  const sauce = hasSauce
+    ? undefined
+    : sauceLeftovers.find(
+        (s) =>
+          !chosenIds.has(s.sauce.id) &&
+          s.sauce.mealTypes.includes(mealType) &&
+          dishes.some((d) => goesWith(s.sauce, d)),
+      )
+  if (sauce) picked.push(leftoverItem(sauce.leftover, input.diners ?? 2))
   return [...locked, ...picked]
 }
 
@@ -215,7 +245,7 @@ export function recommendMany(
     const fromPlan = planned.filter(
       (l) =>
         byId.get(l.foodId)?.mealTypes.includes(mealType) &&
-        daysBetween(l.from, date) <= LEFTOVER_DAYS &&
+        daysBetween(l.from, date) <= keepDays(byId.get(l.foodId)) &&
         (l.from < date || MEAL_TYPES.indexOf(l.mealType) < MEAL_TYPES.indexOf(mealType)),
     )
     const leftovers = [...(base.leftoversFor?.({ date, mealType }) ?? []), ...fromPlan]

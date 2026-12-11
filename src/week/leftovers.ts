@@ -1,13 +1,27 @@
 /**
  * שאריות (DESIGN §5.4): מאכל שהכנה אחת שלו מספיקה ליותר ממה שאכלו בארוחה. המנות
- * שנשארות מוצעות בארוחות של אותו יום ושל היומיים הבאים. פונקציות טהורות.
+ * שנשארות מוצעות בארוחות של אותו יום ושל היומיים הבאים (או כמה שכתוב ב-keepsDays,
+ * למשל ברוטב). פונקציות טהורות.
  */
 import type { FoodWithId } from '../data/foods'
 import { MEAL_TYPES, type Category, type Day, type MealItem, type MealType } from '../data/types'
 import { addDays, type ISODate } from './dates'
 
-/** כמה ימים אחרי ההכנה עוד מציעים את השאריות */
+/** כמה ימים אחרי ההכנה עוד מציעים את השאריות, כשבמאכל לא כתוב אחרת */
 export const LEFTOVER_DAYS = 2
+/** v2.8.0: הכי הרבה ימים שמאכל יכול להישמר (keepsDays), למשל רוטב (DESIGN §5.11) */
+export const MAX_KEEP_DAYS = 7
+
+/** כמה ימים אחרי ההכנה השאריות של המאכל עוד טובות */
+export function keepDays(food: Pick<FoodWithId, 'keepsDays'> | undefined): number {
+  const n = food?.keepsDays
+  return n && Number.isInteger(n) && n >= 1 && n <= MAX_KEEP_DAYS ? n : LEFTOVER_DAYS
+}
+
+/** הכי הרבה ימים שמאכל במאגר נשמר, כדי לדעת כמה ימים אחורה לטעון */
+export function maxKeepDays(foods: Pick<FoodWithId, 'keepsDays'>[]): number {
+  return foods.reduce((max, f) => Math.max(max, keepDays(f)), LEFTOVER_DAYS)
+}
 
 export type Leftover = {
   foodId: string
@@ -21,9 +35,13 @@ export type Leftover = {
 
 export type MealTarget = { date: ISODate; mealType: MealType }
 
-/** הימים שצריך לטעון כדי לחשב שאריות לתאריכים האלה */
-export function leftoverRange(from: ISODate, to: ISODate): { from: ISODate; to: ISODate } {
-  return { from: addDays(from, -LEFTOVER_DAYS), to: addDays(to, LEFTOVER_DAYS) }
+/** הימים שצריך לטעון כדי לחשב שאריות לתאריכים האלה. keep: כמה ימים אחורה (maxKeepDays) */
+export function leftoverRange(
+  from: ISODate,
+  to: ISODate,
+  keep = LEFTOVER_DAYS,
+): { from: ISODate; to: ISODate } {
+  return { from: addDays(from, -Math.max(keep, LEFTOVER_DAYS)), to: addDays(to, LEFTOVER_DAYS) }
 }
 
 function before(a: MealTarget, b: MealTarget): boolean {
@@ -47,7 +65,6 @@ export function leftoversFor(
   const extra = new Map<string, Leftover>()
   const consumed = new Map<string, number>()
   const key = (foodId: string, from: ISODate) => `${foodId}@${from}`
-  const earliest = addDays(target.date, -LEFTOVER_DAYS)
 
   for (const day of days) {
     for (const mealType of MEAL_TYPES) {
@@ -69,7 +86,12 @@ export function leftoversFor(
         if (prepared <= meal.diners) continue
         // שאריות מוצעות רק לארוחות שהמאכל מתאים להן
         if (!food.mealTypes.includes(target.mealType)) continue
-        if (day.date < earliest || !before({ date: day.date, mealType }, target)) continue
+        // v2.8.0: כל מאכל נשמר כמה ימים שכתוב בו (keepsDays), ברירת מחדל יומיים
+        if (
+          day.date < addDays(target.date, -keepDays(food)) ||
+          !before({ date: day.date, mealType }, target)
+        )
+          continue
         const k = key(item.foodId, day.date)
         const prev = extra.get(k)
         extra.set(k, {

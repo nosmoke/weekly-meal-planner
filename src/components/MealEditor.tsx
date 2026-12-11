@@ -26,6 +26,7 @@ import { weekdayName } from '../week/format'
 import { CATEGORY_ICONS, neededCategories, recentFoods, searchFoods } from '../search/foodSearch'
 import { DEFAULT_SERVE_TIMES, advanceFor, formatTime, planSchedule } from '../prep/prep'
 import { ANY_COOK, type CookOption } from '../cooks/cooks'
+import { pairingSuggestions } from '../sauces/sauces'
 
 type Props = {
   plannerId: string
@@ -137,6 +138,13 @@ export function MealEditor({
     [date, mealType, days, foods, items],
   )
   const foodById = useMemo(() => new Map(foods.map((f) => [f.id, f])), [foods])
+  // v2.8.0: רטבים למאכלים שבארוחה, ומאכלים לרוטב שבה (DESIGN §5.11). שאריות מוצעות למעלה
+  const pairings = useMemo(() => {
+    const offered = new Set(leftovers.map((l) => l.foodId))
+    return pairingSuggestions(items, allFoods, mealType)
+      .filter((f) => !offered.has(f.id))
+      .slice(0, 6)
+  }, [items, allFoods, mealType, leftovers])
   const trimmedSearch = search.trim().replace(/\s+/g, ' ')
   const exactMatch = suggestions.some((f) => f.name === trimmedSearch)
 
@@ -527,6 +535,21 @@ export function MealEditor({
                           }
                         >
                           + {he.mealEditor.leftoverOption(l.name, weekdayName(l.from), l.servings)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {!readOnly && pairings.length > 0 && (
+                <div className="field pairings">
+                  <span>{he.sauces.suggestions}</span>
+                  <ul className="chip-row">
+                    {pairings.map((food) => (
+                      <li key={food.id}>
+                        <button type="button" className="chip" onClick={() => addFood(food)}>
+                          + {CATEGORY_ICONS[food.categories[0] ?? 'other']} {food.name}
                         </button>
                       </li>
                     ))}

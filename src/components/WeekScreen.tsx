@@ -34,7 +34,8 @@ import { MealEditor } from './MealEditor'
 import { RecommendDialog } from './RecommendDialog'
 import type { PlanTarget } from '../recommend/recommend'
 import { writeOrQueue } from '../net/offline'
-import { leftoverRange } from '../week/leftovers'
+import { leftoverRange, maxKeepDays } from '../week/leftovers'
+import { arrangeWithSauces } from '../sauces/sauces'
 import { advanceTasks, formatTime, quickLimit, type AdvanceTask } from '../prep/prep'
 import { DayMenu, type DayAction } from './DayMenu'
 import { setDayQuick, setDaysLocked } from '../data/days'
@@ -95,6 +96,8 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
   const [loaded, setLoaded] = useState<{ key: string; days: Record<ISODate, Day> }>()
   const days = loaded?.key === rangeKey ? loaded.days : undefined
   const [foods, setFoods] = useState<FoodWithId[]>([])
+  // v2.8.0: כמה ימים אחורה לטעון בשביל שאריות: הכי הרבה שמאכל במאגר נשמר
+  const keep = useMemo(() => maxKeepDays(foods), [foods])
   const [error, setError] = useState(false)
   const [editing, setEditing] = useState<Editing>()
   // v1.10.0: מי מבשל (DESIGN §5.8). הסינון מעמעם ארוחות של מבשלים אחרים
@@ -231,8 +234,9 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
 
   useEffect(() => {
     const key = `${planner.id}:${start}`
-    // כולל יומיים לפני ואחרי השבוע, בשביל שאריות (DESIGN §5.4)
-    const range = leftoverRange(start, end)
+    // כולל יומיים לפני ואחרי השבוע, בשביל שאריות (DESIGN §5.4). v2.8.0: ואם יש במאגר
+    // מאכל שנשמר יותר זמן (למשל רוטב), עד כמה שהוא נשמר
+    const range = leftoverRange(start, end, keep)
     return subscribeDays(
       planner.id,
       range.from,
@@ -243,7 +247,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
         setError(true)
       },
     )
-  }, [planner.id, start, end])
+  }, [planner.id, start, end, keep])
 
   // "ביטול" נעלם אחרי זמן קצוב, אלא אם השחזור באמצע או נכשל
   useEffect(() => {
@@ -581,17 +585,26 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                             <span className="muted">{he.week.skipped}</span>
                           ) : entry && entry.items.length > 0 ? (
                             <span className="week-items">
-                              {withCurrentFood(entry.items, foods).map((i, n) => (
-                                <span key={n} className="week-item">
-                                  {n > 0 && <span className="week-item-sep"> · </span>}
-                                  {i.name}
-                                  {i.leftoverFrom && <LeftoverSticker />}
-                                  {/* מנות מוצגות רק כשהן שונות ממספר הסועדים */}
-                                  {i.servings && i.servings !== entry.diners
-                                    ? ` (${i.servings})`
-                                    : null}
-                                </span>
-                              ))}
+                              {arrangeWithSauces(withCurrentFood(entry.items, foods), foods).map(
+                                ({ item: i, joined }, n) => (
+                                  <span
+                                    key={n}
+                                    className={joined ? 'week-item with-sauce' : 'week-item'}
+                                  >
+                                    {n > 0 && (
+                                      <span className="week-item-sep">
+                                        {joined ? ' + ' : ' · '}
+                                      </span>
+                                    )}
+                                    {i.name}
+                                    {i.leftoverFrom && <LeftoverSticker />}
+                                    {/* מנות מוצגות רק כשהן שונות ממספר הסועדים */}
+                                    {i.servings && i.servings !== entry.diners
+                                      ? ` (${i.servings})`
+                                      : null}
+                                  </span>
+                                ),
+                              )}
                             </span>
                           ) : !entry?.note ? (
                             <span className="muted">{canChange ? he.week.add : he.week.empty}</span>
@@ -686,7 +699,10 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
               </div>
               {dates.map((date) => {
                 const entry = days[date]?.meals[mealType]
-                const items = entry && !entry.skipped ? withCurrentFood(entry.items, foods) : []
+                const items =
+                  entry && !entry.skipped
+                    ? arrangeWithSauces(withCurrentFood(entry.items, foods), foods)
+                    : []
                 const filled = items.length > 0 || Boolean(entry?.note) || Boolean(entry?.skipped)
                 const label = `${he.mealTypes[mealType]}, ${formatDayTitle(date)}`
                 const locked = days[date]?.locked === true
@@ -694,8 +710,9 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                   <>
                     <span className="visually-hidden">{label}: </span>
                     {entry?.skipped && <span className="muted">{he.week.skipped}</span>}
-                    {items.map((i, n) => (
-                      <span key={n} className="lane-item">
+                    {items.map(({ item: i, joined }, n) => (
+                      <span key={n} className={joined ? 'lane-item with-sauce' : 'lane-item'}>
+                        {joined && <span className="sauce-plus">+ </span>}
                         {i.name}
                         {i.leftoverFrom && <LeftoverSticker />}
                       </span>
