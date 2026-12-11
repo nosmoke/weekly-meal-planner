@@ -441,6 +441,40 @@ describe('planners: update and delete', () => {
     await assertFails(save({ mealCooks: { '1': { brunch: 'alice' } } }))
     await assertFails(save({ mealCooks: { '1': { lunch: '' } } }))
     await assertFails(save({ mealCooks: { '1': 'alice' } }))
+    await assertFails(save({ mealCooks: { '1': { lunch: 'x'.repeat(129) } } }))
+  })
+
+  // באג v2.8.1: טבלה מלאה של מבשלים עברה את מגבלת 1,000 הביטויים, והשמירה נדחתה
+  it('saves a full week of cooks with every other setting (v2.8.2)', async () => {
+    const save = (extra: object) =>
+      updateDoc(doc(as(env, bob), 'planners', 'p1'), {
+        settings: { ...settings, ...extra },
+        updatedAt: serverTimestamp(),
+      })
+    const week = Object.fromEntries(
+      ['0', '1', '2', '3', '4', '5', '6'].map((d) => [
+        d,
+        {
+          breakfast: 'any',
+          morningSnack: 'alice',
+          lunch: 'alice',
+          afternoonSnack: 'bob',
+          dinner: 'bob',
+        },
+      ]),
+    )
+    await assertSucceeds(
+      save({
+        snacksEnabled: true,
+        mealCooks: week,
+        guestCooks: { g_kid: { name: 'ילד' } },
+        mealDiners: { breakfast: 2, morningSnack: 1, lunch: 2, afternoonSnack: 1, dinner: 3 },
+        quickDays: [1, 3],
+        quickMaxMinutes: 30,
+        mealTemplates: { lunch: [{ categories: ['protein'] }] },
+        kosherSeparation: false,
+      }),
+    )
   })
 
   it('lets the owner and editors change the name and settings', async () => {

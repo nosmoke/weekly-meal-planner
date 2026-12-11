@@ -456,3 +456,31 @@ for (const style of ['פופ', 'לילה', 'פסטל'] as const) {
     },
   )
 }
+
+test(
+  'a full week of cooks in every meal can be saved',
+  { tag: ['@bug', '@v2.8.2'] },
+  async ({ page, browser }) => {
+    // אחרי שהכללים נפרסו ב-2.8.1, טבלה מלאה של מבשלים עברה את מגבלת 1,000 הביטויים
+    // של כללי האבטחה, והשמירה נכשלה
+    await signInToWeek(page, GUY.email, GUY.name)
+    await allowUser(DANA.email)
+    const link = await invite(page, DANA.email, 'צופה')
+    const dana = await (await browser.newContext()).newPage()
+    await signIn(dana, DANA.email, DANA.name, link.split('/weekly-meal-planner/')[1])
+    await dana.getByRole('button', { name: 'הצטרפות', exact: true }).click()
+    await expect(dana.locator('.days')).toBeVisible()
+    await dana.context().close()
+
+    await goTo(page, '#/settings')
+    const grid = page.getByRole('group', { name: 'מי מבשל בכל ארוחה' })
+    const cells = grid.getByRole('combobox')
+    await expect(cells).toHaveCount(21)
+    for (let i = 0; i < 21; i++) {
+      await cells.nth(i).selectOption({ label: i % 2 ? 'Dana' : 'Guy' })
+    }
+    await page.getByRole('button', { name: 'שמירה' }).first().click()
+    await expect(page.getByText('נשמר')).toBeVisible()
+    await expect(page.getByText('השמירה נכשלה. נסו שוב.')).toHaveCount(0)
+  },
+)
