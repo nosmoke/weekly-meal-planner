@@ -44,6 +44,11 @@ export const sendReminders = onSchedule(
     region: 'europe-west1',
     secrets: SMTP_USER && SMTP_PASS ? [SMTP_USER, SMTP_PASS] : [],
     memory: '256MiB',
+    // רוב הזמן הפונקציה מחכה ל-Firestore, ולא צריכה מעבד שלם. בלי זה Firebase נותן
+    // מעבד שלם (1 vCPU), שהוא רוב העלות של 288 ריצות ביום. gcf_gen1 עם 256MiB הוא
+    // שישית מעבד, ומחייב concurrency 1, שממילא מתאים (maxInstances 1, ריצה כל 5 דקות)
+    cpu: 'gcf_gen1',
+    concurrency: 1,
     maxInstances: 1,
     retryCount: 0,
   },
