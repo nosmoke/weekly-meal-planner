@@ -91,3 +91,38 @@ test(
     expect(pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).toHaveLength(1)
   },
 )
+
+test(
+  'with snacks, every meal cell is at least 4 lines tall',
+  { tag: '@v2.9.2' },
+  async ({ page }) => {
+    await signInToWeek(page, GUY.email, GUY.name)
+    await goTo(page, '#/settings')
+    const board = page.locator('.settings-card', {
+      has: page.getByRole('heading', { name: 'הגדרות הלוח' }),
+    })
+    await board.getByLabel('ארוחות ביניים').check()
+    await board.getByRole('button', { name: 'שמירה' }).click()
+    await expect(board.getByText('נשמר')).toBeVisible()
+    await goTo(page, '#/')
+    await expect(page.locator('.days')).toBeVisible()
+
+    await page.emulateMedia({ media: 'print' })
+    const sheet = page.getByTestId('print-sheet')
+    await expect(sheet.getByRole('rowheader')).toHaveCount(5)
+    const lines = await sheet
+      .locator('td.print-meal')
+      .evaluateAll((tds) =>
+        tds.map(
+          (td) =>
+            td.getBoundingClientRect().height / (parseFloat(getComputedStyle(td).fontSize) * 1.35),
+        ),
+      )
+    expect(lines).toHaveLength(35)
+    // ריקות: 4 שורות (ועוד הריווח), לא 6
+    for (const n of lines) {
+      expect(n).toBeGreaterThanOrEqual(4)
+      expect(n).toBeLessThan(6)
+    }
+  },
+)
