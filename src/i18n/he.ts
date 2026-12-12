@@ -255,6 +255,15 @@ export const he = {
             : `הוגש לפני ${days} ימים`,
     create: (name: string, category: string) => `יצירת "${name}" במאגר (${category})`,
   },
+  /** v2.9.0: הדפסת השבוע (DESIGN §8.2) */
+  print: {
+    button: 'הדפסה',
+    title: (planner: string, from: string, to: string) => `${planner} · ${from} – ${to}`,
+    meal: 'ארוחה',
+    ahead: 'להכין מראש',
+    leftover: '(שאריות)',
+    servings: (n: number) => `(${n} מנות)`,
+  },
   calendar: {
     export: 'ליומן',
     name: (planner: string) => `תפריט · ${planner}`,

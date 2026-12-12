@@ -45,6 +45,7 @@ import { onShortcut, takePending } from '../shortcuts/shortcuts'
 import { onUndone, pushUndo } from '../shortcuts/undo'
 import { canonicalCook, cookFor, cookOptions, defaultCook } from '../cooks/cooks'
 import { MealIcon } from './MealIcon'
+import { PrintWeek } from './PrintWeek'
 
 type Props = {
   uid: string
@@ -408,6 +409,16 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
               {he.calendar.export}
             </button>
           )}
+          {/* v2.9.0: הדפסה של השבוע (DESIGN §8.2) */}
+          {days && (
+            <button
+              type="button"
+              className="button-secondary small print-week"
+              onClick={() => window.print()}
+            >
+              {he.print.button}
+            </button>
+          )}
           {canEdit && days && clearableDays(dates).length > 0 && (
             <button
               type="button"
@@ -752,6 +763,22 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
             </section>
           ))}
         </div>
+      )}
+
+      {days && (
+        <PrintWeek
+          plannerName={planner.name}
+          dates={dates}
+          days={days}
+          mealTypes={mealTypes}
+          foods={foods}
+          settings={planner.settings}
+          cookName={(date, mealType) => {
+            const cook = cookOf(date, mealType, days[date]?.meals[mealType])
+            return cooks.length > 1 && cook ? nameOf(cook) : undefined
+          }}
+          tasksByDate={tasksByDate}
+        />
       )}
 
       {canEdit && days && focused && !weekLocked && (

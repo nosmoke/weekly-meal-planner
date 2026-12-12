@@ -4234,3 +4234,112 @@ kbd {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* v2.9.0: הדפסת השבוע (DESIGN §8.2). על המסך הטבלה מוסתרת, ובהדפסה רק היא מוצגת:
+   שחור על לבן, A4 לרוחב, בלי קשר לסגנון, לתצוגה ולרקע */
+.print-sheet {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  body::before,
+  body > :not(.print-sheet) {
+    display: none !important;
+  }
+
+  .print-sheet {
+    display: block;
+    direction: rtl;
+    font-family: var(--font), system-ui, Arial, sans-serif;
+    font-size: 10pt;
+    line-height: 1.35;
+    color: #000;
+  }
+
+  .print-title {
+    margin: 0 0 4mm;
+    font-size: 15pt;
+    font-weight: 700;
+  }
+
+  .print-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  .print-table th,
+  .print-table td {
+    border: 0.5pt solid #555;
+    padding: 1.5mm 2mm;
+    vertical-align: top;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+
+  .print-table thead th {
+    background: #eee;
+    font-weight: 700;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-table th[scope='row'] {
+    width: 16mm;
+    font-weight: 700;
+  }
+
+  .print-table thead th:first-child {
+    width: 16mm;
+  }
+
+  .print-table tr {
+    break-inside: avoid;
+  }
+
+  .print-date {
+    display: block;
+    font-weight: 400;
+    font-size: 8.5pt;
+  }
+
+  .print-items {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .print-sauce {
+    padding-inline-start: 2mm;
+  }
+
+  .print-note,
+  .print-meta {
+    margin: 1mm 0 0;
+    font-size: 8.5pt;
+  }
+
+  .print-note {
+    font-style: italic;
+  }
+
+  .print-muted,
+  .print-meta {
+    color: #555;
+  }
+
+  .print-tasks {
+    font-size: 8.5pt;
+  }
+}
