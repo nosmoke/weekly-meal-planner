@@ -41,7 +41,7 @@ export function PrintWeek({
       <h1 className="print-title">
         {he.print.title(plannerName, formatDayMonth(dates[0]), formatDayMonth(dates[6]))}
       </h1>
-      <table className="print-table">
+      <table className="print-table" data-meals={mealTypes.length}>
         <thead>
           <tr>
             <th scope="col">{he.print.meal}</th>
@@ -61,7 +61,7 @@ export function PrintWeek({
                 const entry = days[date]?.meals[mealType]
                 const cook = entry?.skipped ? undefined : cookName(date, mealType)
                 return (
-                  <td key={date}>
+                  <td key={date} className="print-meal">
                     {entry?.skipped ? (
                       <span className="print-muted">{he.week.skipped}</span>
                     ) : (
@@ -87,7 +87,7 @@ export function PrintWeek({
                     {entry && !entry.skipped && entry.diners !== dinersFor(settings, mealType) && (
                       <p className="print-meta">{he.week.dinersBadge(entry.diners)}</p>
                     )}
-                    {cook && <p className="print-meta">{he.cooks.badge(cook)}</p>}
+                    {cook && <p className="print-meta print-cook">{he.cooks.badge(cook)}</p>}
                   </td>
                 )
               })}

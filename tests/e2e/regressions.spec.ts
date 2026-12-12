@@ -11,6 +11,7 @@ import {
   signInToWeek,
   todayMeal,
   dayMenuItem,
+  chooseTheme,
 } from './helpers'
 
 /**
@@ -482,5 +483,27 @@ test(
     await page.getByRole('button', { name: 'שמירה' }).first().click()
     await expect(page.getByText('נשמר')).toBeVisible()
     await expect(page.getByText('השמירה נכשלה. נסו שוב.')).toHaveCount(0)
+  },
+)
+
+test(
+  'bug: printing in the dark theme leaves black margins around the page',
+  { tag: ['@bug', '@v2.9.1'] },
+  async ({ page }) => {
+    await signInToWeek(page, GUY.email, GUY.name)
+    await chooseTheme(page, 'כהה')
+    await goTo(page, '#/')
+    await expect(page.locator('.days')).toBeVisible()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+
+    // השוליים של הדף בהדפסה מקבלים את צבע הבסיס של color-scheme, גם כשהרקע לבן
+    await page.emulateMedia({ media: 'print' })
+    await expect(page.getByTestId('print-sheet')).toBeVisible()
+    const root = await page.evaluate(() => {
+      const style = getComputedStyle(document.documentElement)
+      return { scheme: style.colorScheme, background: style.backgroundColor }
+    })
+    expect(root.scheme).toBe('light')
+    expect(root.background).toBe('rgb(255, 255, 255)')
   },
 )
