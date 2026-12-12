@@ -4315,6 +4315,35 @@ kbd {
     break-inside: avoid;
   }
 
+  /* v2.9.1: כל משבצת של ארוחה בגובה 8 שורות לפחות (בתא של טבלה height הוא גובה מינימלי),
+     והמבשל תמיד צמוד לתחתית המשבצת, מתחת לשורות האלה. עם ארוחות ביניים (5 שורות)
+     6 שורות, כדי שהשבוע עדיין ייכנס בעמוד אחד */
+  .print-table {
+    --print-lines: 8;
+    --print-line: 1.35em;
+  }
+
+  .print-table[data-meals='4'],
+  .print-table[data-meals='5'] {
+    --print-lines: 6;
+  }
+
+  .print-meal {
+    position: relative;
+    height: calc(var(--print-lines) * var(--print-line) + 3mm);
+  }
+
+  .print-meal:has(.print-cook) {
+    padding-block-end: calc(1.5mm + var(--print-line));
+  }
+
+  .print-cook {
+    position: absolute;
+    inset-block-end: 1.5mm;
+    inset-inline: 2mm;
+    margin: 0;
+  }
+
   .print-date {
     display: block;
     font-weight: 400;
