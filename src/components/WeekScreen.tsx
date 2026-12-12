@@ -35,7 +35,7 @@ import { RecommendDialog } from './RecommendDialog'
 import type { PlanTarget } from '../recommend/recommend'
 import { writeOrQueue } from '../net/offline'
 import { leftoverRange, maxKeepDays } from '../week/leftovers'
-import { arrangeWithSauces } from '../sauces/sauces'
+import { arrangeMeal } from '../upgrades/upgrades'
 import { advanceTasks, formatTime, quickLimit, type AdvanceTask } from '../prep/prep'
 import { DayMenu, type DayAction } from './DayMenu'
 import { setDayQuick, setDaysLocked } from '../data/days'
@@ -596,7 +596,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                             <span className="muted">{he.week.skipped}</span>
                           ) : entry && entry.items.length > 0 ? (
                             <span className="week-items">
-                              {arrangeWithSauces(withCurrentFood(entry.items, foods), foods).map(
+                              {arrangeMeal(withCurrentFood(entry.items, foods), foods).map(
                                 ({ item: i, joined }, n) => (
                                   <span
                                     key={n}
@@ -712,7 +712,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                 const entry = days[date]?.meals[mealType]
                 const items =
                   entry && !entry.skipped
-                    ? arrangeWithSauces(withCurrentFood(entry.items, foods), foods)
+                    ? arrangeMeal(withCurrentFood(entry.items, foods), foods)
                     : []
                 const filled = items.length > 0 || Boolean(entry?.note) || Boolean(entry?.skipped)
                 const label = `${he.mealTypes[mealType]}, ${formatDayTitle(date)}`

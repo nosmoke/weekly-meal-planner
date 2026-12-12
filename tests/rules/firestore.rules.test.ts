@@ -639,6 +639,29 @@ describe('planner subcollections', () => {
     )
   })
 
+  it('validates the upgrades of a dish (v2.11.0)', async () => {
+    const db = as(env, bob)
+    let n = 0
+    const ref = () => doc(db, `planners/p1/foods/u${n++}`)
+    const dish = (extra: object) => ({ ...food(bob.uid), categories: ['protein'], ...extra })
+    await assertSucceeds(setDoc(ref(), dish({ upgrades: ['tortilla', 'salad'] })))
+    await assertSucceeds(setDoc(ref(), dish({ upgrades: [] })))
+    await assertSucceeds(
+      setDoc(ref(), dish({ upgrades: Array.from({ length: 30 }, (_, i) => `f${i}`) })),
+    )
+    await assertFails(setDoc(ref(), dish({ upgrades: 'tortilla' })))
+    await assertFails(
+      setDoc(ref(), dish({ upgrades: Array.from({ length: 31 }, (_, i) => `f${i}`) })),
+    )
+    // צופה לא יכול להוסיף שדרוג
+    await assertFails(
+      setDoc(doc(as(env, carol), 'planners/p1/foods/u-viewer'), {
+        ...food(carol.uid),
+        upgrades: ['tortilla'],
+      }),
+    )
+  })
+
   it('validates where the recipe is, and the Paprika id', async () => {
     const db = as(env, bob)
     // כל בדיקה במסמך חדש, כדי לבדוק יצירה

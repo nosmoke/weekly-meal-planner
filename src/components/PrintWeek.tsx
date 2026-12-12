@@ -5,7 +5,7 @@ import { he } from '../i18n/he'
 import type { ISODate } from '../week/dates'
 import { formatDayMonth, weekdayName } from '../week/format'
 import { withCurrentFood } from '../week/meals'
-import { arrangeWithSauces } from '../sauces/sauces'
+import { arrangeMeal } from '../upgrades/upgrades'
 import { formatTime, type AdvanceTask } from '../prep/prep'
 
 type Props = {
@@ -68,7 +68,7 @@ export function PrintWeek({
                       entry &&
                       entry.items.length > 0 && (
                         <ul className="print-items">
-                          {arrangeWithSauces(withCurrentFood(entry.items, foods), foods).map(
+                          {arrangeMeal(withCurrentFood(entry.items, foods), foods).map(
                             ({ item, joined }, n) => (
                               <li key={n} className={joined ? 'print-sauce' : undefined}>
                                 {joined && '+ '}

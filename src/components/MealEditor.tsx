@@ -27,6 +27,7 @@ import { CATEGORY_ICONS, neededCategories, recentFoods, searchFoods } from '../s
 import { DEFAULT_SERVE_TIMES, advanceFor, formatTime, planSchedule } from '../prep/prep'
 import { ANY_COOK, type CookOption } from '../cooks/cooks'
 import { pairingSuggestions } from '../sauces/sauces'
+import { upgradeSuggestions } from '../upgrades/upgrades'
 
 type Props = {
   plannerId: string
@@ -139,12 +140,19 @@ export function MealEditor({
   )
   const foodById = useMemo(() => new Map(foods.map((f) => [f.id, f])), [foods])
   // v2.8.0: רטבים למאכלים שבארוחה, ומאכלים לרוטב שבה (DESIGN §5.11). שאריות מוצעות למעלה
-  const pairings = useMemo(() => {
+  // v2.11.0: שדרוגים למנות שבארוחה, גם כשהן שאריות (DESIGN §5.12)
+  const upgrades = useMemo(() => {
     const offered = new Set(leftovers.map((l) => l.foodId))
+    return upgradeSuggestions(items, allFoods)
+      .filter((f) => !offered.has(f.id))
+      .slice(0, 6)
+  }, [items, allFoods, leftovers])
+  const pairings = useMemo(() => {
+    const offered = new Set([...leftovers.map((l) => l.foodId), ...upgrades.map((f) => f.id)])
     return pairingSuggestions(items, allFoods, mealType)
       .filter((f) => !offered.has(f.id))
       .slice(0, 6)
-  }, [items, allFoods, mealType, leftovers])
+  }, [items, allFoods, mealType, leftovers, upgrades])
   const trimmedSearch = search.trim().replace(/\s+/g, ' ')
   const exactMatch = suggestions.some((f) => f.name === trimmedSearch)
 
@@ -535,6 +543,21 @@ export function MealEditor({
                           }
                         >
                           + {he.mealEditor.leftoverOption(l.name, weekdayName(l.from), l.servings)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {!readOnly && upgrades.length > 0 && (
+                <div className="field upgrades">
+                  <span>{he.upgrades.suggestions}</span>
+                  <ul className="chip-row">
+                    {upgrades.map((food) => (
+                      <li key={food.id}>
+                        <button type="button" className="chip" onClick={() => addFood(food)}>
+                          + {CATEGORY_ICONS[food.categories[0] ?? 'other']} {food.name}
                         </button>
                       </li>
                     ))}

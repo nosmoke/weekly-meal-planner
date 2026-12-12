@@ -145,6 +145,11 @@ export type Food = {
   keepsDays?: number
   /** v2.8.0: ברוטב: המאכלים שהוא הולך איתם (מזהים, עד 30) (DESIGN §5.11) */
   pairsWith?: string[]
+  /**
+   * v2.11.0: שדרוגים: מאכלים שאפשר להוסיף למנה בחלק מהארוחות שלה, למשל טורטיה לשיפודים
+   * (מזהים, עד 30) (DESIGN §5.12)
+   */
+  upgrades?: string[]
   /** v1.7.0: זמני הכנה ותנור (DESIGN §5.5) */
   prep?: {
     activeMinutes?: number

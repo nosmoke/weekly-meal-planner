@@ -3,7 +3,8 @@ import type { FoodWithId } from '../data/foods'
 import type { Day, Food, MealEntry, MealItem } from '../data/types'
 import { leftoverRange, leftoversFor, maxKeepDays } from '../week/leftovers'
 import { recommendMany, recommendMeal, seededRng } from '../recommend/recommend'
-import { arrangeWithSauces, goesWith, pairingSuggestions } from './sauces'
+import { goesWith, pairingSuggestions } from './sauces'
+import { arrangeMeal } from '../upgrades/upgrades'
 
 // v2.8.0: רטבים (DESIGN §5.11)
 
@@ -61,14 +62,14 @@ describe('pairing', () => {
   })
 
   it('shows each sauce right after the dish it goes with', () => {
-    const arranged = arrangeWithSauces([item(pesto), item(salad), item(pasta)], FOODS)
+    const arranged = arrangeMeal([item(pesto), item(salad), item(pasta)], FOODS)
     expect(arranged.map((a) => [a.item.foodId, a.joined])).toEqual([
       ['salad', false],
       ['pasta', false],
       ['pesto', true],
     ])
     // רוטב בלי מאכל שהולך איתו נשאר במקומו
-    expect(arrangeWithSauces([item(pesto), item(rice)], FOODS).map((a) => a.joined)).toEqual([
+    expect(arrangeMeal([item(pesto), item(rice)], FOODS).map((a) => a.joined)).toEqual([
       false,
       false,
     ])

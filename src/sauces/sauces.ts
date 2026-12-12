@@ -46,34 +46,3 @@ export function pairingSuggestions(
     )
     .sort((a, b) => Number(isSauce(b)) - Number(isSauce(a)) || a.name.localeCompare(b.name, 'he'))
 }
-
-/**
- * סדר התצוגה של פריטי ארוחה: כל רוטב מיד אחרי המאכל הראשון שהוא הולך איתו, ומסומן
- * `joined`, כדי להציג "פסטה + פסטו". רוטב בלי מאכל מתאים נשאר במקומו.
- */
-export function arrangeWithSauces<T extends MealItem>(
-  items: T[],
-  foods: FoodWithId[],
-): { item: T; joined: boolean }[] {
-  const byId = new Map(foods.map((f) => [f.id, f]))
-  const foodOf = (item: MealItem) => (item.foodId ? byId.get(item.foodId) : undefined)
-  const partnerOf = new Map<number, number>()
-  items.forEach((item, index) => {
-    const food = foodOf(item)
-    if (!food || !isSauce(food)) return
-    const partner = items.findIndex((other, i) => {
-      const otherFood = foodOf(other)
-      return i !== index && otherFood && !isSauce(otherFood) && goesWith(food, otherFood)
-    })
-    if (partner >= 0) partnerOf.set(index, partner)
-  })
-  const result: { item: T; joined: boolean }[] = []
-  items.forEach((item, index) => {
-    if (partnerOf.has(index)) return
-    result.push({ item, joined: false })
-    partnerOf.forEach((partner, sauce) => {
-      if (partner === index) result.push({ item: items[sauce], joined: true })
-    })
-  })
-  return result
-}

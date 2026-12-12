@@ -215,6 +215,15 @@ export const he = {
     pairedSauces: (names: string) => `רטבים שהולכים איתו: ${names}`,
     suggestions: 'הולך טוב עם מה שבארוחה',
   },
+  // v2.11.0: שדרוגים למנה (DESIGN §5.12)
+  upgrades: {
+    title: 'שדרוגים',
+    hint: 'מה אפשר להוסיף למנה רק בחלק מהארוחות, למשל טורטיה לשיפודים. שדרוג שהוא פחמימה, ירק או חלבון ממלא את המקום שלו בארוחה.',
+    search: 'הוספת שדרוג למנה',
+    remove: (name: string) => `הסרת השדרוג ${name}`,
+    upgradeOf: (names: string) => `שדרוג של: ${names}`,
+    suggestions: 'שדרוגים למנה',
+  },
   prep: {
     title: 'זמני הכנה',
     activeMinutes: 'הכנה (דקות)',
