@@ -96,6 +96,18 @@ describe('sauce leftovers', () => {
     })
   })
 
+  it('keeps nothing for the next days when it keeps for 0 days', () => {
+    const fresh = food('fresh', { categories: ['vegetable'], yieldServings: 6, keepsDays: 0 })
+    const days = [day('2026-12-06', { lunch: meal([item(fresh, { servings: 6 })]) })]
+    const at = (date: string, mealType: 'lunch' | 'dinner') =>
+      leftoversFor({ date, mealType }, days, [fresh]).map((l) => l.servings)
+    // באותו יום, בארוחה מאוחרת יותר: עדיין מוצע
+    expect(at('2026-12-06', 'dinner')).toEqual([4])
+    // למחרת: כבר לא
+    expect(at('2026-12-07', 'lunch')).toEqual([])
+    expect(maxKeepDays([fresh])).toBe(2)
+  })
+
   it('is used up across days, a little each time', () => {
     const days = [
       cooked,

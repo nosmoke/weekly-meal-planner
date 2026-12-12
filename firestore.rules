@@ -239,15 +239,20 @@ service cloud.firestore {
         && validCookIfPresent(d, '6');
     }
 
+    // v2.8.2: כל המזהים במפה בבדיקה אחת, כדי לא לעבור את מגבלת 1,000 הביטויים לבקשה
+    // (טבלה מלאה של מבשלים עברה אותה, ושמירת ההגדרות נדחתה). כל מזהה באורך 1 עד 128.
+    // join הופך מספר לטקסט, ולכן כאן לא נבדק שהערך מחרוזת. זה לא מסוכן: מזהה לא
+    // מוכר מוצג כ-"?", כמו מבשל שנמחק.
+    function validCookIds(d) {
+      return d.size() == 0 || ('|' + d.values().join('|') + '|').matches('^[|]([^|]{1,128}[|])+$');
+    }
+
     // v1.10.1: מי מבשל בכל ארוחה, לפי יום בשבוע: '0' עד '6' -> סוג ארוחה -> uid
+    // v2.8.2: כל המבשלים של יום בבדיקה אחת (validCookIds)
     function validCooksOfDay(d) {
       return d is map
         && d.keys().hasOnly(['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'])
-        && validCookIfPresent(d, 'breakfast')
-        && validCookIfPresent(d, 'morningSnack')
-        && validCookIfPresent(d, 'lunch')
-        && validCookIfPresent(d, 'afternoonSnack')
-        && validCookIfPresent(d, 'dinner');
+        && validCookIds(d);
     }
 
     function validCooksOfDayIfPresent(m, key) {
@@ -266,19 +271,11 @@ service cloud.firestore {
         && validCooksOfDayIfPresent(m, '6');
     }
 
-    // v1.2.0: מספר סועדים ברירת מחדל לכל ארוחה
-    function validDinersIfPresent(d, key) {
-      return !(key in d) || isIntBetween(d[key], 1, 30);
-    }
-
+    // v1.2.0: מספר סועדים ברירת מחדל לכל ארוחה. v2.8.2: כל הערכים בבדיקה אחת, כדי לחסוך ביטויים
     function validMealDiners(d) {
       return d is map
         && d.keys().hasOnly(['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'])
-        && validDinersIfPresent(d, 'breakfast')
-        && validDinersIfPresent(d, 'morningSnack')
-        && validDinersIfPresent(d, 'lunch')
-        && validDinersIfPresent(d, 'afternoonSnack')
-        && validDinersIfPresent(d, 'dinner');
+        && d.values().hasOnly([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]);
     }
 
     // תבניות ארוחה (DESIGN §5.1): לכל סוג ארוחה רשימה של עד 8 משבצות.
@@ -371,7 +368,7 @@ service cloud.firestore {
         && (!('archived' in f) || f.archived is bool)
         && (!('yieldServings' in f) || isIntBetween(f.yieldServings, 1, 50))
         // v2.8.0: כמה ימים השאריות טובות, ועם מה רוטב הולך (מזהי מאכלים)
-        && (!('keepsDays' in f) || isIntBetween(f.keepsDays, 1, 7))
+        && (!('keepsDays' in f) || isIntBetween(f.keepsDays, 0, 7))
         && (!('pairsWith' in f) || (f.pairsWith is list && f.pairsWith.size() <= 30))
         && (!('prep' in f) || validPrep(f.prep))
         // v1.10.0: מי יודע להכין

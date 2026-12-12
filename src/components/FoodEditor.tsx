@@ -94,7 +94,7 @@ export function FoodEditor({
     categories: categories.length === 0 ? he.foodEditor.pickCategory : undefined,
     mealTypes: mealTypes.length === 0 ? he.foodEditor.pickMeal : undefined,
     yield: yieldText.trim() && !validYield(yieldText) ? he.foodEditor.invalidYield : undefined,
-    keep: !wholeOrEmpty(keepText, 1, MAX_KEEP_DAYS)
+    keep: !wholeOrEmpty(keepText, 0, MAX_KEEP_DAYS)
       ? he.sauces.invalidKeep(MAX_KEEP_DAYS)
       : undefined,
     minutes:
@@ -290,7 +290,7 @@ export function FoodEditor({
             <input
               type="number"
               inputMode="numeric"
-              min={1}
+              min={0}
               max={MAX_KEEP_DAYS}
               value={keepText}
               placeholder="2"
