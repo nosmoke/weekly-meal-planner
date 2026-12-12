@@ -443,6 +443,7 @@ type MealTemplates = Partial<Record<MealType, MealSlot[]>>  // עד 8 משבצו
 - **מייל**: Gmail SMTP (`nodemailer`) עם סיסמת אפליקציה של חשבון Gmail ייעודי, חינמי עד כ-500 מיילים ביום. המשתמש והסיסמה הם סודות ב-Secret Manager (`SMTP_USER`, `SMTP_PASS`), ולא בקוד. כל עוד הם לא קיימים, הפונקציה נפרסת בלי מייל (§9), והפוש עובד. כישלון בערוץ אחד לא עוצר את השני.
 - **אבטחה**: `pushTokens` נקרא ונכתב רק על ידי המשתמש עצמו, עם השדות `token`, `userAgent` ו-`updatedAt` בלבד. `notificationLog` סגור לגמרי לדפדפן. הפונקציה רצה עם Admin SDK ועוקפת את הכללים, ולכן היא לא מקבלת קלט מבחוץ.
 - **עלות**: בשימוש ביתי הכול בתוך המכסה החינמית (Cloud Functions, Cloud Scheduler, FCM, Gmail). יש להגדיר התראת תקציב של 1$ ב-Google Cloud Billing.
+- **מעבד**: Firebase נותן לפונקציות v2 מעבד שלם (1 vCPU) כברירת מחדל, וזמן המעבד הוא רוב העלות של 288 ריצות ביום (בחשבון מופיע כ-Cloud Run Functions). הפונקציה רוב הזמן מחכה ל-Firestore, ולכן היא רצה עם `cpu: 'gcf_gen1'`, שעם 256MiB הוא שישית מעבד, ו-`concurrency: 1` (חובה כשהמעבד קטן מ-1).
 
 ### 5.10 נעילת יום או שבוע (`v2.7.0`)
 
