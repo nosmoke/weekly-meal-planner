@@ -4247,6 +4247,13 @@ kbd {
     margin: 10mm;
   }
 
+  /* v2.9.1: בתצוגה כהה color-scheme: dark צובע את השוליים של הדף בשחור (בלי "גרפיקת רקע"
+     הדפדפן מוריד את הרקע הלבן ומשאיר את צבע הבסיס של ערכת הצבעים). בהדפסה תמיד בהיר */
+  :root,
+  :root[data-theme] {
+    color-scheme: light !important;
+  }
+
   html,
   body {
     background: #fff !important;
