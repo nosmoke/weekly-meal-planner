@@ -42,7 +42,10 @@ export type MealTemplates = Partial<Record<MealType, MealSlot[]>>
 
 export type PlannerSettings = {
   weekStartDay: WeekDay
+  /** עד v2.9: ארוחות ביניים כן או לא. מ-v2.10 נשמר לפי `shownMeals`, בשביל גרסאות ישנות */
   snacksEnabled: boolean
+  /** v2.10.0: אילו ארוחות מוצגות בלוח, 1 עד 5, לפי הסדר ביום. חסר = לפי `snacksEnabled` (DESIGN §4.2) */
+  shownMeals?: MealType[]
   /** v2.4.0: לא בשימוש. נשאר בכללים רק בשביל לוחות שכבר שמרו אותו */
   kosherSeparation?: boolean
   /** v1.4.0: לא מוצג יותר בהגדרות. נשאר רק לגיבוי ללוחות ישנים שאין להם mealDiners */
@@ -68,6 +71,20 @@ export type GuestCook = { name: string; uid?: string }
 /** כמה סועדים בדרך כלל בארוחה הזו */
 export function dinersFor(settings: PlannerSettings, mealType: MealType): number {
   return settings.mealDiners?.[mealType] ?? settings.defaultDiners
+}
+
+/**
+ * הארוחות שמוצגות בלוח, לפי הסדר ביום. v2.10.0: כל צירוף של 1 עד 5 ארוחות
+ * (`shownMeals`). לוח שעוד לא שמר בחירה: בוקר, צהריים וערב, ועם ארוחות ביניים כל החמש.
+ */
+export function visibleMealTypes(
+  settings: Pick<PlannerSettings, 'snacksEnabled' | 'shownMeals'>,
+): MealType[] {
+  const chosen = settings.shownMeals
+  if (chosen && chosen.some((m) => MEAL_TYPES.includes(m))) {
+    return MEAL_TYPES.filter((m) => chosen.includes(m))
+  }
+  return MEAL_TYPES.filter((m) => settings.snacksEnabled || !SNACK_MEAL_TYPES.includes(m))
 }
 
 /** users/{uid} */

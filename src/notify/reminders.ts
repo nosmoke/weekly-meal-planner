@@ -1,12 +1,12 @@
 import { calendarEvents, type IcsEvent, type IcsLabels } from '../calendar/ics'
 import { cookAccount, cookFor } from '../cooks/cooks'
-import type {
-  Day,
-  Food,
-  MealType,
-  NotificationPreferences,
-  PlannerSettings,
-  ReminderPreferences,
+import {
+  visibleMealTypes,
+  type Day,
+  type Food,
+  type NotificationPreferences,
+  type PlannerSettings,
+  type ReminderPreferences,
 } from '../data/types'
 import { addDays, daysBetween, startOfWeek, type ISODate } from '../week/dates'
 import { parseTime } from '../prep/prep'
@@ -84,7 +84,10 @@ export type Reminder = {
 export type PlannerReminderInput = {
   plannerId: string
   plannerName: string
-  settings: Pick<PlannerSettings, 'mealCooks' | 'guestCooks' | 'weekStartDay' | 'snacksEnabled'>
+  settings: Pick<
+    PlannerSettings,
+    'mealCooks' | 'guestCooks' | 'weekStartDay' | 'snacksEnabled' | 'shownMeals'
+  >
   /** הימים מאתמול עד מחר, לפחות */
   days: Pick<Day, 'date' | 'meals'>[]
   foodById: Map<string, Pick<Food, 'name' | 'prep'>>
@@ -144,13 +147,6 @@ export function dueReminders(
   return week ? [...reminders, week] : reminders
 }
 
-/** הסוגים של הארוחות בלוח */
-function mealTypesOf(settings: Pick<PlannerSettings, 'snacksEnabled'>): MealType[] {
-  return settings.snacksEnabled
-    ? ['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner']
-    : ['breakfast', 'lunch', 'dinner']
-}
-
 /** "עוד לא תכננת את השבוע הבא": בשעת הערב, ביום שלפני תחילת השבוע, אם השבוע הבא ריק */
 export function weekPlanReminder(
   input: PlannerReminderInput,
@@ -159,7 +155,7 @@ export function weekPlanReminder(
 ): Reminder | undefined {
   if (!weekPlanDue(input.settings, recipient, now)) return undefined
   const tomorrow = addDays(now.date, 1)
-  const types = mealTypesOf(input.settings)
+  const types = visibleMealTypes(input.settings)
   const planned = Array.from({ length: 7 }, (_, i) => addDays(tomorrow, i)).some((date) => {
     const day = input.days.find((d) => d.date === date)
     return types.some((m) => (day?.meals[m]?.items.length ?? 0) > 0)

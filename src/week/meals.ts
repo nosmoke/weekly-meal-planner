@@ -1,18 +1,9 @@
 import type { FoodWithId } from '../data/foods'
-import {
-  MEAL_TYPES,
-  SNACK_MEAL_TYPES,
-  type Day,
-  type MealItem,
-  type MealType,
-  type PlannerSettings,
-} from '../data/types'
+import type { Day, MealItem, MealType } from '../data/types'
 import { normalizeName } from '../foods/exchange'
 import { addDays, daysBetween, type ISODate } from './dates'
 
-export function visibleMealTypes(settings: Pick<PlannerSettings, 'snacksEnabled'>): MealType[] {
-  return MEAL_TYPES.filter((m) => settings.snacksEnabled || !SNACK_MEAL_TYPES.includes(m))
-}
+export { visibleMealTypes } from '../data/types'
 
 /**
  * הצעות מהמאגר לארוחה: רק מאכלים פעילים שתואמים לחיפוש. קודם מתאימים לארוחה,

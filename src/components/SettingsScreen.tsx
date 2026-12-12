@@ -5,6 +5,7 @@ import {
   MEAL_TYPES,
   SNACK_MEAL_TYPES,
   dinersFor,
+  visibleMealTypes,
   type MealType,
   type PlannerWithId,
   type Role,
@@ -27,7 +28,10 @@ export function SettingsScreen({ planner, role }: Props) {
   const readOnly = role === 'viewer'
   const [name, setName] = useState(planner.name)
   const [weekStartDay, setWeekStartDay] = useState<WeekDay>(planner.settings.weekStartDay)
-  const [snacksEnabled, setSnacksEnabled] = useState(planner.settings.snacksEnabled)
+  // v2.10.0: אילו ארוחות מוצגות בלוח, כל צירוף של 1 עד 5 (DESIGN §4.2)
+  const [chosenMeals, setChosenMeals] = useState<MealType[]>(() =>
+    visibleMealTypes(planner.settings),
+  )
   // v1.4.0: אין יותר מספר סועדים כללי. כל ארוחה מקבלת מספר משלה, וארוחה שעוד
   // אין לה מתחילה מהמספר הכללי הישן (dinersFor)
   const [mealDiners, setMealDiners] = useState<Record<MealType, string>>(
@@ -75,11 +79,12 @@ export function SettingsScreen({ planner, role }: Props) {
   const quickMaxNumber = Number(quickMax)
   const quickMaxValid =
     Number.isInteger(quickMaxNumber) && quickMaxNumber >= 5 && quickMaxNumber <= 240
-  const shownMeals = MEAL_TYPES.filter((m) => snacksEnabled || !SNACK_MEAL_TYPES.includes(m))
+  const shownMeals = MEAL_TYPES.filter((m) => chosenMeals.includes(m))
+  const shownMealsValid = shownMeals.length > 0
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
-    if (readOnly || !nameValid || !mealDinersValid || !quickMaxValid) return
+    if (readOnly || !nameValid || !mealDinersValid || !quickMaxValid || !shownMealsValid) return
     setStatus('saving')
     try {
       const {
@@ -98,7 +103,9 @@ export function SettingsScreen({ planner, role }: Props) {
           ...(Object.keys(chosenCooks).length > 0 ? { mealCooks: chosenCooks } : {}),
           weekStartDay,
           mealDiners: Object.fromEntries(MEAL_TYPES.map((m) => [m, Number(mealDiners[m])])),
-          snacksEnabled,
+          shownMeals,
+          // גרסאות ישנות מציגות ארוחות ביניים לפי השדה הזה
+          snacksEnabled: shownMeals.some((m) => SNACK_MEAL_TYPES.includes(m)),
           quickDays: quickDays.map(Number).sort() as WeekDay[],
           quickMaxMinutes: quickMaxNumber,
         },
@@ -149,6 +156,20 @@ export function SettingsScreen({ planner, role }: Props) {
             </select>
           </label>
 
+          <div className="field shown-meals">
+            <ChipGroup
+              label={he.settings.shownMeals}
+              options={MEAL_TYPES.map((m) => ({ value: m, label: he.mealTypes[m] }))}
+              selected={chosenMeals}
+              onChange={(next) => {
+                setChosenMeals(next)
+                setStatus('idle')
+              }}
+            />
+            <small className="muted">{he.settings.shownMealsHint}</small>
+            {!shownMealsValid && <small className="error">{he.settings.pickShownMeal}</small>}
+          </div>
+
           <fieldset className="field meal-diners">
             <legend>{he.settings.mealDiners}</legend>
             <div className="meal-diners-row">
@@ -178,21 +199,6 @@ export function SettingsScreen({ planner, role }: Props) {
               </small>
             )}
           </fieldset>
-
-          <label className="checkbox">
-            <input
-              type="checkbox"
-              checked={snacksEnabled}
-              onChange={(e) => {
-                setSnacksEnabled(e.target.checked)
-                setStatus('idle')
-              }}
-            />
-            <span>
-              {he.settings.snacks}
-              <small className="muted block">{he.settings.snacksHint}</small>
-            </span>
-          </label>
 
           <div className="field quick-settings">
             <ChipGroup
@@ -274,7 +280,7 @@ export function SettingsScreen({ planner, role }: Props) {
               <button
                 type="submit"
                 className="button-primary"
-                disabled={!nameValid || !mealDinersValid || !quickMaxValid}
+                disabled={!nameValid || !mealDinersValid || !quickMaxValid || !shownMealsValid}
               >
                 {status === 'saving' ? he.settings.saving : he.settings.save}
               </button>

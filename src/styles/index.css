@@ -3280,6 +3280,19 @@ a.recipe-link {
     row-gap: 0.625rem;
   }
 
+  /* v2.10.0: כל מספר של ארוחות בלוח, 1 עד 5. כותרת היום ועוד שורה לכל ארוחה */
+  :root[data-layout='pop'] .days[data-meals='1'] > .day.card {
+    grid-row: span 2;
+  }
+
+  :root[data-layout='pop'] .days[data-meals='2'] > .day.card {
+    grid-row: span 3;
+  }
+
+  :root[data-layout='pop'] .days[data-meals='4'] > .day.card {
+    grid-row: span 5;
+  }
+
   :root[data-layout='pop'] .days[data-meals='5'] > .day.card {
     grid-row: span 6;
   }
@@ -3289,6 +3302,18 @@ a.recipe-link {
     grid-row: span 3;
     grid-template-rows: subgrid;
     row-gap: 0.625rem;
+  }
+
+  :root[data-layout='pop'] .days[data-meals='1'] > .day.card > .meals {
+    grid-row: span 1;
+  }
+
+  :root[data-layout='pop'] .days[data-meals='2'] > .day.card > .meals {
+    grid-row: span 2;
+  }
+
+  :root[data-layout='pop'] .days[data-meals='4'] > .day.card > .meals {
+    grid-row: span 4;
   }
 
   :root[data-layout='pop'] .days[data-meals='5'] > .day.card > .meals {
@@ -4321,6 +4346,15 @@ kbd {
   .print-table {
     --print-lines: 8;
     --print-line: 1.35em;
+  }
+
+  /* v2.10.0: עם פחות ארוחות בלוח יש יותר מקום לכל אחת */
+  .print-table[data-meals='1'] {
+    --print-lines: 16;
+  }
+
+  .print-table[data-meals='2'] {
+    --print-lines: 12;
   }
 
   .print-table[data-meals='4'],

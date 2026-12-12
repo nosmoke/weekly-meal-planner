@@ -4,7 +4,6 @@ import { addFood, patchFood, saveFood, type EditableFood, type FoodWithId } from
 import {
   CATEGORIES,
   MEAL_TYPES,
-  SNACK_MEAL_TYPES,
   type Category,
   type MealType,
   type RecipeSource,
@@ -25,7 +24,8 @@ type Props = {
   /** undefined = מאכל חדש */
   food?: FoodWithId
   allFoods: FoodWithId[]
-  snacksEnabled: boolean
+  /** v2.10.0: הארוחות שמוצגות בלוח */
+  shownMeals: MealType[]
   /** v1.10.0: חברי הלוח, לבחירת מי יודע להכין */
   cooks?: CookOption[]
   onClose: () => void
@@ -52,7 +52,7 @@ export function FoodEditor({
   uid,
   food,
   allFoods,
-  snacksEnabled,
+  shownMeals,
   cooks = [],
   onClose,
 }: Props) {
@@ -140,10 +140,8 @@ export function FoodEditor({
     !errors.advance &&
     !errors.recipeUrl
 
-  // ארוחות ביניים מוצגות רק כשהן מופעלות, אבל ערכים קיימים נשמרים
-  const mealOptions = MEAL_TYPES.filter(
-    (m) => snacksEnabled || !SNACK_MEAL_TYPES.includes(m) || mealTypes.includes(m),
-  )
+  // מוצגות רק הארוחות שבלוח, אבל ערכים קיימים נשמרים
+  const mealOptions = MEAL_TYPES.filter((m) => shownMeals.includes(m) || mealTypes.includes(m))
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true)

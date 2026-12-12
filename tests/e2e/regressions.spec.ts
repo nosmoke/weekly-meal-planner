@@ -12,6 +12,8 @@ import {
   todayMeal,
   dayMenuItem,
   chooseTheme,
+  ALL_MEALS,
+  chooseShownMeals,
 } from './helpers'
 
 /**
@@ -270,7 +272,7 @@ test(
     const board = page.locator('.settings-card', {
       has: page.getByRole('heading', { name: 'הגדרות הלוח' }),
     })
-    await board.getByLabel('ארוחות ביניים').check()
+    await chooseShownMeals(board, ALL_MEALS)
     await board.getByRole('button', { name: 'שמירה' }).click()
     await expect(board.getByText('נשמר')).toBeVisible()
     await goTo(page, '#/')
