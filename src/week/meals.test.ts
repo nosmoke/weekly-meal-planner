@@ -19,6 +19,21 @@ describe('visibleMealTypes', () => {
     expect(visibleMealTypes({ snacksEnabled: false })).toEqual(['breakfast', 'lunch', 'dinner'])
     expect(visibleMealTypes({ snacksEnabled: true })).toHaveLength(5)
   })
+
+  it('shows the chosen meals, in the order of the day', () => {
+    expect(
+      visibleMealTypes({ snacksEnabled: false, shownMeals: ['dinner', 'afternoonSnack'] }),
+    ).toEqual(['afternoonSnack', 'dinner'])
+    expect(visibleMealTypes({ snacksEnabled: true, shownMeals: ['lunch'] })).toEqual(['lunch'])
+  })
+
+  it('falls back to snacksEnabled when nothing valid was chosen', () => {
+    expect(visibleMealTypes({ snacksEnabled: false, shownMeals: [] })).toEqual([
+      'breakfast',
+      'lunch',
+      'dinner',
+    ])
+  })
 })
 
 describe('suggestFoods', () => {

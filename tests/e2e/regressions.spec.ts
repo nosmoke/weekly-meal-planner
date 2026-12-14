@@ -12,6 +12,8 @@ import {
   todayMeal,
   dayMenuItem,
   chooseTheme,
+  ALL_MEALS,
+  chooseShownMeals,
 } from './helpers'
 
 /**
@@ -270,7 +272,7 @@ test(
     const board = page.locator('.settings-card', {
       has: page.getByRole('heading', { name: 'הגדרות הלוח' }),
     })
-    await board.getByLabel('ארוחות ביניים').check()
+    await chooseShownMeals(board, ALL_MEALS)
     await board.getByRole('button', { name: 'שמירה' }).click()
     await expect(board.getByText('נשמר')).toBeVisible()
     await goTo(page, '#/')
@@ -505,5 +507,45 @@ test(
     })
     expect(root.scheme).toBe('light')
     expect(root.background).toBe('rgb(255, 255, 255)')
+  },
+)
+
+test(
+  'bug: a recommendation puts leftovers on the day the dish is cooked',
+  { tag: ['@bug', '@v2.12.1'] },
+  async ({ page }) => {
+    // עד 2.12.0 ההמלצה לערב לקחה את השאריות של מה שבושל בצהריים של אותו יום
+    await signInToWeek(page, GUY.email, GUY.name)
+    await goTo(page, '#/foods')
+    await page.getByLabel('חיפוש מאכל').fill('חזה עוף')
+    await page
+      .locator('.food-list li')
+      .filter({ has: page.locator('.food-name', { hasText: 'חזה עוף' }) })
+      .first()
+      .getByRole('button', { name: 'עריכה' })
+      .click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('כמה מנות יוצאות מהכנה אחת').fill('6')
+    await dialog.getByRole('button', { name: 'שמירה' }).click()
+    await expect(dialog).toBeHidden()
+    await goTo(page, '#/')
+
+    const meal = (name: string) =>
+      page.locator('.day').first().locator('.meal-row').filter({ hasText: name })
+    await meal('צהריים').click()
+    await dialog.locator('.combobox input').fill('חזה עוף')
+    await dialog.locator('.suggestions button', { hasText: 'חזה עוף' }).first().click()
+    await dialog.getByRole('button', { name: 'שמירה' }).click()
+    await expect(dialog).toBeHidden()
+
+    await meal('ערב').click()
+    // ידנית עדיין אפשר לבחור בשאריות של הצהריים
+    await expect(dialog.locator('.leftovers button', { hasText: 'חזה עוף' })).toBeVisible()
+    await dialog.getByRole('button', { name: 'המלצה', exact: true }).click()
+    for (let i = 0; i < 4; i++) {
+      await expect(dialog.locator('.meal-items li')).not.toHaveCount(0)
+      await expect(dialog.locator('.meal-items .tag', { hasText: 'שאריות' })).toHaveCount(0)
+      await dialog.getByRole('button', { name: 'הגרלה מחדש' }).click()
+    }
   },
 )

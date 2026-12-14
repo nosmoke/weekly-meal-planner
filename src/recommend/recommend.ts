@@ -116,7 +116,7 @@ export type RecommendInput = {
   rng: Rng
   /** פריטים נעולים: נשארים, וממלאים משבצת שהקטגוריה שלהם מתאימה לה. */
   locked?: MealItem[]
-  /** שאריות זמינות (DESIGN §5.4): מועדפות על פני הכנה חדשה באותה משבצת */
+  /** שאריות זמינות (DESIGN §5.4): מועדפות על פני הכנה חדשה באותה משבצת. רק מימים קודמים */
   leftovers?: Leftover[]
   /** מספר הסועדים, לכמות השאריות שנלקחת */
   diners?: number
@@ -130,8 +130,8 @@ export type RecommendInput = {
 export const SAUCE_BOOST = 4
 
 /**
- * v2.11.0: כמה פעמים שדרוג של מנה שמכינים בארוחה מועדף על מאכל אחר באותה משבצת
- * (DESIGN §5.12). מנה שבאה משאריות לא מעדיפה את השדרוגים שלה
+ * v2.15.0: כמה פעמים שדרוג של מנה שמכינים בארוחה מועדף על מאכל אחר באותה משבצת
+ * (DESIGN §5.13). מנה שבאה משאריות לא מעדיפה את השדרוגים שלה
  */
 export const UPGRADE_BOOST = 4
 
@@ -139,10 +139,12 @@ export const UPGRADE_BOOST = 4
 export function recommendMeal(input: RecommendInput): MealItem[] {
   const { foods, mealType, date, template, usage, rng } = input
   const locked = input.locked ?? []
+  // v2.12.1: שאריות רק מיום קודם, לא מארוחה מוקדמת יותר באותו יום (DESIGN §5.4)
+  const leftovers = (input.leftovers ?? []).filter((l) => l.from < date)
   const chosenIds = new Set(locked.flatMap((i) => (i.foodId ? [i.foodId] : [])))
   // v2.8.0: שאריות של רוטב (DESIGN §5.11): מעדיפים מאכל שהולך איתן, ומצרפים אותן אליו
   const byId = new Map(foods.map((f) => [f.id, f]))
-  const sauceLeftovers = (input.leftovers ?? []).flatMap((l) => {
+  const sauceLeftovers = leftovers.flatMap((l) => {
     const sauce = byId.get(l.foodId)
     return sauce && isSauce(sauce) ? [{ leftover: l, sauce }] : []
   })
@@ -162,7 +164,7 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
     if (coveredBy.has(index)) return
     // שדרוגים של מנות שכבר בארוחה, לפי מה שנבחר עד עכשיו
     const upgradeIds = freshUpgradeIds([...locked, ...picked], foods)
-    const leftover = (input.leftovers ?? []).find(
+    const leftover = leftovers.find(
       (l) => !chosenIds.has(l.foodId) && l.categories.some((c) => slot.categories.includes(c)),
     )
     if (leftover) {
@@ -238,6 +240,8 @@ export function recommendMany(
     maxMinutesFor?: (target: PlanTarget) => number | undefined
     /** v1.10.0: מי מבשל בכל ארוחה */
     cookFor?: (target: PlanTarget) => string | undefined
+    /** v2.13.0: מאכלים מבוקשים לכל ארוחה (placeRequests). נכנסים כמו פריטים נעולים */
+    requestedFor?: (target: PlanTarget) => string[]
   },
 ): Map<string, MealItem[]> {
   const usage: Usage = new Map([...base.usage].map(([k, v]) => [k, [...v]]))
@@ -257,14 +261,31 @@ export function recommendMany(
     const fromPlan = planned.filter(
       (l) =>
         byId.get(l.foodId)?.mealTypes.includes(mealType) &&
-        daysBetween(l.from, date) <= keepDays(byId.get(l.foodId)) &&
-        (l.from < date || MEAL_TYPES.indexOf(l.mealType) < MEAL_TYPES.indexOf(mealType)),
+        // v2.12.1: לא באותו יום שבו מכינים את המאכל, רק בימים שאחריו
+        l.from < date &&
+        daysBetween(l.from, date) <= keepDays(byId.get(l.foodId)),
     )
     const leftovers = [...(base.leftoversFor?.({ date, mealType }) ?? []), ...fromPlan]
       .map((l) => ({ ...l, servings: l.servings - (used.get(usedKey(l.foodId, l.from)) ?? 0) }))
       .filter((l) => l.servings > 0)
+    const diners = base.dinersFor?.({ date, mealType }) ?? base.diners ?? 0
+    // v2.13.0: מאכל מבוקש נכנס לפני ההגרלה, ומכסה משבצת שמתאימה לו (DESIGN §5.12)
+    const requested = (base.requestedFor?.({ date, mealType }) ?? []).flatMap((id) => {
+      const food = byId.get(id)
+      return food
+        ? [
+            {
+              foodId: food.id,
+              name: food.name,
+              categories: food.categories,
+              ...(diners > 0 ? { servings: defaultServings(food, diners) } : {}),
+            },
+          ]
+        : []
+    })
     const items = recommendMeal({
       ...base,
+      locked: requested,
       usage,
       date,
       mealType,
@@ -274,7 +295,6 @@ export function recommendMany(
       maxMinutes: base.maxMinutesFor?.({ date, mealType }),
       cook: base.cookFor?.({ date, mealType }),
     })
-    const diners = base.dinersFor?.({ date, mealType }) ?? base.diners ?? 0
     for (const item of items) {
       if (item.foodId && item.leftoverFrom) {
         const k = usedKey(item.foodId, item.leftoverFrom)

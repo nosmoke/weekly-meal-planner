@@ -5,14 +5,21 @@ export const he = {
     title: 'ברוכים הבאים',
     subtitle: 'תכנון ארוחות לשבוע, במקום אחד ומשותף.',
     about:
-      'בונים תפריט שבועי ממאגר המאכלים שלכם, שומרים היסטוריה ומשתפים את הלוח עם בני הבית. ההתחברות עם Google משמשת רק לזיהוי ולשמירת התכנון שלכם.',
+      'בונים תפריט שבועי ממאגר המאכלים שלכם, שומרים היסטוריה ומשתפים את הלוח עם בני הבית. ההתחברות עם Google או Microsoft משמשת רק לזיהוי ולשמירת התכנון שלכם.',
     button: 'התחברות עם Google',
+    microsoftButton: 'התחברות עם Microsoft',
+    providerName: { google: 'Google', microsoft: 'Microsoft' },
+    linkNeeded: (existing: string, attempted: string) =>
+      `כבר נכנסת עם המייל הזה דרך ${existing}. התחברו עם ${existing} פעם אחת, והחשבון יחובר גם ל-${attempted}. מהפעם הבאה אפשר להיכנס בשתי הדרכים.`,
+    cancelLink: 'ביטול',
     inProgress: 'מתחבר…',
     error: 'ההתחברות נכשלה. נסו שוב.',
     errors: {
       'auth/unauthorized-domain':
         'הכתובת של האתר לא מורשית בהגדרות ההתחברות של Firebase (Authorized domains).',
-      'auth/operation-not-allowed': 'ההתחברות עם Google לא מופעלת בהגדרות של Firebase.',
+      'auth/operation-not-allowed': 'שיטת ההתחברות הזו לא מופעלת בהגדרות של Firebase.',
+      'auth/account-exists-with-different-credential':
+        'כבר יש חשבון עם המייל הזה, דרך שיטת התחברות אחרת. התחברו בדרך שבה נכנסתם בפעם הראשונה.',
       'auth/popup-blocked': 'הדפדפן חסם את חלון ההתחברות. אפשרו חלונות קופצים לאתר ונסו שוב.',
       'auth/network-request-failed': 'אין חיבור לרשת. בדקו את החיבור ונסו שוב.',
       'auth/internal-error': 'אירעה שגיאה פנימית בהתחברות. נסו שוב.',
@@ -85,6 +92,19 @@ export const he = {
     nothingToUndo: 'אין מה לבטל',
     undoFailed: 'הביטול נכשל. נסו שוב.',
   },
+  verifyEmail: {
+    title: 'אימות כתובת המייל',
+    body: (email: string) =>
+      `כדי להשתמש באפליקציה צריך לאמת שהכתובת ${email} שלך. שלחו מייל אימות, לחצו על הקישור שבו, וחזרו לכאן.`,
+    send: 'שליחת מייל אימות',
+    sending: 'שולח…',
+    sent: (email: string) => `נשלח מייל אימות ל-${email}. אם הוא לא מגיע, בדקו גם בספאם.`,
+    check: 'אימתתי, להמשיך',
+    checking: 'בודק…',
+    notYet: 'המייל עדיין לא אומת. לחצו על הקישור שבמייל ונסו שוב.',
+    error: 'הפעולה נכשלה. נסו שוב בעוד רגע.',
+    noEmail: 'לחשבון הזה אין כתובת מייל, ולכן אי אפשר להשתמש בו באפליקציה. התחברו עם חשבון אחר.',
+  },
   noAccess: {
     title: 'אין לך הרשאה',
     body: (email: string) =>
@@ -108,7 +128,7 @@ export const he = {
     create: 'יצירה',
     creating: 'יוצר…',
     noPlanner: 'אין לך כרגע אף לוח. צרו לוח חדש כדי להתחיל.',
-    roles: { owner: 'בעלים', editor: 'עורך', viewer: 'צופה' },
+    roles: { owner: 'בעלים', editor: 'עורך', requester: 'מבקש', viewer: 'צופה' },
   },
   settingsGroups: {
     board: (name: string) => `הלוח "${name}"`,
@@ -128,10 +148,12 @@ export const he = {
     saved: 'נשמר',
     error: 'השמירה נכשלה. נסו שוב.',
     viewerNotice: 'יש לך הרשאת צפייה בלבד בלוח הזה.',
+    requesterNotice: 'בתפקיד מבקש אפשר לצפות בהגדרות, בלי לשנות אותן.',
     invalidName: (max: number) => `שם הלוח צריך להכיל בין 1 ל-${max} תווים.`,
     invalidDiners: (min: number, max: number) => `מספר הסועדים צריך להיות בין ${min} ל-${max}.`,
-    snacks: 'ארוחות ביניים',
-    snacksHint: 'מוסיף לכל יום ביניים של בוקר וביניים של אחה״צ.',
+    shownMeals: 'הארוחות בלוח',
+    shownMealsHint: 'אילו ארוחות מופיעות בכל יום: בלוח, בהמלצות ובהדפסה.',
+    pickShownMeal: 'צריך לבחור לפחות ארוחה אחת.',
   },
   categories: {
     protein: 'חלבון',
@@ -180,6 +202,7 @@ export const he = {
     importPaprika: 'ייבוא מפפריקה',
     error: 'הפעולה נכשלה. נסו שוב.',
     viewerNotice: 'יש לך הרשאת צפייה בלבד, ולכן אי אפשר לערוך את המאגר.',
+    requesterNotice: 'בתפקיד מבקש אי אפשר לערוך את המאגר. אפשר לבקש מאכלים במסך השבוע.',
   },
   foodEditor: {
     addTitle: 'מאכל חדש',
@@ -215,7 +238,7 @@ export const he = {
     pairedSauces: (names: string) => `רטבים שהולכים איתו: ${names}`,
     suggestions: 'הולך טוב עם מה שבארוחה',
   },
-  // v2.11.0: שדרוגים למנה (DESIGN §5.12)
+  // v2.15.0: שדרוגים למנה (DESIGN §5.13)
   upgrades: {
     title: 'שדרוגים',
     hint: 'מה אפשר להוסיף למנה רק בחלק מהארוחות, למשל טורטיה לשיפודים. שדרוג שהוא פחמימה, ירק או חלבון ממלא את המקום שלו בארוחה.',
@@ -547,6 +570,7 @@ export const he = {
     role: 'תפקיד',
     roleHints: {
       editor: 'אפשר לצפות ולערוך תפריטים, מאכלים והגדרות.',
+      requester: 'אפשר לצפות בהכול ולבקש מאכלים לשבוע, בלי לערוך.',
       viewer: 'אפשר לצפות בהכול, בלי לערוך.',
     },
     invite: 'יצירת הזמנה',
@@ -643,6 +667,8 @@ export const he = {
     skipped: 'לא רלוונטית',
     error: 'לא הצלחנו לטעון את התפריט. נסו לרענן.',
     viewerNotice: 'יש לך הרשאת צפייה בלבד בלוח הזה.',
+    requesterNotice:
+      'בתפקיד מבקש אפשר לבקש מאכלים לשבוע, למטה ב"בקשות לשבוע". מי שעורך את הלוח יתחשב בהם בתפריט.',
     relative: (weeks: number) =>
       weeks === 0
         ? 'השבוע'
@@ -719,6 +745,45 @@ export const he = {
     save: 'שמירת ההמלצה',
     saving: 'שומר…',
     error: 'הפעולה נכשלה. נסו שוב.',
+    // v2.13.0: בקשות לשבוע (DESIGN §5.12)
+    requestsTitle: 'בקשות לשבוע',
+    requestsHint:
+      'מאכל מבוקש נכנס לארוחה מתאימה לפני ההגרלה. אפשר לדלג על בקשה בהמלצה הזו בלי למחוק אותה.',
+    useRequest: (food: string, by: string) => `${food} (${by})`,
+    requested: 'בקשה',
+    requestedBy: (by: string) => `בקשה של ${by}`,
+    unplacedTitle: 'בקשות שלא נכנסו',
+    unplaced: {
+      missing: 'המאכל כבר לא במאגר',
+      noMeal: 'אין ארוחה ריקה שמתאימה לו',
+      cook: 'המבשל לא יודע להכין אותו',
+    },
+  },
+  // v2.13.0: בקשות למאכלים לשבוע, במסך השבוע (DESIGN §5.12)
+  requests: {
+    title: 'בקשות לשבוע',
+    hint: 'מאכלים מהמאגר שביקשו לשבוע הזה. ההמלצה לשבוע וליום מכניסה אותם לתפריט.',
+    empty: 'אין בקשות לשבוע הזה.',
+    add: 'בקשת מאכל',
+    addTitle: 'בקשת מאכל לשבוע',
+    search: 'איזה מאכל?',
+    noResults: 'אין מאכל כזה במאגר.',
+    chosen: (name: string) => `נבחר: ${name}`,
+    change: 'החלפה',
+    day: 'באיזה יום?',
+    anyDay: 'מתי שנוח',
+    meal: 'לאיזו ארוחה?',
+    anyMeal: 'כל ארוחה',
+    save: 'בקשה',
+    saving: 'שומר…',
+    chooseFood: 'בחרו מאכל מהמאגר.',
+    error: 'הבקשה לא נשמרה. נסו שוב.',
+    removeError: 'הבקשה לא נמחקה. נסו שוב.',
+    remove: (name: string) => `מחיקת הבקשה: ${name}`,
+    by: (name: string) => `ביקש: ${name}`,
+    inMenu: (where: string) => `בתפריט: ${where}`,
+    missingFood: 'מאכל שכבר לא במאגר',
+    count: (n: number) => (n === 1 ? 'בקשה אחת' : `${n} בקשות`),
   },
   copy: {
     dayTitle: (day: string) => `העתקת ${day}`,

@@ -442,6 +442,34 @@ code {
   font-size: 0.9375rem;
 }
 
+.sign-in-buttons {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block: 1rem;
+}
+
+.sign-in-buttons > button {
+  min-inline-size: min(16rem, 100%);
+}
+
+.sign-in-link {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 1rem;
+  margin-block: 1rem;
+}
+
+.sign-in-link p {
+  margin: 0 0 0.5rem;
+}
+
+.verify-email > .link-button {
+  margin-block-start: 0.5rem;
+  text-decoration: underline;
+}
+
 .link-button {
   background: none;
   border: none;
@@ -1718,6 +1746,107 @@ button.meal-row:hover {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.25rem 0.75rem;
+}
+
+/* v2.13.0: בקשות לשבוע (DESIGN §5.12) */
+.week-requests {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.week-requests p {
+  margin: 0;
+}
+
+.week-requests-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.week-requests-header h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.request-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.request {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  padding-block: 0.375rem;
+  border-block-start: var(--border-width) solid var(--color-border);
+}
+
+.request:first-child {
+  border-block-start: none;
+}
+
+.request-food {
+  font-weight: 600;
+}
+
+.request-in-menu {
+  color: var(--color-link);
+}
+
+.request-when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-block-start: 0.75rem;
+}
+
+.request-when .field {
+  flex: 1 1 10rem;
+}
+
+.request-chosen {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.recommend-requests {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius, 0.5rem);
+}
+
+.recommend-requests p {
+  margin: 0;
+}
+
+.request-tag {
+  margin-inline-start: 0.25rem;
+  color: var(--color-link);
+  border-color: currentColor;
+}
+
+.recommend-unplaced h3 {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 1rem;
+}
+
+.recommend-unplaced ul {
+  margin: 0;
+  padding-inline-start: 1.25rem;
 }
 
 /* "ביטול" אחרי ניקוי יום או שבוע */
@@ -3280,6 +3409,19 @@ a.recipe-link {
     row-gap: 0.625rem;
   }
 
+  /* v2.10.0: כל מספר של ארוחות בלוח, 1 עד 5. כותרת היום ועוד שורה לכל ארוחה */
+  :root[data-layout='pop'] .days[data-meals='1'] > .day.card {
+    grid-row: span 2;
+  }
+
+  :root[data-layout='pop'] .days[data-meals='2'] > .day.card {
+    grid-row: span 3;
+  }
+
+  :root[data-layout='pop'] .days[data-meals='4'] > .day.card {
+    grid-row: span 5;
+  }
+
   :root[data-layout='pop'] .days[data-meals='5'] > .day.card {
     grid-row: span 6;
   }
@@ -3289,6 +3431,18 @@ a.recipe-link {
     grid-row: span 3;
     grid-template-rows: subgrid;
     row-gap: 0.625rem;
+  }
+
+  :root[data-layout='pop'] .days[data-meals='1'] > .day.card > .meals {
+    grid-row: span 1;
+  }
+
+  :root[data-layout='pop'] .days[data-meals='2'] > .day.card > .meals {
+    grid-row: span 2;
+  }
+
+  :root[data-layout='pop'] .days[data-meals='4'] > .day.card > .meals {
+    grid-row: span 4;
   }
 
   :root[data-layout='pop'] .days[data-meals='5'] > .day.card > .meals {
@@ -4321,6 +4475,15 @@ kbd {
   .print-table {
     --print-lines: 8;
     --print-line: 1.35em;
+  }
+
+  /* v2.10.0: עם פחות ארוחות בלוח יש יותר מקום לכל אחת */
+  .print-table[data-meals='1'] {
+    --print-lines: 16;
+  }
+
+  .print-table[data-meals='2'] {
+    --print-lines: 12;
   }
 
   .print-table[data-meals='4'],

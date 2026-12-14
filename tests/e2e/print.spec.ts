@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test'
-import { GUY, goTo, planToday, resetEmulators, signInToWeek, todayMeal } from './helpers'
+import {
+  GUY,
+  goTo,
+  planToday,
+  resetEmulators,
+  signInToWeek,
+  todayMeal,
+  ALL_MEALS,
+  chooseShownMeals,
+} from './helpers'
 
 // v2.9.0: הדפסת התפריט השבועי (DESIGN §8.2)
 
@@ -101,7 +110,7 @@ test(
     const board = page.locator('.settings-card', {
       has: page.getByRole('heading', { name: 'הגדרות הלוח' }),
     })
-    await board.getByLabel('ארוחות ביניים').check()
+    await chooseShownMeals(board, ALL_MEALS)
     await board.getByRole('button', { name: 'שמירה' }).click()
     await expect(board.getByText('נשמר')).toBeVisible()
     await goTo(page, '#/')

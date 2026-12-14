@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { GUY, goTo, resetEmulators, signInToWeek } from './helpers'
 
-// v2.11.0: שדרוגים למנה. שיפודי פרגית עם טורטיה בערב הראשון, ולמחרת השאריות בלי
+// v2.15.0: שדרוגים למנה. שיפודי פרגית עם טורטיה בערב הראשון, ולמחרת השאריות בלי
 
 test.beforeEach(resetEmulators)
 
@@ -42,7 +42,7 @@ async function createSkewers(page: Page) {
 
 test(
   'a dish comes with its upgrade one evening, and the leftovers come without it the next',
-  { tag: '@v2.11.0' },
+  { tag: '@v2.15.0' },
   async ({ page }) => {
     await signInToWeek(page, GUY.email, GUY.name)
     await createSkewers(page)
@@ -74,7 +74,7 @@ test(
 
 test(
   'the food editor of an upgrade lists the dishes it upgrades',
-  { tag: '@v2.11.0' },
+  { tag: '@v2.15.0' },
   async ({ page }) => {
     await signInToWeek(page, GUY.email, GUY.name)
     await createSkewers(page)

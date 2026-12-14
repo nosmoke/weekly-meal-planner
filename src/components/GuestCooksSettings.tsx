@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { cookName, cookOptions } from '../cooks/cooks'
 import { addGuestCook, deleteGuestCook, linkGuestCook, renameGuestCook } from '../data/guestCooks'
-import { LIMITS, type PlannerWithId, type Role } from '../data/types'
+import { canEditRole, LIMITS, type PlannerWithId, type Role } from '../data/types'
 import { he } from '../i18n/he'
 import { SettingsCard } from './SettingsCard'
 
@@ -13,7 +13,7 @@ type Props = {
 
 /** v2.5.0: מבשלים בלי חשבון, וחיבור שלהם לחשבון של חבר בלוח (DESIGN §5.8). */
 export function GuestCooksSettings({ uid, planner, role }: Props) {
-  const readOnly = role === 'viewer'
+  const readOnly = !canEditRole(role)
   const guests = Object.entries(planner.settings.guestCooks ?? {})
     .map(([id, g]) => ({ id, ...g, name: cookName(planner, id) }))
     .sort((a, b) => a.name.localeCompare(b.name, 'he'))

@@ -1,39 +1,85 @@
 import { useState } from 'react'
 import { authErrorCode, authErrorMessage } from '../auth/authErrors'
+import type { AuthProviderKind, PendingLink } from '../auth/useAuth'
 import { he } from '../i18n/he'
 
 type Props = {
-  onSignIn: () => Promise<void>
+  onSignIn: (kind: AuthProviderKind) => Promise<void>
+  /** v2.12.0: המייל כבר שייך לחשבון של הספק השני, וצריך להיכנס איתו כדי לחבר */
+  pendingLink?: PendingLink
+  onCancelLink?: () => void
+  /** v2.14.0: שגיאה בכניסה בהעברת עמוד, שהגיעה אחרי החזרה מהספק */
+  redirectError?: unknown
 }
 
 type Failure = { message: string; code?: string }
 
-export function SignInScreen({ onSignIn }: Props) {
-  const [busy, setBusy] = useState(false)
-  const [failure, setFailure] = useState<Failure>()
+const OTHER: Record<AuthProviderKind, AuthProviderKind> = {
+  google: 'microsoft',
+  microsoft: 'google',
+}
 
-  const handleClick = async () => {
-    setBusy(true)
+export function SignInScreen({ onSignIn, pendingLink, onCancelLink, redirectError }: Props) {
+  const [busy, setBusy] = useState<AuthProviderKind>()
+  const [clickFailure, setFailure] = useState<Failure>()
+  const redirectCode = redirectError ? authErrorCode(redirectError) : undefined
+  const failure =
+    clickFailure ??
+    (redirectError ? { message: authErrorMessage(redirectCode), code: redirectCode } : undefined)
+
+  const handleClick = async (kind: AuthProviderKind) => {
+    setBusy(kind)
     setFailure(undefined)
     try {
-      await onSignIn()
+      await onSignIn(kind)
     } catch (error) {
       console.error(error)
       const code = authErrorCode(error)
       setFailure({ message: authErrorMessage(code), code })
     } finally {
-      setBusy(false)
+      setBusy(undefined)
     }
   }
+
+  const existing = pendingLink && OTHER[pendingLink.from]
+  const buttons: { kind: AuthProviderKind; label: string }[] = [
+    { kind: 'google', label: he.signIn.button },
+    { kind: 'microsoft', label: he.signIn.microsoftButton },
+  ]
 
   return (
     <section className="card sign-in">
       <h2>{he.signIn.title}</h2>
       <p>{he.signIn.subtitle}</p>
       <p className="sign-in-about">{he.signIn.about}</p>
-      <button type="button" className="button-primary" onClick={handleClick} disabled={busy}>
-        {busy ? he.signIn.inProgress : he.signIn.button}
-      </button>
+      {pendingLink && existing && (
+        <div className="sign-in-link" role="status">
+          <p>
+            {he.signIn.linkNeeded(
+              he.signIn.providerName[existing],
+              he.signIn.providerName[pendingLink.from],
+            )}
+          </p>
+          <button type="button" className="link-button" onClick={onCancelLink}>
+            {he.signIn.cancelLink}
+          </button>
+        </div>
+      )}
+      <div className="sign-in-buttons">
+        {buttons
+          .filter((b) => !existing || b.kind === existing)
+          .map((b) => (
+            <button
+              key={b.kind}
+              type="button"
+              className="button-primary"
+              onClick={() => handleClick(b.kind)}
+              disabled={busy !== undefined}
+            >
+              {busy === b.kind ? he.signIn.inProgress : b.label}
+            </button>
+          ))}
+      </div>
       {failure && (
         <div className="error" role="alert">
           <p>{failure.message}</p>

@@ -100,7 +100,7 @@ export async function createPlanner(page: Page, name: string, withSeed: boolean)
 export async function invite(
   page: Page,
   email: string,
-  role: 'עורך' | 'צופה' = 'עורך',
+  role: 'עורך' | 'מבקש' | 'צופה' = 'עורך',
 ): Promise<string> {
   await goTo(page, '#/settings')
   const card = page.locator('section.sharing')
@@ -173,4 +173,20 @@ export async function expectPlanners(page: Page, names: string[]): Promise<void>
   await expect(items).toHaveText(names)
   await page.keyboard.press('Escape')
   await expect(page.locator('.planner-menu [role="menu"]')).toHaveCount(0)
+}
+
+/** v2.10.0: כל חמש הארוחות, לפי הסדר ביום */
+export const ALL_MEALS = ['בוקר', 'ביניים של בוקר', 'צהריים', 'ביניים של אחה״צ', 'ערב']
+
+/** v2.10.0: בוחר בדיוק את הארוחות האלה ב"הארוחות בלוח" (בקובייה של הגדרות הלוח) */
+export async function chooseShownMeals(board: Locator, meals: string[]): Promise<void> {
+  const group = board.getByRole('group', { name: 'הארוחות בלוח' })
+  // התיבות מוסתרות בתוך הבבים, ולכן לוחצים על הבב עצמו
+  for (const meal of ALL_MEALS) {
+    const box = group.getByRole('checkbox', { name: meal, exact: true })
+    if ((await box.isChecked()) !== meals.includes(meal)) {
+      await group.getByText(meal, { exact: true }).click()
+    }
+    await expect(box).toBeChecked({ checked: meals.includes(meal) })
+  }
 }

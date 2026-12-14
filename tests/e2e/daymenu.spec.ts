@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test'
-import { dayMenuItem, GUY, goTo, planToday, resetEmulators, signInToWeek } from './helpers'
+import {
+  dayMenuItem,
+  GUY,
+  goTo,
+  planToday,
+  resetEmulators,
+  signInToWeek,
+  ALL_MEALS,
+  chooseShownMeals,
+} from './helpers'
 
 // v2.6.0: תפריט ליום, מראה בהגדרות, התנתקות בסרגל ושם קצר לביניים של אחה״צ
 
@@ -79,7 +88,7 @@ test('the afternoon snack has a short name', { tag: '@v2.6.0' }, async ({ page }
   const board = page.locator('.settings-card', {
     has: page.getByRole('heading', { name: 'הגדרות הלוח' }),
   })
-  await board.getByLabel('ארוחות ביניים').check()
+  await chooseShownMeals(board, ALL_MEALS)
   await board.getByRole('button', { name: 'שמירה' }).click()
   await expect(board.getByText('נשמר')).toBeVisible()
   await goTo(page, '#/')

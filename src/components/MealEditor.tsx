@@ -140,7 +140,7 @@ export function MealEditor({
   )
   const foodById = useMemo(() => new Map(foods.map((f) => [f.id, f])), [foods])
   // v2.8.0: רטבים למאכלים שבארוחה, ומאכלים לרוטב שבה (DESIGN §5.11). שאריות מוצעות למעלה
-  // v2.11.0: שדרוגים למנות שבארוחה, גם כשהן שאריות (DESIGN §5.12)
+  // v2.15.0: שדרוגים למנות שבארוחה, גם כשהן שאריות (DESIGN §5.13)
   const upgrades = useMemo(() => {
     const offered = new Set(leftovers.map((l) => l.foodId))
     return upgradeSuggestions(items, allFoods)

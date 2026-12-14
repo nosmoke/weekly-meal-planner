@@ -4,7 +4,6 @@ import { addFood, patchFood, saveFood, type EditableFood, type FoodWithId } from
 import {
   CATEGORIES,
   MEAL_TYPES,
-  SNACK_MEAL_TYPES,
   type Category,
   type MealType,
   type RecipeSource,
@@ -26,7 +25,8 @@ type Props = {
   /** undefined = מאכל חדש */
   food?: FoodWithId
   allFoods: FoodWithId[]
-  snacksEnabled: boolean
+  /** v2.10.0: הארוחות שמוצגות בלוח */
+  shownMeals: MealType[]
   /** v1.10.0: חברי הלוח, לבחירת מי יודע להכין */
   cooks?: CookOption[]
   onClose: () => void
@@ -53,7 +53,7 @@ export function FoodEditor({
   uid,
   food,
   allFoods,
-  snacksEnabled,
+  shownMeals,
   cooks = [],
   onClose,
 }: Props) {
@@ -80,7 +80,7 @@ export function FoodEditor({
   const [keepText, setKeepText] = useState(str(food?.keepsDays))
   const [pairs, setPairs] = useState<string[]>(food?.pairsWith ?? [])
   const [pairSearch, setPairSearch] = useState('')
-  // v2.11.0: שדרוגים למנה (DESIGN §5.12)
+  // v2.15.0: שדרוגים למנה (DESIGN §5.13)
   const [upgrades, setUpgrades] = useState<string[]>(food?.upgrades ?? [])
   const [upgradeSearch, setUpgradeSearch] = useState('')
   const sauce = categories.includes('sauce')
@@ -144,10 +144,8 @@ export function FoodEditor({
     !errors.advance &&
     !errors.recipeUrl
 
-  // ארוחות ביניים מוצגות רק כשהן מופעלות, אבל ערכים קיימים נשמרים
-  const mealOptions = MEAL_TYPES.filter(
-    (m) => snacksEnabled || !SNACK_MEAL_TYPES.includes(m) || mealTypes.includes(m),
-  )
+  // מוצגות רק הארוחות שבלוח, אבל ערכים קיימים נשמרים
+  const mealOptions = MEAL_TYPES.filter((m) => shownMeals.includes(m) || mealTypes.includes(m))
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true)
@@ -534,7 +532,7 @@ type PickerLabels = {
 
 /**
  * רשימת מאכלים מהמאגר: הנבחרים כצ'יפים להסרה, וחיפוש להוספה. v2.8.0: ברוטב, עם מה הוא
- * הולך (DESIGN §5.11). v2.11.0: במנה, השדרוגים שלה (DESIGN §5.12)
+ * הולך (DESIGN §5.11). v2.15.0: במנה, השדרוגים שלה (DESIGN §5.13)
  */
 function FoodsPicker({
   self,
@@ -642,7 +640,7 @@ const UPGRADE_LABELS: PickerLabels = {
   remove: he.upgrades.remove,
 }
 
-/** v2.11.0: במאכל שהוא שדרוג: של אילו מנות (נקבע במנה) */
+/** v2.15.0: במאכל שהוא שדרוג: של אילו מנות (נקבע במנה) */
 function UpgradeOf({ food, allFoods }: { food: FoodWithId; allFoods: FoodWithId[] }) {
   const bases = allFoods.filter((f) => !f.archived && f.upgrades?.includes(food.id))
   if (bases.length === 0) return null

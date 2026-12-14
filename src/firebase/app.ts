@@ -3,8 +3,14 @@ import {
   connectAuthEmulator,
   getAuth,
   GoogleAuthProvider,
+  OAuthProvider,
   signInWithCredential,
+  getRedirectResult,
+  signInWithPopup,
+  signInWithRedirect,
   type Auth,
+  type AuthProvider,
+  type UserCredential,
 } from 'firebase/auth'
 import {
   connectFirestoreEmulator,
@@ -64,18 +70,91 @@ export function getDb(): Firestore {
   return db
 }
 
+type EmulatorAccount = { email: string; name: string; verified: boolean }
+type ProviderKind = 'google' | 'microsoft'
+
+function emulatorCredential(provider: ProviderKind, account: EmulatorAccount) {
+  const idToken = JSON.stringify({
+    sub: provider === 'google' ? account.email : `${provider}:${account.email}`,
+    email: account.email,
+    email_verified: account.verified,
+    name: account.name,
+  })
+  return provider === 'microsoft'
+    ? new OAuthProvider('microsoft.com').credential({ idToken })
+    : GoogleAuthProvider.credential(idToken)
+}
+
+/** החשבון שה"חלון" הבא של כל ספק יחזיר בבדיקות (רק מול האמולטור) */
+const emulatorPopupAccounts: Partial<Record<ProviderKind, EmulatorAccount>> = {}
+const EMULATOR_REDIRECT_KEY = 'emulatorRedirect'
+/** בבדיקות: החלון הקופץ "נחסם", כמו בדפדפן שחוסם חלונות */
+let emulatorPopupsBlocked = false
+
+export type SignInMode = 'popup' | 'redirect'
+
 /**
- * פיתוח מקומי בלבד: התחברות לאמולטור בלי חלון של Google, לבדיקות מקצה לקצה.
+ * כניסה עם הספק, בחלון קופץ או בהעברת עמוד (v2.14.0). בהעברת עמוד הפונקציה לא חוזרת:
+ * הדף עובר לספק, והתוצאה מגיעה ב-pendingRedirectResult אחרי החזרה.
+ * מול האמולטור, אם בדיקה קבעה חשבון לספק, נכנסים איתו בלי הספק (החלון של האמולטור טוען
+ * סקריפט מ-Google, שלא תמיד זמין בסביבת הבדיקות). בהעברת עמוד הדף נטען מחדש, כמו בחזרה מהספק.
+ */
+export async function providerSignIn(
+  auth: Auth,
+  provider: AuthProvider,
+  kind: ProviderKind,
+  mode: SignInMode,
+): Promise<UserCredential | undefined> {
+  const account = useEmulators ? emulatorPopupAccounts[kind] : undefined
+  if (account && mode === 'redirect') {
+    sessionStorage.setItem(EMULATOR_REDIRECT_KEY, JSON.stringify({ kind, account }))
+    window.location.reload()
+    return new Promise<never>(() => {})
+  }
+  if (account && emulatorPopupsBlocked) {
+    throw Object.assign(new Error('popup blocked'), { code: 'auth/popup-blocked' })
+  }
+  if (account) return signInWithCredential(auth, emulatorCredential(kind, account))
+  if (mode === 'redirect') {
+    await signInWithRedirect(auth, provider)
+    return new Promise<never>(() => {})
+  }
+  return signInWithPopup(auth, provider)
+}
+
+/** התוצאה של כניסה בהעברת עמוד, אחרי החזרה מהספק. null אם לא הייתה כזו. */
+export async function pendingRedirectResult(auth: Auth): Promise<UserCredential | null> {
+  const saved = useEmulators ? sessionStorage.getItem(EMULATOR_REDIRECT_KEY) : null
+  if (saved) {
+    sessionStorage.removeItem(EMULATOR_REDIRECT_KEY)
+    const { kind, account } = JSON.parse(saved) as { kind: ProviderKind; account: EmulatorAccount }
+    return signInWithCredential(auth, emulatorCredential(kind, account))
+  }
+  return getRedirectResult(auth)
+}
+
+/**
+ * פיתוח מקומי בלבד: התחברות לאמולטור בלי חלון של Google או Microsoft, לבדיקות מקצה לקצה.
  * לא קיים בבנייה לייצור (useEmulators תמיד false שם).
  */
 function exposeEmulatorSignIn(auth: Auth) {
   Object.assign(window, {
-    __emulatorSignIn: (email: string, displayName = email) =>
-      signInWithCredential(
-        auth,
-        GoogleAuthProvider.credential(
-          JSON.stringify({ sub: email, email, email_verified: true, name: displayName }),
-        ),
-      ),
+    __emulatorSignIn: (
+      email: string,
+      name = email,
+      provider: ProviderKind = 'google',
+      verified = provider === 'google',
+    ) => signInWithCredential(auth, emulatorCredential(provider, { email, name, verified })),
+    __emulatorPopupAccount: (
+      provider: ProviderKind,
+      email: string,
+      name = email,
+      verified = provider === 'google',
+    ) => {
+      emulatorPopupAccounts[provider] = { email, name, verified }
+    },
+    __emulatorBlockPopups: () => {
+      emulatorPopupsBlocked = true
+    },
   })
 }

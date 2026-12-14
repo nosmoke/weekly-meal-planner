@@ -6,6 +6,7 @@ import {
   LIMITS,
   MEAL_TYPES,
   type Day,
+  type FoodRequestWithId,
   type MealEntry,
   type MealItem,
   type PlannerSettings,
@@ -28,6 +29,13 @@ import { leftoversFor } from '../week/leftovers'
 import { quickLimit } from '../prep/prep'
 import { cookFor, type CookOption } from '../cooks/cooks'
 import { neededCategories } from '../search/foodSearch'
+import {
+  fulfilledAt,
+  placeRequests,
+  requestedFoodIds,
+  type RequestPlacement,
+} from '../requests/requests'
+import { requestWhen } from '../requests/labels'
 
 type Props = {
   plannerId: string
@@ -43,10 +51,15 @@ type Props = {
   settings: PlannerSettings
   /** v1.10.0: חברי הלוח, לשם המבשל */
   cooks?: CookOption[]
+  /** v2.13.0: הבקשות של השבוע, והתפריט של כל השבוע כדי לדעת מה כבר בו (DESIGN §5.12) */
+  requests?: FoodRequestWithId[]
+  weekDays?: Record<ISODate, Day | undefined>
+  weekDates?: ISODate[]
+  requesterName?: (id: string) => string
   onClose: () => void
 }
 
-type Draft = { key: string; plan: Map<string, MealItem[]> }
+type Draft = { key: string; plan: Map<string, MealItem[]>; placement: RequestPlacement }
 
 /** מספר הסועדים בכל ארוחה, כטקסט מהשדה. "0" או ריק: הארוחה לא רלוונטית */
 type DinersPlan = Record<string, string>
@@ -71,6 +84,10 @@ export function RecommendDialog({
   days,
   settings,
   cooks = [],
+  requests = [],
+  weekDays = {},
+  weekDates = dates,
+  requesterName = () => '?',
   onClose,
 }: Props) {
   const [usage, setUsage] = useState<Usage>()
@@ -91,9 +108,30 @@ export function RecommendDialog({
   const active = targets.filter((t) => (dinersOf(t) ?? 0) > 0)
   const skipped = targets.filter((t) => dinersOf(t) === 0)
 
-  const roll = (history: Usage) =>
+  // v2.13.0: בקשות שעוד לא בתפריט. בהמלצה ליום: רק מה שלא ביקשו ליום אחר
+  const foodName = (id: string) => foods.find((f) => f.id === id)?.name ?? '?'
+  const openRequests = requests.filter(
+    (r) =>
+      !fulfilledAt(r, weekDays, weekDates) &&
+      (kind === 'week' || !r.date || dates.includes(r.date)),
+  )
+  const [skippedRequests, setSkippedRequests] = useState<ReadonlySet<string>>(new Set())
+  const usedRequests = openRequests.filter((r) => !skippedRequests.has(r.id))
+  const toggleRequest = (id: string) =>
+    setSkippedRequests((prev) => {
+      const next = new Set(prev)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+
+  const roll = (history: Usage) => {
+    const placement = placeRequests(active, usedRequests, foods, {
+      cookFor: cookOf,
+      rng: Math.random,
+    })
     setDraft({
       key: targetsKey,
+      placement,
       plan: recommendMany(active, {
         foods,
         usage: history,
@@ -109,8 +147,10 @@ export function RecommendDialog({
             settings,
           ),
         cookFor: cookOf,
+        requestedFor: (t) => requestedFoodIds(placement, t),
       }),
     })
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -128,6 +168,9 @@ export function RecommendDialog({
   }, [plannerId, targetsKey]) // oxlint-disable-line react-hooks/exhaustive-deps
 
   const plan = step === 'draft' && draft?.key === targetsKey ? draft.plan : undefined
+  const placement = plan ? draft?.placement : undefined
+  // בהמלצה ליום, בקשה בלי יום שלא נכנסה תחכה ליום אחר, ולא מוצגת כבעיה
+  const unplaced = (placement?.unplaced ?? []).filter((u) => kind === 'week' || u.request.date)
   const filled = active.filter((t) => (plan?.get(targetKey(t))?.length ?? 0) > 0)
 
   const next = () => {
@@ -310,6 +353,28 @@ export function RecommendDialog({
           {!dinersValid && (
             <p className="error small">{he.recommend.invalidDiners(LIMITS.dinersMax)}</p>
           )}
+          {openRequests.length > 0 && (
+            <fieldset className="recommend-requests">
+              <legend>{he.recommend.requestsTitle}</legend>
+              <p className="muted small">{he.recommend.requestsHint}</p>
+              {openRequests.map((r) => {
+                const when = requestWhen(r)
+                return (
+                  <label key={r.id} className="checkbox">
+                    <input
+                      type="checkbox"
+                      checked={!skippedRequests.has(r.id)}
+                      onChange={() => toggleRequest(r.id)}
+                    />
+                    <span>
+                      {he.recommend.useRequest(foodName(r.foodId), requesterName(r.requestedBy))}
+                      {when && <span className="tag">{when}</span>}
+                    </span>
+                  </label>
+                )
+              })}
+            </fieldset>
+          )}
         </>
       ) : !plan ? (
         status === 'error' ? null : (
@@ -342,11 +407,41 @@ export function RecommendDialog({
                               <span className="muted">{he.week.skipped}</span>
                             ) : items.length > 0 ? (
                               <>
-                                {items
-                                  .map((i) =>
-                                    i.leftoverFrom ? `${i.name} (${he.week.leftover})` : i.name,
+                                {items.map((i, index) => {
+                                  const by = (placement?.placed.get(targetKey(t)) ?? []).filter(
+                                    (r) => r.foodId === i.foodId && !i.leftoverFrom,
                                   )
-                                  .join(' · ')}
+                                  return (
+                                    <span key={index}>
+                                      {index > 0 && ' · '}
+                                      {i.leftoverFrom ? `${i.name} (${he.week.leftover})` : i.name}
+                                      {by.length > 0 && (
+                                        <span
+                                          className="tag request-tag"
+                                          title={by
+                                            .map((r) =>
+                                              he.recommend.requestedBy(
+                                                requesterName(r.requestedBy),
+                                              ),
+                                            )
+                                            .join(', ')}
+                                        >
+                                          {he.recommend.requested}
+                                          <span className="visually-hidden">
+                                            {' '}
+                                            {by
+                                              .map((r) =>
+                                                he.recommend.requestedBy(
+                                                  requesterName(r.requestedBy),
+                                                ),
+                                              )
+                                              .join(', ')}
+                                          </span>
+                                        </span>
+                                      )}
+                                    </span>
+                                  )
+                                })}
                                 {n !== dinersFor(settings, t.mealType) && (
                                   <span className="tag">{he.week.dinersBadge(n)}</span>
                                 )}
@@ -367,6 +462,20 @@ export function RecommendDialog({
               </li>
             ))}
           </ul>
+          {unplaced.length > 0 && (
+            <div className="recommend-unplaced">
+              <h3>{he.recommend.unplacedTitle}</h3>
+              <ul>
+                {unplaced.map(({ request, reason }) => (
+                  <li key={request.id}>
+                    {foodName(request.foodId)}
+                    {requestWhen(request) && <span className="tag">{requestWhen(request)}</span>}
+                    <span className="muted small"> · {he.recommend.unplaced[reason]}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </>
       )}
       {status === 'error' && (

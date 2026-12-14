@@ -9,7 +9,7 @@ import {
 } from '../recommend/recommend'
 import { arrangeMeal, freshUpgradeIds, isUpgradeOf, upgradeSuggestions } from './upgrades'
 
-// v2.11.0: שדרוגים למנה (DESIGN §5.12)
+// v2.15.0: שדרוגים למנה (DESIGN §5.13)
 
 function food(id: string, extra: Partial<Food> = {}): FoodWithId {
   return {

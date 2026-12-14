@@ -5,7 +5,21 @@
 import type { Timestamp } from 'firebase/firestore'
 import type { StoredThemePreference } from '../theme/theme'
 
-export type Role = 'owner' | 'editor' | 'viewer'
+/** v2.13.0: 'requester' (מבקש): רואה הכול, ויכול רק לבקש מאכלים לשבוע (DESIGN §6) */
+export type Role = 'owner' | 'editor' | 'requester' | 'viewer'
+
+/** תפקיד שאפשר להזמין אליו או לשנות אליו חבר */
+export type MemberRole = Exclude<Role, 'owner'>
+
+/** מי עורך תפריטים, מאכלים והגדרות */
+export function canEditRole(role: Role): boolean {
+  return role === 'owner' || role === 'editor'
+}
+
+/** v2.13.0: מי יכול לבקש מאכלים לשבוע */
+export function canRequestRole(role: Role): boolean {
+  return role !== 'viewer'
+}
 
 export const CATEGORIES = [
   'protein',
@@ -42,7 +56,10 @@ export type MealTemplates = Partial<Record<MealType, MealSlot[]>>
 
 export type PlannerSettings = {
   weekStartDay: WeekDay
+  /** עד v2.9: ארוחות ביניים כן או לא. מ-v2.10 נשמר לפי `shownMeals`, בשביל גרסאות ישנות */
   snacksEnabled: boolean
+  /** v2.10.0: אילו ארוחות מוצגות בלוח, 1 עד 5, לפי הסדר ביום. חסר = לפי `snacksEnabled` (DESIGN §4.2) */
+  shownMeals?: MealType[]
   /** v2.4.0: לא בשימוש. נשאר בכללים רק בשביל לוחות שכבר שמרו אותו */
   kosherSeparation?: boolean
   /** v1.4.0: לא מוצג יותר בהגדרות. נשאר רק לגיבוי ללוחות ישנים שאין להם mealDiners */
@@ -68,6 +85,20 @@ export type GuestCook = { name: string; uid?: string }
 /** כמה סועדים בדרך כלל בארוחה הזו */
 export function dinersFor(settings: PlannerSettings, mealType: MealType): number {
   return settings.mealDiners?.[mealType] ?? settings.defaultDiners
+}
+
+/**
+ * הארוחות שמוצגות בלוח, לפי הסדר ביום. v2.10.0: כל צירוף של 1 עד 5 ארוחות
+ * (`shownMeals`). לוח שעוד לא שמר בחירה: בוקר, צהריים וערב, ועם ארוחות ביניים כל החמש.
+ */
+export function visibleMealTypes(
+  settings: Pick<PlannerSettings, 'snacksEnabled' | 'shownMeals'>,
+): MealType[] {
+  const chosen = settings.shownMeals
+  if (chosen && chosen.some((m) => MEAL_TYPES.includes(m))) {
+    return MEAL_TYPES.filter((m) => chosen.includes(m))
+  }
+  return MEAL_TYPES.filter((m) => settings.snacksEnabled || !SNACK_MEAL_TYPES.includes(m))
 }
 
 /** users/{uid} */
@@ -109,7 +140,7 @@ export type PlannerWithId = Planner & { id: string }
 export type Invite = {
   plannerName: string
   email: string
-  role: 'editor' | 'viewer'
+  role: MemberRole
   invitedBy: string
   invitedByName: string
   status: 'pending' | 'accepted'
@@ -146,8 +177,8 @@ export type Food = {
   /** v2.8.0: ברוטב: המאכלים שהוא הולך איתם (מזהים, עד 30) (DESIGN §5.11) */
   pairsWith?: string[]
   /**
-   * v2.11.0: שדרוגים: מאכלים שאפשר להוסיף למנה בחלק מהארוחות שלה, למשל טורטיה לשיפודים
-   * (מזהים, עד 30) (DESIGN §5.12)
+   * v2.15.0: שדרוגים: מאכלים שאפשר להוסיף למנה בחלק מהארוחות שלה, למשל טורטיה לשיפודים
+   * (מזהים, עד 30) (DESIGN §5.13)
    */
   upgrades?: string[]
   /** v1.7.0: זמני הכנה ותנור (DESIGN §5.5) */
@@ -201,6 +232,24 @@ export type Day = {
   updatedAt: Timestamp
   updatedBy: string
 }
+
+/**
+ * v2.13.0: planners/{plannerId}/requests/{requestId}: בקשה למאכל מהמאגר לשבוע (DESIGN §4.9).
+ * נפרדת מההמלצה: אחד מבקש, ומי שבונה את התפריט רואה את הבקשות ומתחשב בהן.
+ */
+export type FoodRequest = {
+  foodId: string
+  /** תחילת השבוע (לפי weekStartDay) כשנוצרה הבקשה. לשאילתה לפי שבוע */
+  week: string
+  /** יום רצוי בתוך השבוע. חסר: מתי שנוח */
+  date?: string
+  /** ארוחה רצויה. חסר: כל ארוחה שהמאכל מתאים לה */
+  mealType?: MealType
+  requestedBy: string
+  createdAt: Timestamp
+}
+
+export type FoodRequestWithId = FoodRequest & { id: string }
 
 export const DEFAULT_SETTINGS: PlannerSettings = {
   weekStartDay: 0,

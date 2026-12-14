@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { onShortcut, takePending } from '../shortcuts/shortcuts'
 import { patchFood, seedFoods, subscribeFoods, type FoodWithId } from '../data/foods'
-import { CATEGORIES, SNACK_MEAL_TYPES, type PlannerWithId, type Role } from '../data/types'
+import {
+  canEditRole,
+  CATEGORIES,
+  visibleMealTypes,
+  type PlannerWithId,
+  type Role,
+} from '../data/types'
 import { toExportFile } from '../foods/exchange'
 import { EMPTY_FILTER, filterFoods, type FoodFilter } from '../foods/filter'
 import { he } from '../i18n/he'
@@ -54,8 +60,8 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
     [],
   )
 
-  const canEdit = role !== 'viewer'
-  const snacksEnabled = planner.settings.snacksEnabled
+  const canEdit = canEditRole(role)
+  const shownMeals = visibleMealTypes(planner.settings)
   const [foods, setFoods] = useState<FoodWithId[]>()
   const [error, setError] = useState(false)
   const [filter, setFilter] = useState<FoodFilter>(EMPTY_FILTER)
@@ -161,7 +167,11 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
         </div>
       </div>
 
-      {!canEdit && <p className="notice-inline">{he.foods.viewerNotice}</p>}
+      {!canEdit && (
+        <p className="notice-inline">
+          {role === 'requester' ? he.foods.requesterNotice : he.foods.viewerNotice}
+        </p>
+      )}
       {error && (
         <p className="error" role="alert">
           {he.foods.error}
@@ -289,7 +299,7 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
                       ) : null}
                       <span className="muted small">
                         {food.mealTypes
-                          .filter((m) => snacksEnabled || !SNACK_MEAL_TYPES.includes(m))
+                          .filter((m) => shownMeals.includes(m))
                           .map((m) => he.mealTypes[m])
                           .join(' · ')}
                       </span>
@@ -317,7 +327,7 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
           uid={uid}
           food={editing.kind === 'edit' ? editing.food : undefined}
           allFoods={foods}
-          snacksEnabled={planner.settings.snacksEnabled}
+          shownMeals={shownMeals}
           cooks={cooks}
           onClose={() => setEditing(undefined)}
         />
@@ -328,7 +338,7 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
           plannerId={planner.id}
           uid={uid}
           existing={foods}
-          snacksEnabled={planner.settings.snacksEnabled}
+          shownMeals={shownMeals}
           fromShortcut={fromShortcut}
           onClose={() => {
             setImporting(undefined)
