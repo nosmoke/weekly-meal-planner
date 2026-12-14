@@ -226,7 +226,7 @@ export function recommendMany(
     maxMinutesFor?: (target: PlanTarget) => number | undefined
     /** v1.10.0: מי מבשל בכל ארוחה */
     cookFor?: (target: PlanTarget) => string | undefined
-    /** v2.11.0: מאכלים מבוקשים לכל ארוחה (placeRequests). נכנסים כמו פריטים נעולים */
+    /** v2.13.0: מאכלים מבוקשים לכל ארוחה (placeRequests). נכנסים כמו פריטים נעולים */
     requestedFor?: (target: PlanTarget) => string[]
   },
 ): Map<string, MealItem[]> {
@@ -254,7 +254,7 @@ export function recommendMany(
       .map((l) => ({ ...l, servings: l.servings - (used.get(usedKey(l.foodId, l.from)) ?? 0) }))
       .filter((l) => l.servings > 0)
     const diners = base.dinersFor?.({ date, mealType }) ?? base.diners ?? 0
-    // v2.11.0: מאכל מבוקש נכנס לפני ההגרלה, ומכסה משבצת שמתאימה לו (DESIGN §5.12)
+    // v2.13.0: מאכל מבוקש נכנס לפני ההגרלה, ומכסה משבצת שמתאימה לו (DESIGN §5.12)
     const requested = (base.requestedFor?.({ date, mealType }) ?? []).flatMap((id) => {
       const food = byId.get(id)
       return food

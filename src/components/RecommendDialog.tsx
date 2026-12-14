@@ -51,7 +51,7 @@ type Props = {
   settings: PlannerSettings
   /** v1.10.0: חברי הלוח, לשם המבשל */
   cooks?: CookOption[]
-  /** v2.11.0: הבקשות של השבוע, והתפריט של כל השבוע כדי לדעת מה כבר בו (DESIGN §5.12) */
+  /** v2.13.0: הבקשות של השבוע, והתפריט של כל השבוע כדי לדעת מה כבר בו (DESIGN §5.12) */
   requests?: FoodRequestWithId[]
   weekDays?: Record<ISODate, Day | undefined>
   weekDates?: ISODate[]
@@ -108,7 +108,7 @@ export function RecommendDialog({
   const active = targets.filter((t) => (dinersOf(t) ?? 0) > 0)
   const skipped = targets.filter((t) => dinersOf(t) === 0)
 
-  // v2.11.0: בקשות שעוד לא בתפריט. בהמלצה ליום: רק מה שלא ביקשו ליום אחר
+  // v2.13.0: בקשות שעוד לא בתפריט. בהמלצה ליום: רק מה שלא ביקשו ליום אחר
   const foodName = (id: string) => foods.find((f) => f.id === id)?.name ?? '?'
   const openRequests = requests.filter(
     (r) =>

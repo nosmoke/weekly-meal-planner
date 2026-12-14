@@ -6,7 +6,7 @@ import { targetKey, type PlanTarget, type Rng } from '../recommend/recommend'
 import { addDays, type ISODate } from '../week/dates'
 
 /**
- * v2.11.0: בקשות למאכלים לשבוע (DESIGN §5.12). הכול כאן טהור, כמו ההמלצות.
+ * v2.13.0: בקשות למאכלים לשבוע (DESIGN §5.12). הכול כאן טהור, כמו ההמלצות.
  */
 
 /** טווח השבועות לשאילתה: שבוע לכל כיוון, כי יום תחילת השבוע יכול להשתנות */

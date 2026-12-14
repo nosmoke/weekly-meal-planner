@@ -46,7 +46,7 @@ service cloud.firestore {
       return signedIn() && role(pid) in ['owner', 'editor', 'requester', 'viewer'];
     }
 
-    // v2.11.0: מבקש (requester): רואה הכול, ויכול רק לבקש מאכלים לשבוע (DESIGN §6)
+    // v2.13.0: מבקש (requester): רואה הכול, ויכול רק לבקש מאכלים לשבוע (DESIGN §6)
     function canRequest(pid) {
       return signedIn() && role(pid) in ['owner', 'editor', 'requester'];
     }
@@ -389,7 +389,7 @@ service cloud.firestore {
         && f.updatedAt == request.time;
     }
 
-    // ---------- בקשות (v2.11.0, DESIGN §4.9) ----------
+    // ---------- בקשות (v2.13.0, DESIGN §4.9) ----------
 
     function isDate(value) {
       return value is string && value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
@@ -627,7 +627,7 @@ service cloud.firestore {
         return resource.data.get('locked', false) == true;
       }
 
-      // v2.11.0: בקשות למאכלים לשבוע (DESIGN §4.9). כל מי שיכול לבקש יוצר בקשה בשם
+      // v2.13.0: בקשות למאכלים לשבוע (DESIGN §4.9). כל מי שיכול לבקש יוצר בקשה בשם
       // עצמו, למאכל שקיים במאגר. מבקש מוחק רק בקשות שלו, ועורך ובעלים כל בקשה.
       // בקשה לא משתנה: מוחקים ומבקשים מחדש.
       match /requests/{requestId} {

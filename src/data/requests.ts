@@ -13,7 +13,7 @@ import type { ISODate } from '../week/dates'
 import type { FoodRequest, FoodRequestWithId, MealType } from './types'
 import { requestQueryRange } from '../requests/requests'
 
-/** v2.11.0: בקשות למאכלים לשבוע (DESIGN §4.9) */
+/** v2.13.0: בקשות למאכלים לשבוע (DESIGN §4.9) */
 function requestsCollection(plannerId: string) {
   return collection(getDb(), 'planners', plannerId, 'requests')
 }

@@ -3,8 +3,12 @@ import {
   connectAuthEmulator,
   getAuth,
   GoogleAuthProvider,
+  OAuthProvider,
   signInWithCredential,
+  signInWithPopup,
   type Auth,
+  type AuthProvider,
+  type UserCredential,
 } from 'firebase/auth'
 import {
   connectFirestoreEmulator,
@@ -64,18 +68,57 @@ export function getDb(): Firestore {
   return db
 }
 
+type EmulatorAccount = { email: string; name: string; verified: boolean }
+type ProviderKind = 'google' | 'microsoft'
+
+function emulatorCredential(provider: ProviderKind, account: EmulatorAccount) {
+  const idToken = JSON.stringify({
+    sub: provider === 'google' ? account.email : `${provider}:${account.email}`,
+    email: account.email,
+    email_verified: account.verified,
+    name: account.name,
+  })
+  return provider === 'microsoft'
+    ? new OAuthProvider('microsoft.com').credential({ idToken })
+    : GoogleAuthProvider.credential(idToken)
+}
+
+/** החשבון שה"חלון" הבא של כל ספק יחזיר בבדיקות (רק מול האמולטור) */
+const emulatorPopupAccounts: Partial<Record<ProviderKind, EmulatorAccount>> = {}
+
 /**
- * פיתוח מקומי בלבד: התחברות לאמולטור בלי חלון של Google, לבדיקות מקצה לקצה.
+ * כניסה בחלון של הספק. מול האמולטור, אם בדיקה קבעה חשבון לספק, נכנסים איתו בלי חלון
+ * (החלון של האמולטור טוען סקריפט מ-Google, שלא תמיד זמין בסביבת הבדיקות).
+ */
+export function popupSignIn(
+  auth: Auth,
+  provider: AuthProvider,
+  kind: ProviderKind,
+): Promise<UserCredential> {
+  const account = useEmulators ? emulatorPopupAccounts[kind] : undefined
+  if (account) return signInWithCredential(auth, emulatorCredential(kind, account))
+  return signInWithPopup(auth, provider)
+}
+
+/**
+ * פיתוח מקומי בלבד: התחברות לאמולטור בלי חלון של Google או Microsoft, לבדיקות מקצה לקצה.
  * לא קיים בבנייה לייצור (useEmulators תמיד false שם).
  */
 function exposeEmulatorSignIn(auth: Auth) {
   Object.assign(window, {
-    __emulatorSignIn: (email: string, displayName = email) =>
-      signInWithCredential(
-        auth,
-        GoogleAuthProvider.credential(
-          JSON.stringify({ sub: email, email, email_verified: true, name: displayName }),
-        ),
-      ),
+    __emulatorSignIn: (
+      email: string,
+      name = email,
+      provider: ProviderKind = 'google',
+      verified = provider === 'google',
+    ) => signInWithCredential(auth, emulatorCredential(provider, { email, name, verified })),
+    __emulatorPopupAccount: (
+      provider: ProviderKind,
+      email: string,
+      name = email,
+      verified = provider === 'google',
+    ) => {
+      emulatorPopupAccounts[provider] = { email, name, verified }
+    },
   })
 }

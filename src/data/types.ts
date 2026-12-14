@@ -5,7 +5,7 @@
 import type { Timestamp } from 'firebase/firestore'
 import type { StoredThemePreference } from '../theme/theme'
 
-/** v2.11.0: 'requester' (מבקש): רואה הכול, ויכול רק לבקש מאכלים לשבוע (DESIGN §6) */
+/** v2.13.0: 'requester' (מבקש): רואה הכול, ויכול רק לבקש מאכלים לשבוע (DESIGN §6) */
 export type Role = 'owner' | 'editor' | 'requester' | 'viewer'
 
 /** תפקיד שאפשר להזמין אליו או לשנות אליו חבר */
@@ -16,7 +16,7 @@ export function canEditRole(role: Role): boolean {
   return role === 'owner' || role === 'editor'
 }
 
-/** v2.11.0: מי יכול לבקש מאכלים לשבוע */
+/** v2.13.0: מי יכול לבקש מאכלים לשבוע */
 export function canRequestRole(role: Role): boolean {
   return role !== 'viewer'
 }
@@ -229,7 +229,7 @@ export type Day = {
 }
 
 /**
- * v2.11.0: planners/{plannerId}/requests/{requestId}: בקשה למאכל מהמאגר לשבוע (DESIGN §4.9).
+ * v2.13.0: planners/{plannerId}/requests/{requestId}: בקשה למאכל מהמאגר לשבוע (DESIGN §4.9).
  * נפרדת מההמלצה: אחד מבקש, ומי שבונה את התפריט רואה את הבקשות ומתחשב בהן.
  */
 export type FoodRequest = {

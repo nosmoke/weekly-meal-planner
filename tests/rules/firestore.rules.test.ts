@@ -834,7 +834,7 @@ describe('planner subcollections', () => {
   })
 })
 
-describe('requests and the requester role (v2.11.0)', () => {
+describe('requests and the requester role (v2.13.0)', () => {
   beforeEach(async () => {
     await allow(env, dave)
     await seedPlanner(env, 'p1', {

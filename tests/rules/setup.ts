@@ -13,7 +13,7 @@ export type TestUser = { uid: string; email: string }
 export const alice: TestUser = { uid: 'alice', email: 'alice@example.com' }
 export const bob: TestUser = { uid: 'bob', email: 'bob@example.com' }
 export const carol: TestUser = { uid: 'carol', email: 'carol@example.com' }
-/** v2.11.0: מבקש */
+/** v2.13.0: מבקש */
 export const dave: TestUser = { uid: 'dave', email: 'dave@example.com' }
 /** מחובר עם Google, אבל לא ברשימת המורשים. */
 export const mallory: TestUser = { uid: 'mallory', email: 'mallory@example.com' }

@@ -12,7 +12,7 @@ import {
   todayMeal,
 } from './helpers'
 
-// v2.11.0: בקשות למאכלים לשבוע, ותפקיד "מבקש" (DESIGN §5.12)
+// v2.13.0: בקשות למאכלים לשבוע, ותפקיד "מבקש" (DESIGN §5.12)
 
 test.beforeEach(resetEmulators)
 
@@ -63,7 +63,7 @@ async function joinAsRequester(page: Page, browser: Browser): Promise<Page> {
 
 test(
   'a requester asks for a dish, and the owner sees it and the recommendation puts it in',
-  { tag: '@v2.11.0' },
+  { tag: '@v2.13.0' },
   async ({ page, browser }) => {
     const dana = await joinAsRequester(page, browser)
 
@@ -104,7 +104,7 @@ test(
 
 test(
   'a requester removes only their own requests, and an editor removes any',
-  { tag: '@v2.11.0' },
+  { tag: '@v2.13.0' },
   async ({ page, browser }) => {
     const dana = await joinAsRequester(page, browser)
     await requestFood(page, 'אורז')
@@ -128,7 +128,7 @@ test(
 
 test(
   'the recommendation says why a request did not go in, and a skipped request stays',
-  { tag: '@v2.11.0' },
+  { tag: '@v2.13.0' },
   async ({ page }) => {
     await signInToWeek(page, GUY.email, GUY.name)
     // ערב של היום כבר מתוכנן, ולכן בקשה לערב של היום לא נכנסת
@@ -153,7 +153,7 @@ test(
 
 test(
   'the owner changes a member to requester, and a viewer cannot request',
-  { tag: '@v2.11.0' },
+  { tag: '@v2.13.0' },
   async ({ page, browser }) => {
     await signInToWeek(page, GUY.email, GUY.name)
     await allowUser(DANA.email)

@@ -12,7 +12,7 @@
 
 | # | דרישה | איפה במסמך |
 |---|-------|------------|
-| R1 | התחברות עם חשבון Google (Firebase Authentication) | §3, §6 |
+| R1 | התחברות עם חשבון Google או Microsoft (Firebase Authentication) | §3, §6 |
 | R2 | כל המידע נשמר ב-Firebase (Firestore) | §4 |
 | R3 | מאגר מאכלים לפי קטגוריות (חלבון, פחמימה, ירק וכו׳) | §4.3, §7 |
 | R4 | המלצה על תפריט לארוחות בוקר, צהריים וערב | §5 |
@@ -30,9 +30,9 @@
 
 ## 2. מושגים
 
-- **משתמש (User)**: אדם שמתחבר עם Google.
+- **משתמש (User)**: אדם שמתחבר עם Google או Microsoft (`v2.12.0`).
 - **לוח תכנון (Planner)**: "חשבון התפריטים" המשותף. מכיל מאגר מאכלים, הגדרות ותפריטים. לכל לוח יש בעלים אחד, ויכולים להיות לו חברים נוספים.
-- **תפקיד (Role)**: הרשאה של משתמש בלוח: `owner` (בעלים), `editor` (עורך), `requester` (מבקש, `v2.11.0`), `viewer` (צופה).
+- **תפקיד (Role)**: הרשאה של משתמש בלוח: `owner` (בעלים), `editor` (עורך), `requester` (מבקש, `v2.13.0`), `viewer` (צופה).
 - **בקשה (Request)**: מאכל מהמאגר שחבר בלוח ביקש לשבוע מסוים, ואולי ליום ולארוחה. ההמלצה מכניסה אותו לתפריט (§5.12).
 - **מאכל (Food)**: פריט במאגר, עם קטגוריה אחת או יותר ועם הארוחות שהוא מתאים להן.
 - **רוטב (Sauce)**: מאכל מסוג `sauce` שמכינים ממנו כמה מנות ומגישים עם מאכלים שונים לאורך כמה ימים (§5.11).
@@ -46,7 +46,7 @@
  דפדפן (GitHub Pages, סטטי)
  ┌───────────────────────────────┐
  │ React + TypeScript (Vite)     │
- │  ├─ Firebase Auth (Google)    │──► Firebase Authentication
+ │  ├─ Firebase Auth (Google/MS) │──► Firebase Authentication
  │  ├─ Firestore SDK             │──► Cloud Firestore  ◄── Security Rules
  │  └─ Service worker (Web Push) │◄── Firebase Cloud Messaging
  └───────────────────────────────┘         ▲
@@ -85,6 +85,14 @@
 
 ההתחברות נעשית עם `signInWithPopup` בלבד. `signInWithRedirect` לא עובד בדפדפנים שחוסמים אחסון צד שלישי (Safari ועוד) כשהאתר לא מתארח ב-Firebase Hosting ([הסבר של Firebase](https://firebase.google.com/docs/auth/web/redirect-best-practices)).
 
+### 3.2 התחברות עם Microsoft (`v2.12.0`)
+
+- **ספק**: `OAuthProvider('microsoft.com')` עם `tenant: 'common'`, כך שעובדים גם חשבונות אישיים (outlook, hotmail, live) וגם חשבונות עבודה או לימודים. `prompt: 'select_account'` כמו ב-Google.
+- **חשבון אחד לכל מייל**: ב-Firebase מוגדר "One account per email address" (ברירת המחדל). מי שנכנס עם Microsoft במייל שכבר נכנס איתו עם Google מקבל `auth/account-exists-with-different-credential`. האפליקציה שומרת את פרטי הכניסה של Microsoft (`OAuthProvider.credentialFromError`), מבקשת להתחבר פעם אחת עם Google, ואז מחברת אותם לאותו חשבון (`linkWithCredential`). מאותו רגע אפשר להיכנס בשתי הדרכים לאותם לוחות. אותו דבר בכיוון ההפוך. אין `fetchSignInMethodsForEmail`, שלא זמין כשהגנת חשיפת המיילים פועלת, ולכן "הספק הקיים" הוא פשוט הספק השני.
+- **אימות מייל**: Firebase לא מסמן מייל של Microsoft כמאומת, והכללים דורשים `email_verified` (§6). חשבון בלי מייל מאומת מקבל מסך "אימות כתובת המייל" (`VerifyEmailScreen`) במקום האפליקציה: שליחת מייל אימות (`sendEmailVerification`), ואחרי הלחיצה על הקישור "אימתתי, להמשיך" טוען את המשתמש מחדש ומרענן את הטוקן (`getIdToken(true)`), כדי שהכללים יראו את האימות. חשבון Microsoft שחובר לחשבון Google כבר מאומת. חשבון בלי מייל בכלל לא יכול להשתמש באפליקציה.
+- **מייל אחר**: אם המייל של Microsoft שונה מזה של Google, זה משתמש נפרד עם לוחות משלו, וצריך להוסיף את המייל שלו לרשימת המורשים ולהזמין אותו ללוח.
+- **בדיקות**: מול האמולטור `window.__emulatorPopupAccount(provider, email, name, verified)` קובע מה "החלון" של כל ספק יחזיר, וההתחברות נעשית עם `signInWithCredential` במקום חלון (החלון של האמולטור טוען סקריפט מ-Google). בייצור הקוד הזה לא קיים.
+
 ## 4. מודל נתונים (Firestore)
 
 ```
@@ -93,7 +101,7 @@ planners/{plannerId}
 planners/{plannerId}/foods/{foodId}
 planners/{plannerId}/days/{YYYY-MM-DD}
 planners/{plannerId}/invites/{email}
-planners/{plannerId}/requests/{requestId}   // v2.11.0: בקשות למאכלים לשבוע (§4.9)
+planners/{plannerId}/requests/{requestId}   // v2.13.0: בקשות למאכלים לשבוע (§4.9)
 allowedUsers/{email}
 signins/{uid}
 admins/{uid}
@@ -135,7 +143,7 @@ notificationLog/{id}               // v2.0.0: התראות שנשלחו. רק ה
   name: string,                       // למשל "הבית שלנו"
   ownerId: string,
   members: {                          // uid -> role, כולל הבעלים
-    [uid: string]: 'owner' | 'editor' | 'requester' | 'viewer'   // requester: v2.11.0
+    [uid: string]: 'owner' | 'editor' | 'requester' | 'viewer'   // requester: v2.13.0
   },
   memberIds: string[],                // אותם מזהים, לשאילתת "הלוחות שלי"
   memberInfo: {                       // לתצוגה בלבד
@@ -319,7 +327,7 @@ type MealEntry = {
 
 מי רואה את מסך הכניסות. מסמך ריק שמזהה שלו הוא ה-UID של המנהל. נוצר רק ידנית ב-Firebase Console, ואין כלל שמאפשר לכתוב אליו מהאפליקציה. משתמש יכול לקרוא רק את המסמך שלו, כדי לדעת אם הוא מנהל. אין מייל בקוד.
 
-### 4.9 `planners/{plannerId}/requests/{requestId}` (`v2.11.0`)
+### 4.9 `planners/{plannerId}/requests/{requestId}` (`v2.13.0`)
 
 בקשה למאכל מהמאגר לשבוע. מסמך לכל בקשה, ולא מסמך לכל שבוע, כדי שהכללים יבדקו בפשטות מי ביקש ומי מוחק.
 
@@ -490,7 +498,7 @@ type MealTemplates = Partial<Record<MealType, MealSlot[]>>  // עד 8 משבצו
 - **כללים**: `categories` מקבל גם `sauce` (עד 8), `keepsDays` מספר שלם בין 0 ל-7, ו-`pairsWith` רשימה של עד 30. לא בודקים שהמזהים קיימים, כמו ב-`cooks`.
 - **גרסאות ישנות**: מכשיר עם גרסה ישנה לא מכיר את `sauce`, ולכן רוטב מוצג בו בלי שם סוג. הודעת הגרסה החדשה (§3.1) מעדכנת אותו.
 
-### 5.12 בקשות לשבוע (`v2.11.0`)
+### 5.12 בקשות לשבוע (`v2.13.0`)
 
 חברי הלוח מבקשים מאכלים מהמאגר לשבוע, ומי שבונה את התפריט מתחשב בהם. הבקשה נפרדת מההמלצה: אחד מבקש, ומישהו אחר ממליץ מאוחר יותר. הלוגיקה ב-`src/requests/requests.ts` (פונקציות טהורות, עם בדיקות יחידה).
 
@@ -506,14 +514,14 @@ type MealTemplates = Partial<Record<MealType, MealSlot[]>>  // עד 8 משבצו
 | פעולה | owner | editor | requester | viewer |
 |-------|:-----:|:------:|:---------:|:------:|
 | צפייה בתפריטים, במאגר, בבקשות ובהגדרות | ✓ | ✓ | ✓ | ✓ |
-| בקשת מאכל לשבוע, ומחיקת בקשות שלו (`v2.11.0`) | ✓ | ✓ | ✓ | |
+| בקשת מאכל לשבוע, ומחיקת בקשות שלו (`v2.13.0`) | ✓ | ✓ | ✓ | |
 | מחיקת בקשות של אחרים | ✓ | ✓ | | |
 | עריכת תפריטים ומאכלים | ✓ | ✓ | | |
 | שינוי הגדרות הלוח (יום תחילת שבוע, תבניות) | ✓ | ✓ | | |
 | הזמנה, הסרה ושינוי תפקיד של חברים | ✓ | | | |
 | מחיקת הלוח | ✓ | | | |
 
-**מבקש** (`requester`, `v2.11.0`): בין עורך לצופה. רואה הכול כמו צופה, ויכול רק לבקש מאכלים לשבוע (§5.12). מזמינים אליו ומשנים אליו בניהול החברים, כמו לשאר התפקידים. בממשק `canEditRole` (בעלים ועורך) ו-`canRequestRole` (כל מי שאינו צופה) קובעים מה מוצג.
+**מבקש** (`requester`, `v2.13.0`): בין עורך לצופה. רואה הכול כמו צופה, ויכול רק לבקש מאכלים לשבוע (§5.12). מזמינים אליו ומשנים אליו בניהול החברים, כמו לשאר התפקידים. בממשק `canEditRole` (בעלים ועורך) ו-`canRequestRole` (כל מי שאינו צופה) קובעים מה מוצג.
 
 ### עקרונות לכללים (`firestore.rules`)
 
@@ -527,7 +535,7 @@ function role(pid) {
   return get(/databases/$(database)/documents/planners/$(pid)).data.members[request.auth.uid];
 }
 function canRead(pid)  { return signedIn() && role(pid) in ['owner', 'editor', 'requester', 'viewer']; }
-function canRequest(pid) { return signedIn() && role(pid) in ['owner', 'editor', 'requester']; }  // v2.11.0
+function canRequest(pid) { return signedIn() && role(pid) in ['owner', 'editor', 'requester']; }  // v2.13.0
 function canWrite(pid) { return signedIn() && role(pid) in ['owner', 'editor']; }
 function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
 ```
@@ -543,7 +551,7 @@ function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
   - בכל עדכון: `members`, `memberIds` ו-`memberInfo` תואמים, ו-`ownerId` ו-`createdAt` לא משתנים.
 - **מגבלת 1,000 ביטויים** (`v2.8.2`): Firestore מפסיק לבדוק כלל אחרי 1,000 ביטויים לבקשה ודוחה אותה. בהגדרות הלוח הבדיקה של כל מבשל בנפרד (35 תאים בטבלה מלאה) עברה את המגבלה, ושמירת ההגדרות נכשלה. לכן מפות עם הרבה ערכים נבדקות בביטוי אחד: המבשלים של כל יום ב-`validCookIds` (`join` וביטוי רגולרי: כל מזהה באורך 1 עד 128), והסועדים ב-`values().hasOnly([1..30])`. בדיקת כללים ובדיקת רגרסיה שומרות טבלה מלאה עם כל שאר ההגדרות.
 - `planners/{pid}/foods/*` ו-`days/*`: קריאה עם `canRead`, כתיבה עם `canWrite`, ואימות מבנה בסיסי (שדות חובה, סוגים, גודל מערכים).
-- `planners/{pid}/requests/*` (`v2.11.0`): קריאה עם `canRead`. יצירה עם `canRequest`, רק בשם עצמו (`requestedBy`), עם `createdAt` של השרת, ולמאכל שקיים במאגר (`exists`). אין עדכון. מחיקה: עורך ובעלים כל בקשה, ומבקש רק בקשה שלו.
+- `planners/{pid}/requests/*` (`v2.13.0`): קריאה עם `canRead`. יצירה עם `canRequest`, רק בשם עצמו (`requestedBy`), עם `createdAt` של השרת, ולמאכל שקיים במאגר (`exists`). אין עדכון. מחיקה: עורך ובעלים כל בקשה, ומבקש רק בקשה שלו.
 - `planners/{pid}/invites/{email}`: יצירה, חידוש, רשימה וביטול על ידי owner של הלוח בלבד. המוזמן יכול לקרוא רק את המסמך שמזהה שלו הוא המייל המאומת שלו, ולשנות רק את `status` ל-`accepted`, וגם זה רק באותה פעולה שבה הוא מתווסף ללוח (`getAfter`).
 
 ### רשימת מורשים
@@ -563,7 +571,7 @@ function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
 - **אימות מבנה בכל כתיבה**: רשימה סגורה של שדות מותרים (`keys().hasOnly(...)`), בדיקת סוגים, אורך מחרוזות מוגבל (למשל שם מאכל עד 100 תווים), ומספר פריטים מוגבל בארוחה.
 - **שדות שאי אפשר לזייף**: `updatedBy` חייב להיות `request.auth.uid`, ו-`updatedAt` חייב להיות `request.time`. `ownerId` ו-`createdAt` לא משתנים אחרי היצירה.
 - **אין רשימה כללית**: אי אפשר לשלוף את כל הלוחות או את כל ההזמנות. רק שאילתות שמסוננות לפי חברות, וכללי האבטחה אוכפים את זה.
-- **מייל מאומת בלבד**: כל פעולה שנשענת על כתובת מייל (הזמנות) דורשת `email_verified == true`. בחשבונות Google זה תמיד מתקיים.
+- **מייל מאומת בלבד**: כל פעולה שנשענת על כתובת מייל (הזמנות) דורשת `email_verified == true`. בחשבונות Google זה תמיד מתקיים. בחשבונות Microsoft לא, ולכן המשתמש מאמת את המייל פעם אחת (§3.2).
 - **בדיקות אוטומטיות**: לכל כלל יש בדיקות חיוביות ושליליות מול ה-Emulator (למשל: צופה לא יכול לכתוב, עורך לא יכול לשנות חברים, זר לא יכול לקרוא), והן רצות ב-CI על כל PR. PR שמשנה כללים לא נכנס בלי בדיקות.
 - **App Check**: Firebase App Check עם reCAPTCHA Enterprise (`ReCaptchaEnterpriseProvider`), כדי שרק האתר שלנו יוכל לפנות ל-Firestore עם ה-config הזה. הקוד קיים מ-`v1.0.0` ופועל רק כש-`appCheckSiteKey` ב-`src/firebase/config.ts` לא ריק, ואף פעם לא מול האמולטור. הופעל ב-`v1.0.1`. השלבים:
   1. ב-Google Cloud Console → reCAPTCHA: יוצרים מפתח מסוג Website לדומיין `nosmoke.github.io`.
@@ -652,8 +660,9 @@ function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
 
 | מסך | תיאור |
 |-----|-------|
-| כניסה | כפתור "התחברות עם Google" |
-| שבוע (ראשי) | 7 ימים × הארוחות שבלוח (1 עד 5, `v2.10.0`), ניווט לשבוע קודם או הבא, חזרה לשבוע הנוכחי, העתקת יום או שבוע, ניקוי יום או שבוע (באישור, עם "ביטול" ל-10 שניות אחרי המחיקה), המלצה ליום ולשבוע, בקשות לשבוע (`v2.11.0`) |
+| כניסה | כפתורי "התחברות עם Google" ו"התחברות עם Microsoft" (`v2.12.0`), והודעה כשצריך לחבר את שני החשבונות (§3.2) |
+| אימות מייל | אחרי כניסה עם מייל לא מאומת: שליחת מייל אימות ו"אימתתי, להמשיך" (`v2.12.0`) |
+| שבוע (ראשי) | 7 ימים × הארוחות שבלוח (1 עד 5, `v2.10.0`), ניווט לשבוע קודם או הבא, חזרה לשבוע הנוכחי, העתקת יום או שבוע, ניקוי יום או שבוע (באישור, עם "ביטול" ל-10 שניות אחרי המחיקה), המלצה ליום ולשבוע, בקשות לשבוע (`v2.13.0`) |
 | עריכת ארוחה | הוספה מהמאגר עם חיפוש, פריט חופשי, מנות, סועדים, הערה, המלצה לפי התבנית, נעילה והגרלה מחדש |
 | מאגר מאכלים | רשימה עם סינון לפי קטגוריה, הוספה, עריכה, ארכוב, מועדף |
 | היסטוריה | חלק ממסך השבוע: דפדוף לשבועות קודמים והעתקת שבוע או יום |
@@ -693,7 +702,8 @@ function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
 - **אתר**: `https://nosmoke.github.io/weekly-meal-planner/`. Vite מוגדר עם `base: '/weekly-meal-planner/'`.
 - **GitHub Pages**: מקור הפריסה הוא GitHub Actions (Settings → Pages → Source: GitHub Actions).
 - **Firebase**: פרויקט `weekly-meal-planner-27213`.
-  - Authentication: ספק Google מופעל, דומיינים מורשים `nosmoke.github.io` ו-`localhost`.
+  - Authentication: ספקי Google ו-Microsoft (`v2.12.0`) מופעלים, "One account per email address", דומיינים מורשים `nosmoke.github.io` ו-`localhost`.
+  - Microsoft (`v2.12.0`): רישום אפליקציה ב-Microsoft Entra (portal.azure.com → App registrations), עם "Accounts in any organizational directory and personal Microsoft accounts", ו-Redirect URI מסוג Web: `https://weekly-meal-planner-27213.firebaseapp.com/__/auth/handler`. ה-Application (client) ID וה-Client secret (ה-Value, לא ה-Secret ID) נכנסים ב-Firebase Console → Authentication → Sign-in method → Microsoft. לסוד יש תוקף (עד 24 חודשים), ולפני שהוא פג יוצרים חדש ומעדכנים ב-Firebase.
   - Firestore: במצב production, באזור קרוב (למשל `europe-west`).
   - פריסת הכללים (`v2.8.1`): בכל שחרור, לפני האתר, עם ה-Service Account שב-GitHub Secret `FIREBASE_SERVICE_ACCOUNT` (צריך הרשאת Firebase Rules Admin). כך גרסה חדשה לא רצה מול כללים ישנים: ב-`v2.8.0` הכללים לא נפרסו, ואי אפשר היה לשמור רוטב. בלי הסוד השלב מדלג עם אזהרה, ואז פורסים ידנית: `npx firebase deploy --only firestore:rules --project weekly-meal-planner-27213`, או מדביקים את `firestore.rules` בקונסול.
 - **מיתוג במסך ההתחברות של Google** (Google Auth Platform → Branding): שם האפליקציה והלוגו מוצגים רק אחרי ש-Google מאמת את המיתוג. הדרישות והמימוש:

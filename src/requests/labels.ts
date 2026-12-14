@@ -13,7 +13,7 @@ export function requestWhen(r: { date?: ISODate; mealType?: MealType }): string 
     .join(', ')
 }
 
-/** v2.11.0: מי ביקש. חבר שעזב: לפי מבשל בלי חשבון באותו מזהה, ואם אין, "?" */
+/** v2.13.0: מי ביקש. חבר שעזב: לפי מבשל בלי חשבון באותו מזהה, ואם אין, "?" */
 export function requesterName(planner: PlannerWithId, id: string): string {
   return (
     planner.memberInfo[id]?.displayName ||

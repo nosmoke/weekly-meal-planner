@@ -294,7 +294,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
 
   useEffect(() => subscribeFoods(planner.id, setFoods, (e) => console.error(e)), [planner.id])
 
-  // v2.11.0: בקשות למאכלים לשבוע (DESIGN §5.12)
+  // v2.13.0: בקשות למאכלים לשבוע (DESIGN §5.12)
   const [loadedRequests, setLoadedRequests] = useState<{
     key: string
     requests: FoodRequestWithId[]
