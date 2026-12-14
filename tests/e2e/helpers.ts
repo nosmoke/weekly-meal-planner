@@ -100,7 +100,7 @@ export async function createPlanner(page: Page, name: string, withSeed: boolean)
 export async function invite(
   page: Page,
   email: string,
-  role: 'עורך' | 'צופה' = 'עורך',
+  role: 'עורך' | 'מבקש' | 'צופה' = 'עורך',
 ): Promise<string> {
   await goTo(page, '#/settings')
   const card = page.locator('section.sharing')

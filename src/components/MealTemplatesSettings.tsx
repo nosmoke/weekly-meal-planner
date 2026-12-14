@@ -8,6 +8,7 @@ import {
   type MealType,
   type PlannerWithId,
   type Role,
+  canEditRole,
 } from '../data/types'
 import { he } from '../i18n/he'
 import { DEFAULT_MEAL_TEMPLATES, MAX_SLOTS, templateFor } from '../recommend/recommend'
@@ -28,7 +29,7 @@ function sameSlots(a: MealSlot[], b: MealSlot[]): boolean {
 
 /** עריכת תבניות הארוחה שההמלצות נשענות עליהן (DESIGN §5.1). */
 export function MealTemplatesSettings({ planner, role }: Props) {
-  const readOnly = role === 'viewer'
+  const readOnly = !canEditRole(role)
   const mealTypes = visibleMealTypes(planner.settings)
   const [templates, setTemplates] = useState<Record<MealType, MealSlot[]>>(
     () =>

@@ -128,7 +128,7 @@ export const he = {
     create: 'יצירה',
     creating: 'יוצר…',
     noPlanner: 'אין לך כרגע אף לוח. צרו לוח חדש כדי להתחיל.',
-    roles: { owner: 'בעלים', editor: 'עורך', viewer: 'צופה' },
+    roles: { owner: 'בעלים', editor: 'עורך', requester: 'מבקש', viewer: 'צופה' },
   },
   settingsGroups: {
     board: (name: string) => `הלוח "${name}"`,
@@ -148,6 +148,7 @@ export const he = {
     saved: 'נשמר',
     error: 'השמירה נכשלה. נסו שוב.',
     viewerNotice: 'יש לך הרשאת צפייה בלבד בלוח הזה.',
+    requesterNotice: 'בתפקיד מבקש אפשר לצפות בהגדרות, בלי לשנות אותן.',
     invalidName: (max: number) => `שם הלוח צריך להכיל בין 1 ל-${max} תווים.`,
     invalidDiners: (min: number, max: number) => `מספר הסועדים צריך להיות בין ${min} ל-${max}.`,
     shownMeals: 'הארוחות בלוח',
@@ -201,6 +202,7 @@ export const he = {
     importPaprika: 'ייבוא מפפריקה',
     error: 'הפעולה נכשלה. נסו שוב.',
     viewerNotice: 'יש לך הרשאת צפייה בלבד, ולכן אי אפשר לערוך את המאגר.',
+    requesterNotice: 'בתפקיד מבקש אי אפשר לערוך את המאגר. אפשר לבקש מאכלים במסך השבוע.',
   },
   foodEditor: {
     addTitle: 'מאכל חדש',
@@ -559,6 +561,7 @@ export const he = {
     role: 'תפקיד',
     roleHints: {
       editor: 'אפשר לצפות ולערוך תפריטים, מאכלים והגדרות.',
+      requester: 'אפשר לצפות בהכול ולבקש מאכלים לשבוע, בלי לערוך.',
       viewer: 'אפשר לצפות בהכול, בלי לערוך.',
     },
     invite: 'יצירת הזמנה',
@@ -655,6 +658,8 @@ export const he = {
     skipped: 'לא רלוונטית',
     error: 'לא הצלחנו לטעון את התפריט. נסו לרענן.',
     viewerNotice: 'יש לך הרשאת צפייה בלבד בלוח הזה.',
+    requesterNotice:
+      'בתפקיד מבקש אפשר לבקש מאכלים לשבוע, למטה ב"בקשות לשבוע". מי שעורך את הלוח יתחשב בהם בתפריט.',
     relative: (weeks: number) =>
       weeks === 0
         ? 'השבוע'
@@ -731,6 +736,45 @@ export const he = {
     save: 'שמירת ההמלצה',
     saving: 'שומר…',
     error: 'הפעולה נכשלה. נסו שוב.',
+    // v2.13.0: בקשות לשבוע (DESIGN §5.12)
+    requestsTitle: 'בקשות לשבוע',
+    requestsHint:
+      'מאכל מבוקש נכנס לארוחה מתאימה לפני ההגרלה. אפשר לדלג על בקשה בהמלצה הזו בלי למחוק אותה.',
+    useRequest: (food: string, by: string) => `${food} (${by})`,
+    requested: 'בקשה',
+    requestedBy: (by: string) => `בקשה של ${by}`,
+    unplacedTitle: 'בקשות שלא נכנסו',
+    unplaced: {
+      missing: 'המאכל כבר לא במאגר',
+      noMeal: 'אין ארוחה ריקה שמתאימה לו',
+      cook: 'המבשל לא יודע להכין אותו',
+    },
+  },
+  // v2.13.0: בקשות למאכלים לשבוע, במסך השבוע (DESIGN §5.12)
+  requests: {
+    title: 'בקשות לשבוע',
+    hint: 'מאכלים מהמאגר שביקשו לשבוע הזה. ההמלצה לשבוע וליום מכניסה אותם לתפריט.',
+    empty: 'אין בקשות לשבוע הזה.',
+    add: 'בקשת מאכל',
+    addTitle: 'בקשת מאכל לשבוע',
+    search: 'איזה מאכל?',
+    noResults: 'אין מאכל כזה במאגר.',
+    chosen: (name: string) => `נבחר: ${name}`,
+    change: 'החלפה',
+    day: 'באיזה יום?',
+    anyDay: 'מתי שנוח',
+    meal: 'לאיזו ארוחה?',
+    anyMeal: 'כל ארוחה',
+    save: 'בקשה',
+    saving: 'שומר…',
+    chooseFood: 'בחרו מאכל מהמאגר.',
+    error: 'הבקשה לא נשמרה. נסו שוב.',
+    removeError: 'הבקשה לא נמחקה. נסו שוב.',
+    remove: (name: string) => `מחיקת הבקשה: ${name}`,
+    by: (name: string) => `ביקש: ${name}`,
+    inMenu: (where: string) => `בתפריט: ${where}`,
+    missingFood: 'מאכל שכבר לא במאגר',
+    count: (n: number) => (n === 1 ? 'בקשה אחת' : `${n} בקשות`),
   },
   copy: {
     dayTitle: (day: string) => `העתקת ${day}`,
