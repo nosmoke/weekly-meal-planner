@@ -82,7 +82,7 @@
 
 ה-`firebaseConfig` של אפליקציית ה-Web נשמר בקובץ `src/firebase/config.ts` בריפו. הוא לא סוד: הוא מזהה את הפרויקט בלבד. האבטחה נשענת על Security Rules ועל רשימת הדומיינים המורשים ב-Authentication (`nosmoke.github.io` ו-`localhost`).
 
-ההתחברות נעשית עם `signInWithPopup` בלבד. `signInWithRedirect` לא עובד בדפדפנים שחוסמים אחסון צד שלישי (Safari ועוד) כשהאתר לא מתארח ב-Firebase Hosting ([הסבר של Firebase](https://firebase.google.com/docs/auth/web/redirect-best-practices)).
+ההתחברות נעשית בחלון קופץ (`signInWithPopup`), ומ-`v2.14.0` בהעברת עמוד כשאין חלון (§3.3). `signInWithRedirect` לא עובד בדפדפנים שחוסמים אחסון צד שלישי (Safari ועוד) כשה-`authDomain` הוא דומיין אחר מזה של האתר ([הסבר של Firebase](https://firebase.google.com/docs/auth/web/redirect-best-practices)), ולכן ה-`authDomain` הוא `nosmoke.github.io`.
 
 ### 3.2 התחברות עם Microsoft (`v2.12.0`)
 
@@ -91,6 +91,13 @@
 - **אימות מייל**: Firebase לא מסמן מייל של Microsoft כמאומת, והכללים דורשים `email_verified` (§6). חשבון בלי מייל מאומת מקבל מסך "אימות כתובת המייל" (`VerifyEmailScreen`) במקום האפליקציה: שליחת מייל אימות (`sendEmailVerification`), ואחרי הלחיצה על הקישור "אימתתי, להמשיך" טוען את המשתמש מחדש ומרענן את הטוקן (`getIdToken(true)`), כדי שהכללים יראו את האימות. חשבון Microsoft שחובר לחשבון Google כבר מאומת. חשבון בלי מייל בכלל לא יכול להשתמש באפליקציה.
 - **מייל אחר**: אם המייל של Microsoft שונה מזה של Google, זה משתמש נפרד עם לוחות משלו, וצריך להוסיף את המייל שלו לרשימת המורשים ולהזמין אותו ללוח.
 - **בדיקות**: מול האמולטור `window.__emulatorPopupAccount(provider, email, name, verified)` קובע מה "החלון" של כל ספק יחזיר, וההתחברות נעשית עם `signInWithCredential` במקום חלון (החלון של האמולטור טוען סקריפט מ-Google). בייצור הקוד הזה לא קיים.
+
+### 3.3 כניסה בלי חלון קופץ (`v2.14.0`)
+
+- **מתי**: אפליקציה שנפתחת מאייקון במסך הבית (`display-mode: standalone` או `navigator.standalone`) נכנסת תמיד בהעברת עמוד (`signInWithRedirect`), כי באייפון חלון קופץ משם לא עובד. בדפדפן רגיל נשארים עם חלון, ואם הוא נחסם (`auth/popup-blocked`) עוברים להעברת עמוד.
+- **`authDomain` באותו דומיין**: Safari מפריד את האחסון בין אתרים, ולכן העברת עמוד דרך `firebaseapp.com` לא מחזירה את התוצאה. ה-`authDomain` הוא `nosmoke.github.io`, וקבצי העזר של Firebase (`/__/auth/handler`, `iframe`, `links` וה-JS שלהם, ו-`/__/firebase/init.json`) מתארחים בריפו `nosmoke/nosmoke.github.io` ([Option 4](https://firebase.google.com/docs/auth/web/redirect-best-practices)). שם workflow בשם `Sync Firebase auth helpers` מוריד אותם מ-`weekly-meal-planner-27213.firebaseapp.com` פעם בשבוע ושומר אם השתנו, כמו ש-Firebase ממליץ. דפי ה-HTML נשמרים עם `.html` (Pages מגיש אותם גם בלי הסיומת), ו-`.nojekyll` נדרש כדי ש-Pages לא ידלג על התיקייה `__`. בונוס: מסך ההתחברות של Google מציג עכשיו את `nosmoke.github.io` במקום `firebaseapp.com`.
+- **אחרי החזרה**: `getRedirectResult` בטעינה. מה שצריך לשרוד את העברת העמוד נשמר ב-`sessionStorage`: הספק שאליו יצאנו (`authRedirectKind`), ופרטי הכניסה שמחכים לחיבור חשבונות (`authPendingLink`, `OAuthCredential.toJSON`). שגיאה מוצגת במסך הכניסה כמו שגיאה בחלון.
+- **בדיקות**: מול האמולטור, העברת עמוד עם חשבון שבדיקה קבעה שומרת אותו ב-`sessionStorage` וטוענת את הדף מחדש, ובטעינה נכנסים איתו. `window.__emulatorBlockPopups()` מדמה חלון חסום. מצב מסך הבית מדומה עם `navigator.standalone`.
 
 ## 4. מודל נתונים (Firestore)
 
@@ -667,6 +674,7 @@ function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
 - **GitHub Pages**: מקור הפריסה הוא GitHub Actions (Settings → Pages → Source: GitHub Actions).
 - **Firebase**: פרויקט `weekly-meal-planner-27213`.
   - Authentication: ספקי Google ו-Microsoft (`v2.12.0`) מופעלים, "One account per email address", דומיינים מורשים `nosmoke.github.io` ו-`localhost`.
+  - `authDomain` (`v2.14.0`): `nosmoke.github.io`, עם קבצי העזר שבריפו `nosmoke/nosmoke.github.io` (§3.3). כתובת החזרה `https://nosmoke.github.io/__/auth/handler` רשומה גם ב-Google Cloud Console → APIs & Services → Credentials → ה-OAuth client של ה-Web (Authorized redirect URIs), וגם ב-Microsoft Entra (Authentication → Web → Redirect URIs), לצד הכתובת של `firebaseapp.com`.
   - Microsoft (`v2.12.0`): רישום אפליקציה ב-Microsoft Entra (portal.azure.com → App registrations), עם "Accounts in any organizational directory and personal Microsoft accounts", ו-Redirect URI מסוג Web: `https://weekly-meal-planner-27213.firebaseapp.com/__/auth/handler`. ה-Application (client) ID וה-Client secret (ה-Value, לא ה-Secret ID) נכנסים ב-Firebase Console → Authentication → Sign-in method → Microsoft. לסוד יש תוקף (עד 24 חודשים), ולפני שהוא פג יוצרים חדש ומעדכנים ב-Firebase.
   - Firestore: במצב production, באזור קרוב (למשל `europe-west`).
   - פריסת הכללים (`v2.8.1`): בכל שחרור, לפני האתר, עם ה-Service Account שב-GitHub Secret `FIREBASE_SERVICE_ACCOUNT` (צריך הרשאת Firebase Rules Admin). כך גרסה חדשה לא רצה מול כללים ישנים: ב-`v2.8.0` הכללים לא נפרסו, ואי אפשר היה לשמור רוטב. בלי הסוד השלב מדלג עם אזהרה, ואז פורסים ידנית: `npx firebase deploy --only firestore:rules --project weekly-meal-planner-27213`, או מדביקים את `firestore.rules` בקונסול.
@@ -674,7 +682,7 @@ function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
   - דף בית ציבורי: `https://nosmoke.github.io/weekly-meal-planner/`. מסך הכניסה מתאר את האפליקציה, ו-`index.html` כולל `meta description`.
   - מדיניות פרטיות באותו דומיין: `public/privacy.html`, דף HTML סטטי שנקרא גם בלי JavaScript ובלי התחברות. הטקסט שלו כתוב רק בדף עצמו ולא ב-`src/i18n/he.ts`. בתחתית של כל מסך יש קישור אמיתי לדף, כדי ש-Google ימצא אותו, אבל באפליקציה לחיצה עליו פותחת חלונית (`PrivacyDialog`, מ-`v0.6.1`). החלונית מציגה את הקטע שבין `<!-- policy:start -->` ל-`<!-- policy:end -->` בדף, שנכלל ב-build (`?raw`), ולכן התוכן נכתב פעם אחת בלבד.
   - דומיין מורשה: `nosmoke.github.io`, שהבעלות עליו מאומתת ב-Google Search Console כנכס מסוג URL prefix (`https://nosmoke.github.io/`). `github.io` הוא סיומת ציבורית, ולכן אין אימות DNS, וקובץ האימות חייב לשבת בשורש הדומיין. הוא נשמר בריפו נפרד, `nosmoke/nosmoke.github.io` (אתר המשתמש ב-Pages), ולא בריפו הזה, שמוגש מתחת ל-`/weekly-meal-planner/`.
-  - גם אחרי האימות, ייתכן שמסך ההתחברות עדיין יציג את `weekly-meal-planner-27213.firebaseapp.com` ("להמשך אל…"), כי ההתחברות עוברת דרך ה-`authDomain` של Firebase. העלמת הכתובת דורשת דומיין משלנו ל-`authDomain`.
+  - גם אחרי האימות, ייתכן שמסך ההתחברות עדיין יציג את `weekly-meal-planner-27213.firebaseapp.com` ("להמשך אל…"), כי ההתחברות עוברת דרך ה-`authDomain` של Firebase. העלמת הכתובת דורשת דומיין משלנו ל-`authDomain`. מ-`v2.14.0` ה-`authDomain` הוא `nosmoke.github.io` (§3.3), ולכן מוצגת הכתובת הזו.
 - **פריסה**: רק מגרסה מתויגת, לפי §10. merge ל-`main` לבד לא משנה את האתר.
 - **Cloud Functions** (`v2.0.0`, §5.9): נפרסות ב-`.github/workflows/functions.yml`, שרץ מתוך כל שחרור (`release.yml`), או ידנית (Actions → Deploy functions → Run workflow), למשל אחרי שהוגדרו סודות המייל. רק אם הוגדר ב-GitHub הסוד `FIREBASE_SERVICE_ACCOUNT`; בלעדיו השלב מדלג, והאתר משתחרר כרגיל. המייל מופעל רק אם הסודות `SMTP_USER` ו-`SMTP_PASS` קיימים ב-Secret Manager: ה-workflow בודק אותם ומגדיר `EMAIL_ENABLED`, וה-build (`functions/build.mjs`) קושר אותם לפונקציה רק אז, כי פריסה עם סוד שלא קיים נכשלת. הגדרה חד פעמית:
   1. Google Cloud Billing → Budgets & alerts: תקציב של 1$ עם התראה במייל.

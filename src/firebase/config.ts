@@ -6,7 +6,9 @@ import type { FirebaseOptions } from 'firebase/app'
  */
 export const firebaseConfig: FirebaseOptions = {
   apiKey: 'AIzaSyBFNBGDSJanqUJyWG47ZQ52CrAOZPUV05s',
-  authDomain: 'weekly-meal-planner-27213.firebaseapp.com',
+  // v2.14.0: ההתחברות עוברת דרך הדומיין של האתר, עם קבצי העזר של Firebase שמתארחים ב-nosmoke/nosmoke.github.io.
+  // כך כניסה בהעברת עמוד עובדת גם באייפון, שמפריד את האחסון בין אתרים (DESIGN §3.3).
+  authDomain: 'nosmoke.github.io',
   projectId: 'weekly-meal-planner-27213',
   storageBucket: 'weekly-meal-planner-27213.firebasestorage.app',
   messagingSenderId: '966950198503',
