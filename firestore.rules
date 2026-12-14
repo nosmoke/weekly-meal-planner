@@ -202,10 +202,15 @@ service cloud.firestore {
 
     function validSettings(s) {
       return s is map
-        && s.keys().hasOnly(['weekStartDay', 'snacksEnabled', 'kosherSeparation', 'defaultDiners', 'mealDiners', 'mealTemplates', 'quickDays', 'quickMaxMinutes', 'dayCooks', 'mealCooks', 'guestCooks'])
+        && s.keys().hasOnly(['weekStartDay', 'snacksEnabled', 'shownMeals', 'kosherSeparation', 'defaultDiners', 'mealDiners', 'mealTemplates', 'quickDays', 'quickMaxMinutes', 'dayCooks', 'mealCooks', 'guestCooks'])
         && s.keys().hasAll(['weekStartDay', 'snacksEnabled', 'defaultDiners'])
         && isIntBetween(s.weekStartDay, 0, 6)
         && s.snacksEnabled is bool
+        // v2.10.0: אילו ארוחות מוצגות בלוח, 1 עד 5 סוגים שונים
+        && (!('shownMeals' in s) || (s.shownMeals is list
+          && s.shownMeals.size() >= 1 && s.shownMeals.size() <= 5
+          && s.shownMeals.toSet().size() == s.shownMeals.size()
+          && s.shownMeals.hasOnly(['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'])))
         // v2.4.0: הפרדת בשרי וחלבי ירדה. מתקבל רק בשביל לוחות שכבר שמרו אותו
         && (!('kosherSeparation' in s) || s.kosherSeparation is bool)
         && isIntBetween(s.defaultDiners, 1, 30)

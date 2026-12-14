@@ -1,5 +1,13 @@
 import { expect, test, type Page } from '@playwright/test'
-import { GUY, goTo, resetEmulators, signInToWeek, todayMeal } from './helpers'
+import {
+  ALL_MEALS,
+  GUY,
+  chooseShownMeals,
+  goTo,
+  resetEmulators,
+  signInToWeek,
+  todayMeal,
+} from './helpers'
 
 // v1.1.0: הגדרות הלוח מול הגדרות אישיות, קוביות מתקפלות וביניים
 // v2.4.0: אין יותר שום דבר שקשור לכשרות
@@ -10,9 +18,9 @@ function card(page: Page, title: string) {
   return page.locator('.settings-card', { has: page.getByRole('heading', { name: title }) })
 }
 
-async function saveBoardSettings(page: Page, check: string) {
+async function saveBoardSettings(page: Page, meals = ALL_MEALS) {
   const board = card(page, 'הגדרות הלוח')
-  await board.getByLabel(check).check()
+  await chooseShownMeals(board, meals)
   await board.getByRole('button', { name: 'שמירה' }).click()
   await expect(board.getByText('נשמר')).toBeVisible()
 }
@@ -57,7 +65,7 @@ test('snacks add two meals to every day', { tag: '@v1.1.0' }, async ({ page }) =
   await signInToWeek(page, GUY.email, GUY.name)
   await expect(page.locator('.day.today .meal-row')).toHaveCount(3)
   await goTo(page, '#/settings')
-  await saveBoardSettings(page, 'ארוחות ביניים')
+  await saveBoardSettings(page)
   await goTo(page, '#/')
   await expect(page.locator('.day.today .meal-row')).toHaveCount(5)
   await expect(todayMeal(page, 'ביניים של בוקר')).toBeVisible()
@@ -69,7 +77,7 @@ test('nothing about kashrut is left in the app', { tag: '@v2.4.0' }, async ({ pa
   await expect(card(page, 'הגדרות הלוח').getByText(/בשרי|חלבי|כשרות/)).toHaveCount(0)
 
   // שמירת הגדרות הלוח עדיין עובדת בלי השדה הישן
-  await saveBoardSettings(page, 'ארוחות ביניים')
+  await saveBoardSettings(page)
 
   await goTo(page, '#/foods')
   await page.getByRole('button', { name: 'הוספת מאכל' }).click()

@@ -444,6 +444,25 @@ describe('planners: update and delete', () => {
     await assertFails(save({ mealCooks: { '1': { lunch: 'x'.repeat(129) } } }))
   })
 
+  it('validates the meals shown on the board (v2.10.0)', async () => {
+    const save = (extra: object) =>
+      updateDoc(doc(as(env, bob), 'planners', 'p1'), {
+        settings: { ...settings, ...extra },
+        updatedAt: serverTimestamp(),
+      })
+    await assertSucceeds(save({ shownMeals: ['dinner'] }))
+    await assertSucceeds(save({ shownMeals: ['morningSnack', 'lunch', 'afternoonSnack'] }))
+    await assertFails(save({ shownMeals: [] }))
+    await assertFails(save({ shownMeals: ['dinner', 'dinner'] }))
+    await assertFails(save({ shownMeals: ['brunch'] }))
+    await assertFails(save({ shownMeals: 'dinner' }))
+    await assertFails(
+      save({
+        shownMeals: ['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner', 'lunch'],
+      }),
+    )
+  })
+
   // באג v2.8.1: טבלה מלאה של מבשלים עברה את מגבלת 1,000 הביטויים, והשמירה נדחתה
   it('saves a full week of cooks with every other setting (v2.8.2)', async () => {
     const save = (extra: object) =>
@@ -466,6 +485,7 @@ describe('planners: update and delete', () => {
     await assertSucceeds(
       save({
         snacksEnabled: true,
+        shownMeals: ['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'],
         mealCooks: week,
         guestCooks: { g_kid: { name: 'ילד' } },
         mealDiners: { breakfast: 2, morningSnack: 1, lunch: 2, afternoonSnack: 1, dinner: 3 },
