@@ -53,8 +53,16 @@ import { clearUndo, undoLast } from './shortcuts/undo'
 import type { BackgroundPreference } from './theme/backgrounds'
 
 export function App() {
-  const { state, signIn, signOut, pendingLink, cancelLink, sendVerification, checkVerified } =
-    useAuth()
+  const {
+    state,
+    signIn,
+    signOut,
+    pendingLink,
+    cancelLink,
+    redirectError,
+    sendVerification,
+    checkVerified,
+  } = useAuth()
   const style = useStyle()
   const theme = useTheme(style.preference)
   const background = useBackground(style.preference)
@@ -80,7 +88,12 @@ export function App() {
         {state.status === 'unconfigured' && <p className="notice">{he.notConfigured}</p>}
         {state.status === 'loading' && <p className="notice">{he.loading}</p>}
         {state.status === 'signedOut' && (
-          <SignInScreen onSignIn={signIn} pendingLink={pendingLink} onCancelLink={cancelLink} />
+          <SignInScreen
+            onSignIn={signIn}
+            pendingLink={pendingLink}
+            onCancelLink={cancelLink}
+            redirectError={redirectError}
+          />
         )}
         {state.status === 'unverified' && (
           <VerifyEmailScreen

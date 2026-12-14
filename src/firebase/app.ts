@@ -5,7 +5,9 @@ import {
   GoogleAuthProvider,
   OAuthProvider,
   signInWithCredential,
+  getRedirectResult,
   signInWithPopup,
+  signInWithRedirect,
   type Auth,
   type AuthProvider,
   type UserCredential,
@@ -85,19 +87,50 @@ function emulatorCredential(provider: ProviderKind, account: EmulatorAccount) {
 
 /** החשבון שה"חלון" הבא של כל ספק יחזיר בבדיקות (רק מול האמולטור) */
 const emulatorPopupAccounts: Partial<Record<ProviderKind, EmulatorAccount>> = {}
+const EMULATOR_REDIRECT_KEY = 'emulatorRedirect'
+/** בבדיקות: החלון הקופץ "נחסם", כמו בדפדפן שחוסם חלונות */
+let emulatorPopupsBlocked = false
+
+export type SignInMode = 'popup' | 'redirect'
 
 /**
- * כניסה בחלון של הספק. מול האמולטור, אם בדיקה קבעה חשבון לספק, נכנסים איתו בלי חלון
- * (החלון של האמולטור טוען סקריפט מ-Google, שלא תמיד זמין בסביבת הבדיקות).
+ * כניסה עם הספק, בחלון קופץ או בהעברת עמוד (v2.14.0). בהעברת עמוד הפונקציה לא חוזרת:
+ * הדף עובר לספק, והתוצאה מגיעה ב-pendingRedirectResult אחרי החזרה.
+ * מול האמולטור, אם בדיקה קבעה חשבון לספק, נכנסים איתו בלי הספק (החלון של האמולטור טוען
+ * סקריפט מ-Google, שלא תמיד זמין בסביבת הבדיקות). בהעברת עמוד הדף נטען מחדש, כמו בחזרה מהספק.
  */
-export function popupSignIn(
+export async function providerSignIn(
   auth: Auth,
   provider: AuthProvider,
   kind: ProviderKind,
-): Promise<UserCredential> {
+  mode: SignInMode,
+): Promise<UserCredential | undefined> {
   const account = useEmulators ? emulatorPopupAccounts[kind] : undefined
+  if (account && mode === 'redirect') {
+    sessionStorage.setItem(EMULATOR_REDIRECT_KEY, JSON.stringify({ kind, account }))
+    window.location.reload()
+    return new Promise<never>(() => {})
+  }
+  if (account && emulatorPopupsBlocked) {
+    throw Object.assign(new Error('popup blocked'), { code: 'auth/popup-blocked' })
+  }
   if (account) return signInWithCredential(auth, emulatorCredential(kind, account))
+  if (mode === 'redirect') {
+    await signInWithRedirect(auth, provider)
+    return new Promise<never>(() => {})
+  }
   return signInWithPopup(auth, provider)
+}
+
+/** התוצאה של כניסה בהעברת עמוד, אחרי החזרה מהספק. null אם לא הייתה כזו. */
+export async function pendingRedirectResult(auth: Auth): Promise<UserCredential | null> {
+  const saved = useEmulators ? sessionStorage.getItem(EMULATOR_REDIRECT_KEY) : null
+  if (saved) {
+    sessionStorage.removeItem(EMULATOR_REDIRECT_KEY)
+    const { kind, account } = JSON.parse(saved) as { kind: ProviderKind; account: EmulatorAccount }
+    return signInWithCredential(auth, emulatorCredential(kind, account))
+  }
+  return getRedirectResult(auth)
 }
 
 /**
@@ -119,6 +152,9 @@ function exposeEmulatorSignIn(auth: Auth) {
       verified = provider === 'google',
     ) => {
       emulatorPopupAccounts[provider] = { email, name, verified }
+    },
+    __emulatorBlockPopups: () => {
+      emulatorPopupsBlocked = true
     },
   })
 }

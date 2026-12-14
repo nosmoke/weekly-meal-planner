@@ -8,6 +8,8 @@ type Props = {
   /** v2.12.0: המייל כבר שייך לחשבון של הספק השני, וצריך להיכנס איתו כדי לחבר */
   pendingLink?: PendingLink
   onCancelLink?: () => void
+  /** v2.14.0: שגיאה בכניסה בהעברת עמוד, שהגיעה אחרי החזרה מהספק */
+  redirectError?: unknown
 }
 
 type Failure = { message: string; code?: string }
@@ -17,9 +19,13 @@ const OTHER: Record<AuthProviderKind, AuthProviderKind> = {
   microsoft: 'google',
 }
 
-export function SignInScreen({ onSignIn, pendingLink, onCancelLink }: Props) {
+export function SignInScreen({ onSignIn, pendingLink, onCancelLink, redirectError }: Props) {
   const [busy, setBusy] = useState<AuthProviderKind>()
-  const [failure, setFailure] = useState<Failure>()
+  const [clickFailure, setFailure] = useState<Failure>()
+  const redirectCode = redirectError ? authErrorCode(redirectError) : undefined
+  const failure =
+    clickFailure ??
+    (redirectError ? { message: authErrorMessage(redirectCode), code: redirectCode } : undefined)
 
   const handleClick = async (kind: AuthProviderKind) => {
     setBusy(kind)
