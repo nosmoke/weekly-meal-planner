@@ -4,11 +4,13 @@ import { subscribeFoods, type FoodWithId } from '../data/foods'
 import {
   dinersFor,
   type Day,
+  type FoodRequestWithId,
   type MealEntry,
   type MealType,
   type PlannerWithId,
   type ReminderPreferences,
   type Role,
+  canEditRole,
 } from '../data/types'
 import { he } from '../i18n/he'
 import { addDays, dayOfWeek, startOfWeek, today, weekDates, type ISODate } from '../week/dates'
@@ -46,6 +48,10 @@ import { onUndone, pushUndo } from '../shortcuts/undo'
 import { canonicalCook, cookFor, cookOptions, defaultCook } from '../cooks/cooks'
 import { MealIcon } from './MealIcon'
 import { PrintWeek } from './PrintWeek'
+import { WeekRequests } from './WeekRequests'
+import { requesterName } from '../requests/labels'
+import { subscribeRequests } from '../data/requests'
+import { requestsOfWeek } from '../requests/requests'
 
 type Props = {
   uid: string
@@ -80,7 +86,7 @@ type Clearing = { title: string; days: ClearedDays }
 const UNDO_MS = 10_000
 
 export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }: Props) {
-  const canEdit = role !== 'viewer'
+  const canEdit = canEditRole(role)
   const { weekStartDay } = planner.settings
   const todayDate = today()
   const [offset, setOffset] = useState(0)
@@ -288,6 +294,25 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
 
   useEffect(() => subscribeFoods(planner.id, setFoods, (e) => console.error(e)), [planner.id])
 
+  // v2.13.0: בקשות למאכלים לשבוע (DESIGN §5.12)
+  const [loadedRequests, setLoadedRequests] = useState<{
+    key: string
+    requests: FoodRequestWithId[]
+  }>()
+  useEffect(() => {
+    const key = `${planner.id}:${start}`
+    return subscribeRequests(
+      planner.id,
+      start,
+      (requests) => setLoadedRequests({ key, requests }),
+      (e) => console.error(e),
+    )
+  }, [planner.id, start])
+  const weekRequests = useMemo(
+    () => (loadedRequests?.key === rangeKey ? requestsOfWeek(loadedRequests.requests, dates) : []),
+    [loadedRequests, rangeKey], // oxlint-disable-line react-hooks/exhaustive-deps
+  )
+
   // קיצורי מקלדת (DESIGN §8.1). "המלצה" שנלחצה לפני שהימים נטענו מחכה להם
   const [wantsRecommend, setWantsRecommend] = useState(() => Boolean(takePending('recommend')))
   useEffect(() => {
@@ -456,7 +481,11 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
       {canEdit && days && !weekLocked && daysWithMeals(dates).length === 0 && (
         <p className="notice-inline">{he.week.emptyWeekHint}</p>
       )}
-      {!canEdit && <p className="notice-inline">{he.week.viewerNotice}</p>}
+      {!canEdit && (
+        <p className="notice-inline">
+          {role === 'requester' ? he.week.requesterNotice : he.week.viewerNotice}
+        </p>
+      )}
       {error && (
         <p className="error" role="alert">
           {he.week.error}
@@ -766,6 +795,20 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
       )}
 
       {days && (
+        <WeekRequests
+          planner={planner}
+          uid={uid}
+          role={role}
+          start={start}
+          dates={dates}
+          days={days}
+          foods={foods}
+          mealTypes={mealTypes}
+          requests={weekRequests}
+        />
+      )}
+
+      {days && (
         <PrintWeek
           plannerName={planner.name}
           dates={dates}
@@ -820,6 +863,10 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
           settings={planner.settings}
           days={Object.values(days ?? {})}
           cooks={cooks}
+          requests={weekRequests}
+          weekDays={days ?? {}}
+          weekDates={dates}
+          requesterName={(id) => requesterName(planner, id)}
           onClose={() => setRecommending(undefined)}
         />
       )}

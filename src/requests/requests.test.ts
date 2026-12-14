@@ -1,0 +1,172 @@
+import { describe, expect, it } from 'vitest'
+import type { FoodWithId } from '../data/foods'
+import type { Day, Food, FoodRequestWithId } from '../data/types'
+import { recommendMany, seededRng, targetKey, type PlanTarget } from '../recommend/recommend'
+import { fulfilledAt, placeRequests, requestedFoodIds, requestsOfWeek } from './requests'
+
+function food(id: string, extra: Partial<Food> = {}): FoodWithId {
+  return {
+    id,
+    name: id,
+    categories: ['protein'],
+    mealTypes: ['lunch', 'dinner'],
+    ...extra,
+  } as FoodWithId
+}
+
+function req(id: string, foodId: string, extra: Partial<FoodRequestWithId> = {}) {
+  return { id, foodId, week: '2026-12-13', requestedBy: 'u1', ...extra } as FoodRequestWithId
+}
+
+const WEEK = [
+  '2026-12-13',
+  '2026-12-14',
+  '2026-12-15',
+  '2026-12-16',
+  '2026-12-17',
+  '2026-12-18',
+  '2026-12-19',
+]
+const TARGETS: PlanTarget[] = WEEK.flatMap((date) => [
+  { date, mealType: 'lunch' as const },
+  { date, mealType: 'dinner' as const },
+])
+const FOODS = [
+  food('fish'),
+  food('chicken'),
+  food('rice', { categories: ['carb'] }),
+  food('salad', { categories: ['vegetable'] }),
+  food('omelette', { categories: ['protein'], mealTypes: ['breakfast'] }),
+]
+
+describe('requestsOfWeek', () => {
+  it('keeps requests whose day, or week when no day, is in the week', () => {
+    const all = [
+      req('a', 'fish'),
+      req('b', 'fish', { week: '2026-12-06' }),
+      req('c', 'fish', { week: '2026-12-06', date: '2026-12-14' }),
+      // נוצרה כשהשבוע התחיל ביום שני: שייכת לשבוע שבו נמצא אותו יום
+      req('d', 'fish', { week: '2026-12-14' }),
+      req('e', 'fish', { week: '2026-12-20' }),
+    ]
+    expect(requestsOfWeek(all, WEEK).map((r) => r.id)).toEqual(['a', 'c', 'd'])
+  })
+})
+
+describe('fulfilledAt', () => {
+  const days: Record<string, Day> = {
+    '2026-12-14': {
+      date: '2026-12-14',
+      meals: {
+        dinner: {
+          items: [{ foodId: 'fish', name: 'fish', categories: ['protein'] }],
+          diners: 2,
+          source: 'manual',
+        },
+        lunch: {
+          items: [
+            { foodId: 'rice', name: 'rice', categories: ['carb'], leftoverFrom: '2026-12-13' },
+          ],
+          diners: 2,
+          source: 'manual',
+        },
+      },
+    } as Day,
+    '2026-12-16': {
+      date: '2026-12-16',
+      meals: {
+        lunch: {
+          items: [{ foodId: 'fish', name: 'fish', categories: ['protein'] }],
+          diners: 2,
+          source: 'manual',
+        },
+      },
+    } as Day,
+  }
+
+  it('finds the meal in the week, preferring the requested one', () => {
+    expect(fulfilledAt(req('a', 'fish'), days, WEEK)).toEqual({
+      date: '2026-12-14',
+      mealType: 'dinner',
+    })
+    expect(fulfilledAt(req('a', 'fish', { date: '2026-12-16' }), days, WEEK)).toEqual({
+      date: '2026-12-16',
+      mealType: 'lunch',
+    })
+  })
+
+  it('does not count leftovers', () => {
+    expect(fulfilledAt(req('a', 'rice'), days, WEEK)).toBeUndefined()
+  })
+})
+
+describe('placeRequests', () => {
+  const rng = seededRng(7)
+
+  it('places a request in the requested day and meal', () => {
+    const p = placeRequests(
+      TARGETS,
+      [req('a', 'fish', { date: '2026-12-15', mealType: 'dinner' })],
+      FOODS,
+      { rng },
+    )
+    expect([...p.placed.keys()]).toEqual(['2026-12-15:dinner'])
+    expect(p.unplaced).toEqual([])
+  })
+
+  it('places a request without a meal only in meals the food fits', () => {
+    const p = placeRequests(TARGETS, [req('a', 'omelette')], FOODS, { rng })
+    expect(p.unplaced).toEqual([{ request: req('a', 'omelette'), reason: 'noMeal' }])
+  })
+
+  it('spreads requests over different days', () => {
+    const requests = ['fish', 'chicken', 'rice', 'salad'].map((f, i) => req(String(i), f))
+    const p = placeRequests(TARGETS, requests, FOODS, { rng })
+    const dates = [...p.placed.keys()].map((k) => k.split(':')[0])
+    expect(new Set(dates).size).toBe(4)
+  })
+
+  it('places two requests for the same food once', () => {
+    const p = placeRequests(
+      TARGETS,
+      [req('a', 'fish'), req('b', 'fish', { requestedBy: 'u2' })],
+      FOODS,
+      { rng },
+    )
+    expect(p.placed.size).toBe(1)
+    expect([...p.placed.values()][0].map((r) => r.id).sort()).toEqual(['a', 'b'])
+  })
+
+  it('explains why a request was not placed', () => {
+    const p = placeRequests(
+      [{ date: '2026-12-15', mealType: 'dinner' }],
+      [req('gone', 'nothing'), req('day', 'fish', { date: '2026-12-16' }), req('cook', 'chicken')],
+      [...FOODS.filter((f) => f.id !== 'chicken'), food('chicken', { cooks: ['dana'] })],
+      { rng, cookFor: () => 'guy' },
+    )
+    expect(Object.fromEntries(p.unplaced.map((u) => [u.request.id, u.reason]))).toEqual({
+      gone: 'missing',
+      day: 'noMeal',
+      cook: 'cook',
+    })
+  })
+})
+
+describe('recommendMany with requests', () => {
+  it('puts the requested food in its meal and fills the rest of the template', () => {
+    const targets: PlanTarget[] = [{ date: '2026-12-15', mealType: 'dinner' }]
+    const placement = placeRequests(targets, [req('a', 'fish')], FOODS, { rng: seededRng(1) })
+    const plan = recommendMany(targets, {
+      foods: FOODS,
+      usage: new Map(),
+      rng: seededRng(1),
+      templates: undefined,
+      diners: 2,
+      requestedFor: (t) => requestedFoodIds(placement, t),
+    })
+    const items = plan.get(targetKey(targets[0]))!
+    expect(items[0]).toMatchObject({ foodId: 'fish', servings: 2 })
+    // הדג מכסה את משבצת החלבון: אין עוד חלבון, ויש פחמימה וירק
+    expect(items.map((i) => i.categories[0]).sort()).toEqual(['carb', 'protein', 'vegetable'])
+  })
+})

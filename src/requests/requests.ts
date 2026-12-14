@@ -1,0 +1,145 @@
+import type { FoodWithId } from '../data/foods'
+import type { Day, FoodRequestWithId } from '../data/types'
+import { MEAL_TYPES } from '../data/types'
+import { canCook } from '../cooks/cooks'
+import { targetKey, type PlanTarget, type Rng } from '../recommend/recommend'
+import { addDays, type ISODate } from '../week/dates'
+
+/**
+ * v2.13.0: בקשות למאכלים לשבוע (DESIGN §5.12). הכול כאן טהור, כמו ההמלצות.
+ */
+
+/** טווח השבועות לשאילתה: שבוע לכל כיוון, כי יום תחילת השבוע יכול להשתנות */
+export function requestQueryRange(start: ISODate): { from: ISODate; to: ISODate } {
+  return { from: addDays(start, -6), to: addDays(start, 6) }
+}
+
+/** היום שהבקשה שייכת אליו: היום שביקשו, ואם לא ביקשו, תחילת השבוע שבו נוצרה */
+function anchorOf(request: Pick<FoodRequestWithId, 'week' | 'date'>): ISODate {
+  return request.date ?? request.week
+}
+
+/** הבקשות של השבוע הזה, לפי הסדר: קודם הישנות */
+export function requestsOfWeek(
+  requests: FoodRequestWithId[],
+  dates: ISODate[],
+): FoodRequestWithId[] {
+  const inWeek = new Set(dates)
+  return requests
+    .filter((r) => inWeek.has(anchorOf(r)))
+    .sort(
+      (a, b) =>
+        (a.createdAt?.toMillis?.() ?? Infinity) - (b.createdAt?.toMillis?.() ?? Infinity) ||
+        a.id.localeCompare(b.id),
+    )
+}
+
+/**
+ * איפה המאכל כבר בתפריט של השבוע (לא כשאריות), או undefined. ביקשו יום או ארוחה:
+ * קודם שם, ואם לא, בכל השבוע.
+ */
+export function fulfilledAt(
+  request: Pick<FoodRequestWithId, 'foodId' | 'date' | 'mealType'>,
+  days: Record<ISODate, Day | undefined>,
+  dates: ISODate[],
+): PlanTarget | undefined {
+  const all = dates.flatMap((date) =>
+    MEAL_TYPES.flatMap((mealType) =>
+      (days[date]?.meals[mealType]?.items ?? []).some(
+        (i) => i.foodId === request.foodId && !i.leftoverFrom,
+      )
+        ? [{ date, mealType }]
+        : [],
+    ),
+  )
+  const exact = all.find(
+    (t) =>
+      (!request.date || t.date === request.date) &&
+      (!request.mealType || t.mealType === request.mealType),
+  )
+  return exact ?? all[0]
+}
+
+/** למה בקשה לא נכנסה להמלצה */
+export type UnplacedReason = 'missing' | 'noMeal' | 'cook'
+
+export type RequestPlacement = {
+  /** targetKey -> הבקשות שנכנסו לארוחה הזו */
+  placed: Map<string, FoodRequestWithId[]>
+  unplaced: { request: FoodRequestWithId; reason: UnplacedReason }[]
+}
+
+/** כמה מגבלות יש בבקשה: יום וארוחה קודם, אחר כך אחת מהן, ואחר כך בלי */
+function specificity(r: FoodRequestWithId): number {
+  return (r.date ? 1 : 0) + (r.mealType ? 1 : 0)
+}
+
+/**
+ * משבץ את הבקשות בארוחות שממליצים עליהן, לפני ההגרלה הרגילה. כל בקשה נכנסת לארוחה
+ * שמתאימה ליום ולארוחה שביקשו (אם ביקשו), שהמאכל מתאים לה (אם לא ביקשו ארוחה),
+ * ושהמבשל יודע להכין. מבין המתאימות: זו שיש בה הכי מעט בקשות, ואז היום שיש בו
+ * הכי מעט, ובהגרלה. שתי בקשות לאותו מאכל נכנסות פעם אחת, אם המקום מתאים לשתיהן.
+ */
+export function placeRequests(
+  targets: PlanTarget[],
+  requests: FoodRequestWithId[],
+  foods: FoodWithId[],
+  options: { cookFor?: (target: PlanTarget) => string | undefined; rng: Rng },
+): RequestPlacement {
+  const byId = new Map(foods.map((f) => [f.id, f]))
+  const placed = new Map<string, FoodRequestWithId[]>()
+  const unplaced: RequestPlacement['unplaced'] = []
+  const perDay = new Map<ISODate, number>()
+  const where = new Map<string, PlanTarget[]>()
+
+  const ordered = [...requests].sort((a, b) => specificity(b) - specificity(a))
+  for (const request of ordered) {
+    const food = byId.get(request.foodId)
+    if (!food || food.archived) {
+      unplaced.push({ request, reason: 'missing' })
+      continue
+    }
+    const fits = targets.filter(
+      (t) =>
+        (!request.date || t.date === request.date) &&
+        (request.mealType ? t.mealType === request.mealType : food.mealTypes.includes(t.mealType)),
+    )
+    // כבר שובץ מאכל זהה במקום שמתאים גם לבקשה הזו
+    const same = (where.get(food.id) ?? []).find((t) =>
+      fits.some((f) => targetKey(f) === targetKey(t)),
+    )
+    if (same) {
+      placed.get(targetKey(same))!.push(request)
+      continue
+    }
+    if (fits.length === 0) {
+      unplaced.push({ request, reason: 'noMeal' })
+      continue
+    }
+    const cookable = fits.filter(
+      (t) =>
+        canCook(food, options.cookFor?.(t)) &&
+        // מאכל לא חוזר באותה ארוחה
+        !(placed.get(targetKey(t)) ?? []).some((r) => r.foodId === food.id),
+    )
+    if (cookable.length === 0) {
+      unplaced.push({ request, reason: 'cook' })
+      continue
+    }
+    const load = (t: PlanTarget) =>
+      (placed.get(targetKey(t))?.length ?? 0) * 100 + (perDay.get(t.date) ?? 0)
+    const least = Math.min(...cookable.map(load))
+    const best = cookable.filter((t) => load(t) === least)
+    const target = best[Math.min(best.length - 1, Math.floor(options.rng() * best.length))]
+    const key = targetKey(target)
+    placed.set(key, [...(placed.get(key) ?? []), request])
+    perDay.set(target.date, (perDay.get(target.date) ?? 0) + 1)
+    where.set(food.id, [...(where.get(food.id) ?? []), target])
+  }
+  return { placed, unplaced }
+}
+
+/** המאכלים שנכנסו לארוחה בגלל בקשה, בלי כפילויות */
+export function requestedFoodIds(placement: RequestPlacement, target: PlanTarget): string[] {
+  return [...new Set((placement.placed.get(targetKey(target)) ?? []).map((r) => r.foodId))]
+}
