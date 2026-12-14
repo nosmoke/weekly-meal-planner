@@ -512,9 +512,9 @@ test(
 
 test(
   'bug: a recommendation puts leftovers on the day the dish is cooked',
-  { tag: ['@bug', '@v2.10.1'] },
+  { tag: ['@bug', '@v2.12.1'] },
   async ({ page }) => {
-    // עד 2.10.0 ההמלצה לערב לקחה את השאריות של מה שבושל בצהריים של אותו יום
+    // עד 2.12.0 ההמלצה לערב לקחה את השאריות של מה שבושל בצהריים של אותו יום
     await signInToWeek(page, GUY.email, GUY.name)
     await goTo(page, '#/foods')
     await page.getByLabel('חיפוש מאכל').fill('חזה עוף')

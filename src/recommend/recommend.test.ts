@@ -200,7 +200,7 @@ describe('leftovers in recommendations', () => {
     }
   })
 
-  it('ignores leftovers cooked earlier the same day (v2.10.1)', () => {
+  it('ignores leftovers cooked earlier the same day (v2.12.1)', () => {
     for (const seed of [1, 2, 3, 4, 5]) {
       const items = recommendMeal(
         input({ rng: seededRng(seed), leftovers: [stew], date: '2026-12-07', diners: 2 }),
@@ -287,7 +287,7 @@ describe('leftovers and quick days in a weekly plan (v1.7.0)', () => {
     expect(at(3).leftoverFrom).toBeUndefined()
   })
 
-  it('never plans leftovers on the day the dish is cooked (v2.10.1)', () => {
+  it('never plans leftovers on the day the dish is cooked (v2.12.1)', () => {
     const foods = [
       food('stew', 'תבשיל', { yieldServings: 6, mealTypes: ['lunch', 'dinner'] }),
       food('egg', 'ביצה', { mealTypes: ['lunch', 'dinner'] }),
@@ -308,7 +308,7 @@ describe('leftovers and quick days in a weekly plan (v1.7.0)', () => {
     }
   })
 
-  it('leaves a keepsDays 0 dish out of later meals of the same day (v2.10.1)', () => {
+  it('leaves a keepsDays 0 dish out of later meals of the same day (v2.12.1)', () => {
     const foods = [food('salad', 'סלט', { yieldServings: 6, keepsDays: 0 })]
     const plan = recommendMany(
       [

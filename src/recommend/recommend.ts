@@ -132,7 +132,7 @@ export const SAUCE_BOOST = 4
 export function recommendMeal(input: RecommendInput): MealItem[] {
   const { foods, mealType, date, template, usage, rng } = input
   const locked = input.locked ?? []
-  // v2.10.1: שאריות רק מיום קודם, לא מארוחה מוקדמת יותר באותו יום (DESIGN §5.4)
+  // v2.12.1: שאריות רק מיום קודם, לא מארוחה מוקדמת יותר באותו יום (DESIGN §5.4)
   const leftovers = (input.leftovers ?? []).filter((l) => l.from < date)
   const chosenIds = new Set(locked.flatMap((i) => (i.foodId ? [i.foodId] : [])))
   // v2.8.0: שאריות של רוטב (DESIGN §5.11): מעדיפים מאכל שהולך איתן, ומצרפים אותן אליו
@@ -247,7 +247,7 @@ export function recommendMany(
     const fromPlan = planned.filter(
       (l) =>
         byId.get(l.foodId)?.mealTypes.includes(mealType) &&
-        // v2.10.1: לא באותו יום שבו מכינים את המאכל, רק בימים שאחריו
+        // v2.12.1: לא באותו יום שבו מכינים את המאכל, רק בימים שאחריו
         l.from < date &&
         daysBetween(l.from, date) <= keepDays(byId.get(l.foodId)),
     )
