@@ -123,9 +123,9 @@ export function createFood(
 
 /**
  * v1.10.0: מי יודע להכין שייך ללוח, ולכן לא עובר בייצוא (FoodFields). v2.8.0: גם עם מה
- * רוטב הולך, כי אלה מזהים של מאכלים בלוח
+ * רוטב הולך, ו-v2.15.0 השדרוגים, כי אלה מזהים של מאכלים בלוח
  */
-export type EditableFood = FoodFields & Pick<Food, 'cooks' | 'pairsWith'>
+export type EditableFood = FoodFields & Pick<Food, 'cooks' | 'pairsWith' | 'upgrades'>
 
 export async function addFood(plannerId: string, uid: string, food: EditableFood) {
   await addFoods(plannerId, uid, [food])

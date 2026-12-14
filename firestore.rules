@@ -364,7 +364,7 @@ service cloud.firestore {
     }
 
     function validFood(f) {
-      return f.keys().hasOnly(['name', 'categories', 'mealTypes', 'kosherType', 'tags', 'favorite', 'archived', 'yieldServings', 'keepsDays', 'pairsWith', 'prep', 'cooks', 'recipe', 'external', 'createdAt', 'updatedAt', 'updatedBy'])
+      return f.keys().hasOnly(['name', 'categories', 'mealTypes', 'kosherType', 'tags', 'favorite', 'archived', 'yieldServings', 'keepsDays', 'pairsWith', 'upgrades', 'prep', 'cooks', 'recipe', 'external', 'createdAt', 'updatedAt', 'updatedBy'])
         && f.keys().hasAll(['name', 'categories', 'mealTypes', 'createdAt', 'updatedAt', 'updatedBy'])
         && isShortString(f.name, 100)
         && f.categories is list && f.categories.size() >= 1 && f.categories.size() <= 8
@@ -380,6 +380,8 @@ service cloud.firestore {
         // v2.8.0: כמה ימים השאריות טובות, ועם מה רוטב הולך (מזהי מאכלים)
         && (!('keepsDays' in f) || isIntBetween(f.keepsDays, 0, 7))
         && (!('pairsWith' in f) || (f.pairsWith is list && f.pairsWith.size() <= 30))
+        // v2.15.0: שדרוגים למנה (מזהי מאכלים)
+        && (!('upgrades' in f) || (f.upgrades is list && f.upgrades.size() <= 30))
         && (!('prep' in f) || validPrep(f.prep))
         // v1.10.0: מי יודע להכין
         && (!('cooks' in f) || (f.cooks is list && f.cooks.size() <= 30))

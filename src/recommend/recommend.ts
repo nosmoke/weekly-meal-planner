@@ -4,6 +4,7 @@ import { addDays, daysBetween, type ISODate } from '../week/dates'
 import { defaultServings, keepDays, leftoverItem, type Leftover } from '../week/leftovers'
 import { goesWith, isSauce } from '../sauces/sauces'
 import { isQuick } from '../prep/prep'
+import { freshUpgradeIds } from '../upgrades/upgrades'
 import { canCook } from '../cooks/cooks'
 import { MEAL_TYPES } from '../data/types'
 
@@ -128,6 +129,12 @@ export type RecommendInput = {
 /** v2.8.0: כמה פעמים מאכל שהולך עם שאריות של רוטב מועדף על מאכל אחר באותה משבצת */
 export const SAUCE_BOOST = 4
 
+/**
+ * v2.15.0: כמה פעמים שדרוג של מנה שמכינים בארוחה מועדף על מאכל אחר באותה משבצת
+ * (DESIGN §5.13). מנה שבאה משאריות לא מעדיפה את השדרוגים שלה
+ */
+export const UPGRADE_BOOST = 4
+
 /** המלצה לארוחה אחת. מחזירה את הפריטים הנעולים ואחריהם את מה שנבחר. */
 export function recommendMeal(input: RecommendInput): MealItem[] {
   const { foods, mealType, date, template, usage, rng } = input
@@ -155,6 +162,8 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
   const picked: MealItem[] = []
   template.forEach((slot, index) => {
     if (coveredBy.has(index)) return
+    // שדרוגים של מנות שכבר בארוחה, לפי מה שנבחר עד עכשיו
+    const upgradeIds = freshUpgradeIds([...locked, ...picked], foods)
     const leftover = leftovers.find(
       (l) => !chosenIds.has(l.foodId) && l.categories.some((c) => slot.categories.includes(c)),
     )
@@ -167,7 +176,7 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
       (f) =>
         !f.archived &&
         !chosenIds.has(f.id) &&
-        f.mealTypes.includes(mealType) &&
+        (f.mealTypes.includes(mealType) || upgradeIds.has(f.id)) &&
         canCook(f, input.cook) &&
         f.categories.some((c: Category) => slot.categories.includes(c)),
     )
@@ -178,7 +187,10 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
     const food = weightedPick(
       candidates.map((f) => ({
         value: f,
-        weight: scoreFood(f, date, usage) * (goesWithSauce(f) ? SAUCE_BOOST : 1),
+        weight:
+          scoreFood(f, date, usage) *
+          (goesWithSauce(f) ? SAUCE_BOOST : 1) *
+          (upgradeIds.has(f.id) ? UPGRADE_BOOST : 1),
       })),
       rng,
     )

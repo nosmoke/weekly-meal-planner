@@ -17,6 +17,7 @@ import { ADVANCE_KINDS, PREP_LIMITS, type AdvanceKind, type Prep } from '../prep
 import { Modal } from './Modal'
 import { MAX_KEEP_DAYS } from '../week/leftovers'
 import { PAIRS_MAX, isSauce } from '../sauces/sauces'
+import { UPGRADES_MAX } from '../upgrades/upgrades'
 
 type Props = {
   plannerId: string
@@ -79,6 +80,9 @@ export function FoodEditor({
   const [keepText, setKeepText] = useState(str(food?.keepsDays))
   const [pairs, setPairs] = useState<string[]>(food?.pairsWith ?? [])
   const [pairSearch, setPairSearch] = useState('')
+  // v2.15.0: שדרוגים למנה (DESIGN §5.13)
+  const [upgrades, setUpgrades] = useState<string[]>(food?.upgrades ?? [])
+  const [upgradeSearch, setUpgradeSearch] = useState('')
   const sauce = categories.includes('sauce')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -184,6 +188,10 @@ export function FoodEditor({
     // רק מאכלים שעדיין במאגר. בלי סוג רוטב: נשאר מה שהיה, כדי שלא יימחק בטעות
     const knownPairs = pairs.filter((id) => allFoods.some((f) => f.id === id)).slice(0, PAIRS_MAX)
     if (knownPairs.length > 0) fields.pairsWith = knownPairs
+    const knownUpgrades = upgrades
+      .filter((id) => id !== food?.id && allFoods.some((f) => f.id === id))
+      .slice(0, UPGRADES_MAX)
+    if (knownUpgrades.length > 0) fields.upgrades = knownUpgrades
     // רק חברים שעדיין בלוח. אף אחד: כל אחד יכול. בלי בחירה מוצגת: בלי שינוי
     const known =
       cooks.length > 1 ? foodCooks.filter((c) => cooks.some((m) => m.id === c)) : foodCooks
@@ -300,16 +308,34 @@ export function FoodEditor({
           </label>
 
           {(sauce || pairs.length > 0) && (
-            <PairsPicker
+            <FoodsPicker
               self={food?.id}
               allFoods={allFoods}
               selected={pairs}
               onChange={setPairs}
               search={pairSearch}
               onSearch={setPairSearch}
+              labels={PAIR_LABELS}
+              allow={(f) => !isSauce(f)}
+              max={PAIRS_MAX}
             />
           )}
           {food && !sauce && <PairedSauces food={food} allFoods={allFoods} />}
+
+          {(!sauce || upgrades.length > 0) && (
+            <FoodsPicker
+              self={food?.id}
+              allFoods={allFoods}
+              selected={upgrades}
+              onChange={setUpgrades}
+              search={upgradeSearch}
+              onSearch={setUpgradeSearch}
+              labels={UPGRADE_LABELS}
+              allow={() => true}
+              max={UPGRADES_MAX}
+            />
+          )}
+          {food && <UpgradeOf food={food} allFoods={allFoods} />}
 
           <fieldset className="field prep-fields">
             <legend>{he.prep.title}</legend>
@@ -497,14 +523,27 @@ export function FoodEditor({
   )
 }
 
-/** v2.8.0: ברוטב: עם מה הוא הולך. הנבחרים כצ'יפים להסרה, וחיפוש להוספה (DESIGN §5.11) */
-function PairsPicker({
+type PickerLabels = {
+  legend: string
+  hint: string
+  search: string
+  remove: (name: string) => string
+}
+
+/**
+ * רשימת מאכלים מהמאגר: הנבחרים כצ'יפים להסרה, וחיפוש להוספה. v2.8.0: ברוטב, עם מה הוא
+ * הולך (DESIGN §5.11). v2.15.0: במנה, השדרוגים שלה (DESIGN §5.13)
+ */
+function FoodsPicker({
   self,
   allFoods,
   selected,
   onChange,
   search,
   onSearch,
+  labels,
+  allow,
+  max,
 }: {
   self?: string
   allFoods: FoodWithId[]
@@ -512,6 +551,9 @@ function PairsPicker({
   onChange: (ids: string[]) => void
   search: string
   onSearch: (text: string) => void
+  labels: PickerLabels
+  allow: (food: FoodWithId) => boolean
+  max: number
 }) {
   const byId = new Map(allFoods.map((f) => [f.id, f]))
   const term = normalizeName(search)
@@ -521,7 +563,7 @@ function PairsPicker({
           (f) =>
             f.id !== self &&
             !f.archived &&
-            !isSauce(f) &&
+            allow(f) &&
             !selected.includes(f.id) &&
             normalizeName(f.name).includes(term),
         )
@@ -529,7 +571,7 @@ function PairsPicker({
     : []
   return (
     <fieldset className="field pairs-fields">
-      <legend>{he.sauces.pairsWith}</legend>
+      <legend>{labels.legend}</legend>
       {selected.length > 0 ? (
         <ul className="chip-row">
           {selected.flatMap((id) => {
@@ -540,7 +582,7 @@ function PairsPicker({
                     <button
                       type="button"
                       className="chip selected"
-                      aria-label={he.sauces.removePair(f.name)}
+                      aria-label={labels.remove(f.name)}
                       onClick={() => onChange(selected.filter((s) => s !== id))}
                     >
                       {f.name} ✕
@@ -551,14 +593,14 @@ function PairsPicker({
           })}
         </ul>
       ) : (
-        <small className="muted">{he.sauces.pairsHint}</small>
+        <small className="muted">{labels.hint}</small>
       )}
-      {selected.length < PAIRS_MAX && (
+      {selected.length < max && (
         <input
           type="search"
           value={search}
-          placeholder={he.sauces.pairsSearch}
-          aria-label={he.sauces.pairsSearch}
+          placeholder={labels.search}
+          aria-label={labels.search}
           onChange={(e) => onSearch(e.target.value)}
         />
       )}
@@ -582,6 +624,27 @@ function PairsPicker({
       )}
     </fieldset>
   )
+}
+
+const PAIR_LABELS: PickerLabels = {
+  legend: he.sauces.pairsWith,
+  hint: he.sauces.pairsHint,
+  search: he.sauces.pairsSearch,
+  remove: he.sauces.removePair,
+}
+
+const UPGRADE_LABELS: PickerLabels = {
+  legend: he.upgrades.title,
+  hint: he.upgrades.hint,
+  search: he.upgrades.search,
+  remove: he.upgrades.remove,
+}
+
+/** v2.15.0: במאכל שהוא שדרוג: של אילו מנות (נקבע במנה) */
+function UpgradeOf({ food, allFoods }: { food: FoodWithId; allFoods: FoodWithId[] }) {
+  const bases = allFoods.filter((f) => !f.archived && f.upgrades?.includes(food.id))
+  if (bases.length === 0) return null
+  return <p className="muted small">{he.upgrades.upgradeOf(bases.map((b) => b.name).join(', '))}</p>
 }
 
 /** v2.8.0: במאכל שאינו רוטב: אילו רטבים הולכים איתו (נקבע ברוטב) */
