@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { onShortcut, takePending } from '../shortcuts/shortcuts'
 import { patchFood, seedFoods, subscribeFoods, type FoodWithId } from '../data/foods'
-import { CATEGORIES, visibleMealTypes, type PlannerWithId, type Role } from '../data/types'
+import {
+  canEditRole,
+  CATEGORIES,
+  visibleMealTypes,
+  type PlannerWithId,
+  type Role,
+} from '../data/types'
 import { toExportFile } from '../foods/exchange'
 import { EMPTY_FILTER, filterFoods, type FoodFilter } from '../foods/filter'
 import { he } from '../i18n/he'
@@ -54,7 +60,7 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
     [],
   )
 
-  const canEdit = role !== 'viewer'
+  const canEdit = canEditRole(role)
   const shownMeals = visibleMealTypes(planner.settings)
   const [foods, setFoods] = useState<FoodWithId[]>()
   const [error, setError] = useState(false)
@@ -161,7 +167,11 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
         </div>
       </div>
 
-      {!canEdit && <p className="notice-inline">{he.foods.viewerNotice}</p>}
+      {!canEdit && (
+        <p className="notice-inline">
+          {role === 'requester' ? he.foods.requesterNotice : he.foods.viewerNotice}
+        </p>
+      )}
       {error && (
         <p className="error" role="alert">
           {he.foods.error}

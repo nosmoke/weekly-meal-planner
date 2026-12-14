@@ -5,7 +5,21 @@
 import type { Timestamp } from 'firebase/firestore'
 import type { StoredThemePreference } from '../theme/theme'
 
-export type Role = 'owner' | 'editor' | 'viewer'
+/** v2.11.0: 'requester' (מבקש): רואה הכול, ויכול רק לבקש מאכלים לשבוע (DESIGN §6) */
+export type Role = 'owner' | 'editor' | 'requester' | 'viewer'
+
+/** תפקיד שאפשר להזמין אליו או לשנות אליו חבר */
+export type MemberRole = Exclude<Role, 'owner'>
+
+/** מי עורך תפריטים, מאכלים והגדרות */
+export function canEditRole(role: Role): boolean {
+  return role === 'owner' || role === 'editor'
+}
+
+/** v2.11.0: מי יכול לבקש מאכלים לשבוע */
+export function canRequestRole(role: Role): boolean {
+  return role !== 'viewer'
+}
 
 export const CATEGORIES = [
   'protein',
@@ -126,7 +140,7 @@ export type PlannerWithId = Planner & { id: string }
 export type Invite = {
   plannerName: string
   email: string
-  role: 'editor' | 'viewer'
+  role: MemberRole
   invitedBy: string
   invitedByName: string
   status: 'pending' | 'accepted'
@@ -213,6 +227,24 @@ export type Day = {
   updatedAt: Timestamp
   updatedBy: string
 }
+
+/**
+ * v2.11.0: planners/{plannerId}/requests/{requestId}: בקשה למאכל מהמאגר לשבוע (DESIGN §4.9).
+ * נפרדת מההמלצה: אחד מבקש, ומי שבונה את התפריט רואה את הבקשות ומתחשב בהן.
+ */
+export type FoodRequest = {
+  foodId: string
+  /** תחילת השבוע (לפי weekStartDay) כשנוצרה הבקשה. לשאילתה לפי שבוע */
+  week: string
+  /** יום רצוי בתוך השבוע. חסר: מתי שנוח */
+  date?: string
+  /** ארוחה רצויה. חסר: כל ארוחה שהמאכל מתאים לה */
+  mealType?: MealType
+  requestedBy: string
+  createdAt: Timestamp
+}
+
+export type FoodRequestWithId = FoodRequest & { id: string }
 
 export const DEFAULT_SETTINGS: PlannerSettings = {
   weekStartDay: 0,

@@ -226,6 +226,8 @@ export function recommendMany(
     maxMinutesFor?: (target: PlanTarget) => number | undefined
     /** v1.10.0: מי מבשל בכל ארוחה */
     cookFor?: (target: PlanTarget) => string | undefined
+    /** v2.11.0: מאכלים מבוקשים לכל ארוחה (placeRequests). נכנסים כמו פריטים נעולים */
+    requestedFor?: (target: PlanTarget) => string[]
   },
 ): Map<string, MealItem[]> {
   const usage: Usage = new Map([...base.usage].map(([k, v]) => [k, [...v]]))
@@ -251,8 +253,24 @@ export function recommendMany(
     const leftovers = [...(base.leftoversFor?.({ date, mealType }) ?? []), ...fromPlan]
       .map((l) => ({ ...l, servings: l.servings - (used.get(usedKey(l.foodId, l.from)) ?? 0) }))
       .filter((l) => l.servings > 0)
+    const diners = base.dinersFor?.({ date, mealType }) ?? base.diners ?? 0
+    // v2.11.0: מאכל מבוקש נכנס לפני ההגרלה, ומכסה משבצת שמתאימה לו (DESIGN §5.12)
+    const requested = (base.requestedFor?.({ date, mealType }) ?? []).flatMap((id) => {
+      const food = byId.get(id)
+      return food
+        ? [
+            {
+              foodId: food.id,
+              name: food.name,
+              categories: food.categories,
+              ...(diners > 0 ? { servings: defaultServings(food, diners) } : {}),
+            },
+          ]
+        : []
+    })
     const items = recommendMeal({
       ...base,
+      locked: requested,
       usage,
       date,
       mealType,
@@ -262,7 +280,6 @@ export function recommendMany(
       maxMinutes: base.maxMinutesFor?.({ date, mealType }),
       cook: base.cookFor?.({ date, mealType }),
     })
-    const diners = base.dinersFor?.({ date, mealType }) ?? base.diners ?? 0
     for (const item of items) {
       if (item.foodId && item.leftoverFrom) {
         const k = usedKey(item.foodId, item.leftoverFrom)

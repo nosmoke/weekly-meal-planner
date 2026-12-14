@@ -10,6 +10,7 @@ import {
   type PlannerWithId,
   type Role,
   type WeekDay,
+  canEditRole,
 } from '../data/types'
 import { he } from '../i18n/he'
 import { SettingsCard } from './SettingsCard'
@@ -25,7 +26,7 @@ type Props = {
 type Status = 'idle' | 'saving' | 'saved' | 'error'
 
 export function SettingsScreen({ planner, role }: Props) {
-  const readOnly = role === 'viewer'
+  const readOnly = !canEditRole(role)
   const [name, setName] = useState(planner.name)
   const [weekStartDay, setWeekStartDay] = useState<WeekDay>(planner.settings.weekStartDay)
   // v2.10.0: אילו ארוחות מוצגות בלוח, כל צירוף של 1 עד 5 (DESIGN §4.2)
@@ -119,7 +120,11 @@ export function SettingsScreen({ planner, role }: Props) {
 
   return (
     <SettingsCard id="board" title={he.settings.title}>
-      {readOnly && <p className="notice-inline">{he.settings.viewerNotice}</p>}
+      {readOnly && (
+        <p className="notice-inline">
+          {role === 'requester' ? he.settings.requesterNotice : he.settings.viewerNotice}
+        </p>
+      )}
       <form className="form" onSubmit={handleSubmit}>
         <fieldset disabled={readOnly || status === 'saving'}>
           <label className="field">

@@ -21,7 +21,7 @@ type Props = {
   role: Role
 }
 
-const ROLE_ORDER: Record<Role, number> = { owner: 0, editor: 1, viewer: 2 }
+const ROLE_ORDER: Record<Role, number> = { owner: 0, editor: 1, requester: 2, viewer: 3 }
 
 /** חברים בלוח, הזמנות וקישור הצטרפות (DESIGN §6). רק הבעלים מנהל. */
 export function SharingSettings({ uid, displayName, planner, role }: Props) {
@@ -103,6 +103,7 @@ export function SharingSettings({ uid, displayName, planner, role }: Props) {
                         }
                       >
                         <option value="editor">{he.planners.roles.editor}</option>
+                        <option value="requester">{he.planners.roles.requester}</option>
                         <option value="viewer">{he.planners.roles.viewer}</option>
                       </select>
                       <button
@@ -227,6 +228,7 @@ function InviteManager({ uid, displayName, planner, memberEmails }: InviteManage
                 onChange={(e) => setInviteRole(e.target.value as Invite['role'])}
               >
                 <option value="editor">{he.planners.roles.editor}</option>
+                <option value="requester">{he.planners.roles.requester}</option>
                 <option value="viewer">{he.planners.roles.viewer}</option>
               </select>
             </label>

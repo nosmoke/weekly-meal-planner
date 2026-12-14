@@ -32,6 +32,7 @@ import {
   bob,
   carol,
   createEnv,
+  dave,
   mallory,
   newPlanner,
   seed,
@@ -828,6 +829,142 @@ describe('planner subcollections', () => {
       setDoc(doc(as(env, bob), 'planners/p1/days/not-a-date'), {
         ...day(bob.uid),
         date: 'not-a-date',
+      }),
+    )
+  })
+})
+
+describe('requests and the requester role (v2.11.0)', () => {
+  beforeEach(async () => {
+    await allow(env, dave)
+    await seedPlanner(env, 'p1', {
+      alice: 'owner',
+      bob: 'editor',
+      carol: 'viewer',
+      dave: 'requester',
+    })
+    await seed(env, async (db) => {
+      await setDoc(doc(db, 'planners/p1/foods/fish'), {
+        name: 'דג',
+        categories: ['protein'],
+        mealTypes: ['dinner'],
+        createdAt: Timestamp.now(),
+        updatedAt: Timestamp.now(),
+        updatedBy: 'alice',
+      })
+    })
+  })
+
+  const request = (uid: string, extra: Record<string, unknown> = {}) => ({
+    foodId: 'fish',
+    week: '2026-12-13',
+    requestedBy: uid,
+    createdAt: serverTimestamp(),
+    ...extra,
+  })
+  const requests = (user: typeof alice) => collection(as(env, user), 'planners/p1/requests')
+
+  it('lets the owner, editors and requesters request, but not viewers or outsiders', async () => {
+    await assertSucceeds(addDoc(requests(alice), request(alice.uid)))
+    await assertSucceeds(addDoc(requests(bob), request(bob.uid)))
+    await assertSucceeds(
+      addDoc(requests(dave), request(dave.uid, { date: '2026-12-15', mealType: 'dinner' })),
+    )
+    await assertFails(addDoc(requests(carol), request(carol.uid)))
+    await assertFails(addDoc(requests(mallory), request(mallory.uid)))
+  })
+
+  it('lets every member read requests', async () => {
+    await assertSucceeds(addDoc(requests(dave), request(dave.uid)))
+    for (const user of [alice, bob, carol, dave]) {
+      await assertSucceeds(getDocs(requests(user)))
+    }
+    await assertFails(getDocs(requests(mallory)))
+  })
+
+  it('validates request fields', async () => {
+    const db = requests(dave)
+    await assertFails(addDoc(db, request(bob.uid)))
+    await assertFails(addDoc(db, request(dave.uid, { foodId: 'nothing' })))
+    await assertFails(addDoc(db, request(dave.uid, { week: 'tomorrow' })))
+    await assertFails(addDoc(db, request(dave.uid, { date: '15/12' })))
+    await assertFails(addDoc(db, request(dave.uid, { mealType: 'brunch' })))
+    await assertFails(addDoc(db, request(dave.uid, { note: 'בבקשה' })))
+    await assertFails(addDoc(db, request(dave.uid, { createdAt: Timestamp.now() })))
+    const { week: _week, ...noWeek } = request(dave.uid)
+    await assertFails(addDoc(db, noWeek))
+  })
+
+  it('lets requesters delete only their own requests, and editors any request', async () => {
+    const mine = await addDoc(requests(dave), request(dave.uid))
+    const bobs = await addDoc(requests(bob), request(bob.uid))
+    await assertFails(deleteDoc(doc(as(env, dave), bobs.path)))
+    await assertFails(deleteDoc(doc(as(env, carol), mine.path)))
+    await assertFails(updateDoc(doc(as(env, dave), mine.path), { mealType: 'lunch' }))
+    await assertSucceeds(deleteDoc(doc(as(env, dave), mine.path)))
+    const again = await addDoc(requests(dave), request(dave.uid))
+    await assertSucceeds(deleteDoc(doc(as(env, bob), again.path)))
+    await assertSucceeds(deleteDoc(doc(as(env, alice), bobs.path)))
+  })
+
+  it('keeps requesters out of meals, foods and settings', async () => {
+    const db = as(env, dave)
+    await assertSucceeds(getDoc(doc(db, 'planners/p1')))
+    await assertSucceeds(getDoc(doc(db, 'planners/p1/foods/fish')))
+    await assertFails(
+      setDoc(doc(db, 'planners/p1/days/2026-12-15'), {
+        date: '2026-12-15',
+        meals: {},
+        updatedAt: serverTimestamp(),
+        updatedBy: dave.uid,
+      }),
+    )
+    await assertFails(
+      setDoc(doc(db, 'planners/p1/foods/f2'), {
+        name: 'עוף',
+        categories: ['protein'],
+        mealTypes: ['dinner'],
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        updatedBy: dave.uid,
+      }),
+    )
+    await assertFails(
+      updateDoc(doc(db, 'planners/p1'), { name: 'שלי', updatedAt: serverTimestamp() }),
+    )
+  })
+
+  it('lets the owner make a member a requester and invite one, and a requester leave', async () => {
+    await assertSucceeds(
+      updateDoc(doc(as(env, alice), 'planners/p1'), {
+        'members.carol': 'requester',
+        updatedAt: serverTimestamp(),
+      }),
+    )
+    await assertFails(
+      updateDoc(doc(as(env, alice), 'planners/p1'), {
+        'members.carol': 'boss',
+        updatedAt: serverTimestamp(),
+      }),
+    )
+    await assertSucceeds(
+      setDoc(doc(as(env, alice), 'planners/p1/invites/erin@example.com'), {
+        plannerName: 'לוח',
+        email: 'erin@example.com',
+        role: 'requester',
+        invitedBy: alice.uid,
+        invitedByName: 'Alice',
+        status: 'pending',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }),
+    )
+    await assertSucceeds(
+      updateDoc(doc(as(env, dave), 'planners/p1'), {
+        'members.dave': deleteField(),
+        memberIds: arrayRemove(dave.uid),
+        'memberInfo.dave': deleteField(),
+        updatedAt: serverTimestamp(),
       }),
     )
   })
