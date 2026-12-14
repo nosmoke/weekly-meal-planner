@@ -115,7 +115,7 @@ export type RecommendInput = {
   rng: Rng
   /** פריטים נעולים: נשארים, וממלאים משבצת שהקטגוריה שלהם מתאימה לה. */
   locked?: MealItem[]
-  /** שאריות זמינות (DESIGN §5.4): מועדפות על פני הכנה חדשה באותה משבצת */
+  /** שאריות זמינות (DESIGN §5.4): מועדפות על פני הכנה חדשה באותה משבצת. רק מימים קודמים */
   leftovers?: Leftover[]
   /** מספר הסועדים, לכמות השאריות שנלקחת */
   diners?: number
@@ -132,10 +132,12 @@ export const SAUCE_BOOST = 4
 export function recommendMeal(input: RecommendInput): MealItem[] {
   const { foods, mealType, date, template, usage, rng } = input
   const locked = input.locked ?? []
+  // v2.12.1: שאריות רק מיום קודם, לא מארוחה מוקדמת יותר באותו יום (DESIGN §5.4)
+  const leftovers = (input.leftovers ?? []).filter((l) => l.from < date)
   const chosenIds = new Set(locked.flatMap((i) => (i.foodId ? [i.foodId] : [])))
   // v2.8.0: שאריות של רוטב (DESIGN §5.11): מעדיפים מאכל שהולך איתן, ומצרפים אותן אליו
   const byId = new Map(foods.map((f) => [f.id, f]))
-  const sauceLeftovers = (input.leftovers ?? []).flatMap((l) => {
+  const sauceLeftovers = leftovers.flatMap((l) => {
     const sauce = byId.get(l.foodId)
     return sauce && isSauce(sauce) ? [{ leftover: l, sauce }] : []
   })
@@ -153,7 +155,7 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
   const picked: MealItem[] = []
   template.forEach((slot, index) => {
     if (coveredBy.has(index)) return
-    const leftover = (input.leftovers ?? []).find(
+    const leftover = leftovers.find(
       (l) => !chosenIds.has(l.foodId) && l.categories.some((c) => slot.categories.includes(c)),
     )
     if (leftover) {
@@ -245,8 +247,9 @@ export function recommendMany(
     const fromPlan = planned.filter(
       (l) =>
         byId.get(l.foodId)?.mealTypes.includes(mealType) &&
-        daysBetween(l.from, date) <= keepDays(byId.get(l.foodId)) &&
-        (l.from < date || MEAL_TYPES.indexOf(l.mealType) < MEAL_TYPES.indexOf(mealType)),
+        // v2.12.1: לא באותו יום שבו מכינים את המאכל, רק בימים שאחריו
+        l.from < date &&
+        daysBetween(l.from, date) <= keepDays(byId.get(l.foodId)),
     )
     const leftovers = [...(base.leftoversFor?.({ date, mealType }) ?? []), ...fromPlan]
       .map((l) => ({ ...l, servings: l.servings - (used.get(usedKey(l.foodId, l.from)) ?? 0) }))

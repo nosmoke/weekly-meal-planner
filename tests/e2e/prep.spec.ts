@@ -150,6 +150,9 @@ test(
     await expect(dialog.locator('.plan-preview')).toContainText('תבשיל (שאריות)')
     await dialog.getByRole('button', { name: 'שמירת ההמלצה' }).click()
     await expect(dialog).toBeHidden()
-    await expect(dayMeal(page, 0, 'ערב')).toContainText('תבשיל (שאריות)')
+    // v2.12.1: השאריות לא באותו יום שבו מכינים, אלא ביום שאחריו
+    await expect(dayMeal(page, 0, 'ערב')).toContainText('תבשיל')
+    await expect(page.locator('.day').nth(0)).not.toContainText('שאריות')
+    await expect(page.locator('.day').nth(1)).toContainText('תבשיל (שאריות)')
   },
 )
