@@ -130,8 +130,9 @@ export const he = {
     viewerNotice: 'יש לך הרשאת צפייה בלבד בלוח הזה.',
     invalidName: (max: number) => `שם הלוח צריך להכיל בין 1 ל-${max} תווים.`,
     invalidDiners: (min: number, max: number) => `מספר הסועדים צריך להיות בין ${min} ל-${max}.`,
-    snacks: 'ארוחות ביניים',
-    snacksHint: 'מוסיף לכל יום ביניים של בוקר וביניים של אחה״צ.',
+    shownMeals: 'הארוחות בלוח',
+    shownMealsHint: 'אילו ארוחות מופיעות בכל יום: בלוח, בהמלצות ובהדפסה.',
+    pickShownMeal: 'צריך לבחור לפחות ארוחה אחת.',
   },
   categories: {
     protein: 'חלבון',

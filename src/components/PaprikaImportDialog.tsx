@@ -1,12 +1,6 @@
 import { useState, type ChangeEvent } from 'react'
 import { applyImport, type FoodWithId } from '../data/foods'
-import {
-  CATEGORIES,
-  MEAL_TYPES,
-  SNACK_MEAL_TYPES,
-  type Category,
-  type MealType,
-} from '../data/types'
+import { CATEGORIES, MEAL_TYPES, type Category, type MealType } from '../data/types'
 import {
   classifyRecipes,
   defaultMapping,
@@ -25,7 +19,8 @@ type Props = {
   plannerId: string
   uid: string
   existing: FoodWithId[]
-  snacksEnabled: boolean
+  /** v2.10.0: הארוחות שמוצגות בלוח */
+  shownMeals: MealType[]
   /** v1.11.0: נפתח מהקיצור של פפריקה, והמתכונים בלוח ההעתקה */
   fromShortcut?: boolean
   onClose: () => void
@@ -50,13 +45,17 @@ export function PaprikaImportDialog({
   plannerId,
   uid,
   existing,
-  snacksEnabled,
+  shownMeals,
   fromShortcut,
   onClose,
 }: Props) {
   const [step, setStep] = useState<Step>({ kind: 'pick' })
   const [mapping, setMapping] = useState<CategoryMapping>({})
-  const [mealTypes, setMealTypes] = useState<MealType[]>(['lunch', 'dinner'])
+  const [mealTypes, setMealTypes] = useState<MealType[]>(() => {
+    // צהריים וערב, מתוך מה שמוצג בלוח. לוח בלי שתיהן: כל הארוחות שבו
+    const main = shownMeals.filter((m) => m === 'lunch' || m === 'dinner')
+    return main.length > 0 ? main : shownMeals
+  })
   const [selected, setSelected] = useState<Set<string>>(new Set())
 
   const [pasting, setPasting] = useState(false)
@@ -133,7 +132,7 @@ export function PaprikaImportDialog({
     }
   }
 
-  const mealOptions = MEAL_TYPES.filter((m) => snacksEnabled || !SNACK_MEAL_TYPES.includes(m))
+  const mealOptions = shownMeals
   const chosenCount =
     step.kind === 'review'
       ? step.rows.filter((r) => r.status !== 'imported' && selected.has(r.recipe.uid)).length
