@@ -287,6 +287,7 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
                           {he.categories[c]}
                         </span>
                       ))}
+                      {food.upgradeOnly && <span className="tag">{he.upgrades.tag}</span>}
                       {cooks.length > 1 && food.cooks?.length ? (
                         <span className="tag cook-tag">
                           {he.cooks.badge(

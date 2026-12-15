@@ -246,6 +246,12 @@ export const he = {
     remove: (name: string) => `הסרת השדרוג ${name}`,
     upgradeOf: (names: string) => `שדרוג של: ${names}`,
     suggestions: 'שדרוגים למנה',
+    // v2.16.0
+    only: 'רק כשדרוג למנה',
+    onlyHint: 'לא מוצע לבד באף ארוחה, רק עם המנות שהוא שדרוג שלהן.',
+    tag: 'שדרוג',
+    create: (name: string) => `שדרוג חדש: ${name}`,
+    createAs: 'סוג השדרוג החדש',
   },
   prep: {
     title: 'זמני הכנה',

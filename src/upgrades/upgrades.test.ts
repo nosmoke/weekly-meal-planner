@@ -7,6 +7,7 @@ import {
   recommendMeal,
   seededRng,
 } from '../recommend/recommend'
+import { sanitizeFood } from '../foods/exchange'
 import { arrangeMeal, freshUpgradeIds, isUpgradeOf, upgradeSuggestions } from './upgrades'
 
 // v2.15.0: שדרוגים למנה (DESIGN §5.13)
@@ -140,5 +141,45 @@ describe('upgrades in recommendations', () => {
     expect(first.map((i) => i.foodId)).toEqual(['skewers', 'tortilla', 'salad'])
     expect(second.find((i) => i.foodId === 'skewers')?.leftoverFrom).toBe('2026-12-13')
     expect(second.some((i) => i.foodId === 'tortilla')).toBe(false)
+  })
+})
+
+describe('foods that are only upgrades (v2.16.0)', () => {
+  const wrap = food('wrap', { mealTypes: [], upgradeOnly: true })
+  const dish = food('dish', { categories: ['protein'], upgrades: ['wrap'] })
+  const base = {
+    foods: [dish, wrap, rice, salad],
+    mealType: 'dinner' as const,
+    date: '2026-12-13',
+    template: DEFAULT_MEAL_TEMPLATES.dinner,
+    usage: new Map(),
+    diners: 2,
+  }
+
+  it('are never recommended alone, only next to their dish', () => {
+    let withWrap = 0
+    for (let seed = 1; seed <= 100; seed++) {
+      const alone = recommendMeal({ ...base, foods: [wrap, rice, salad], rng: seededRng(seed) })
+      expect(alone.some((i) => i.foodId === 'wrap')).toBe(false)
+      const meal = recommendMeal({ ...base, rng: seededRng(seed), locked: [item(dish)] })
+      if (meal.some((i) => i.foodId === 'wrap')) withWrap++
+    }
+    expect(withWrap).toBeGreaterThan(60)
+  })
+
+  it('are suggested in the meal editor next to their dish', () => {
+    expect(upgradeSuggestions([item(dish)], base.foods).map((f) => f.id)).toEqual(['wrap'])
+  })
+
+  it('go through export and import without meals', () => {
+    expect(
+      sanitizeFood({ name: 'wrap', categories: ['carb'], mealTypes: [], upgradeOnly: true }),
+    ).toEqual({
+      name: 'wrap',
+      categories: ['carb'],
+      mealTypes: [],
+      upgradeOnly: true,
+    })
+    expect(sanitizeFood({ name: 'wrap', categories: ['carb'], mealTypes: [] })).toBeUndefined()
   })
 })

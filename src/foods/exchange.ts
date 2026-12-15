@@ -26,6 +26,7 @@ export type FoodFields = Pick<Food, 'name' | 'categories' | 'mealTypes'> &
       | 'archived'
       | 'yieldServings'
       | 'keepsDays'
+      | 'upgradeOnly'
       | 'prep'
       | 'recipe'
       | 'external'
@@ -54,6 +55,7 @@ const FIELD_KEYS = [
   'archived',
   'yieldServings',
   'keepsDays',
+  'upgradeOnly',
   'prep',
   'recipe',
   'external',
@@ -97,9 +99,13 @@ export function sanitizeFood(raw: unknown): FoodFields | undefined {
   if (!name || name.length > 100) return undefined
   const categories = uniqueKnown<Category>(raw.categories, CATEGORIES)
   const mealTypes = uniqueKnown<MealType>(raw.mealTypes, MEAL_TYPES)
-  if (categories.length === 0 || mealTypes.length === 0) return undefined
+  // v2.16.0: מאכל שהוא רק שדרוג בלי ארוחות
+  const upgradeOnly = raw.upgradeOnly === true
+  if (categories.length === 0 || (mealTypes.length === 0 && !upgradeOnly)) return undefined
 
-  const food: FoodFields = { name, categories, mealTypes }
+  const food: FoodFields = upgradeOnly
+    ? { name, categories, mealTypes: [], upgradeOnly: true }
+    : { name, categories, mealTypes }
   if (Array.isArray(raw.tags)) {
     const tags = raw.tags.filter((t): t is string => typeof t === 'string' && t.length <= 40)
     if (tags.length) food.tags = tags.slice(0, 20)

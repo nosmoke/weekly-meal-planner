@@ -674,6 +674,12 @@ describe('planner subcollections', () => {
     await assertFails(
       setDoc(ref(), dish({ upgrades: Array.from({ length: 31 }, (_, i) => `f${i}`) })),
     )
+    // v2.16.0: רק שדרוג, בלי ארוחות
+    await assertSucceeds(setDoc(ref(), dish({ mealTypes: [], upgradeOnly: true })))
+    await assertSucceeds(setDoc(ref(), dish({ mealTypes: ['dinner'], upgradeOnly: true })))
+    await assertFails(setDoc(ref(), dish({ mealTypes: [] })))
+    await assertFails(setDoc(ref(), dish({ mealTypes: [], upgradeOnly: false })))
+    await assertFails(setDoc(ref(), dish({ mealTypes: [], upgradeOnly: 'yes' })))
     // צופה לא יכול להוסיף שדרוג
     await assertFails(
       setDoc(doc(as(env, carol), 'planners/p1/foods/u-viewer'), {
