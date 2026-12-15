@@ -1,6 +1,13 @@
 import type { CookOption } from '../cooks/cooks'
 import { useState, type FormEvent } from 'react'
-import { addFood, patchFood, saveFood, type EditableFood, type FoodWithId } from '../data/foods'
+import {
+  addFood,
+  createFood,
+  patchFood,
+  saveFood,
+  type EditableFood,
+  type FoodWithId,
+} from '../data/foods'
 import {
   CATEGORIES,
   MEAL_TYPES,
@@ -83,6 +90,10 @@ export function FoodEditor({
   // v2.15.0: שדרוגים למנה (DESIGN §5.13)
   const [upgrades, setUpgrades] = useState<string[]>(food?.upgrades ?? [])
   const [upgradeSearch, setUpgradeSearch] = useState('')
+  // v2.16.0: מאכל שהוא רק שדרוג, ושדרוגים שנוצרו מכאן ועוד לא הגיעו מהמאגר
+  const [upgradeOnly, setUpgradeOnly] = useState(food?.upgradeOnly === true)
+  const [created, setCreated] = useState<FoodWithId[]>([])
+  const foodsWithNew = [...allFoods, ...created.filter((c) => !allFoods.some((f) => f.id === c.id))]
   const sauce = categories.includes('sauce')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -96,7 +107,7 @@ export function FoodEditor({
     name: !trimmed || trimmed.length > NAME_MAX ? he.foodEditor.nameRequired : undefined,
     duplicate: duplicate ? he.foodEditor.duplicateName : undefined,
     categories: categories.length === 0 ? he.foodEditor.pickCategory : undefined,
-    mealTypes: mealTypes.length === 0 ? he.foodEditor.pickMeal : undefined,
+    mealTypes: mealTypes.length === 0 && !upgradeOnly ? he.foodEditor.pickMeal : undefined,
     yield: yieldText.trim() && !validYield(yieldText) ? he.foodEditor.invalidYield : undefined,
     keep: !wholeOrEmpty(keepText, 0, MAX_KEEP_DAYS)
       ? he.sauces.invalidKeep(MAX_KEEP_DAYS)
@@ -168,9 +179,11 @@ export function FoodEditor({
       ...(food ? toFoodFields(food) : {}),
       name: trimmed,
       categories: CATEGORIES.filter((c) => categories.includes(c)),
-      mealTypes: MEAL_TYPES.filter((m) => mealTypes.includes(m)),
+      mealTypes: upgradeOnly ? [] : MEAL_TYPES.filter((m) => mealTypes.includes(m)),
       favorite,
     }
+    delete fields.upgradeOnly
+    if (upgradeOnly) fields.upgradeOnly = true
     // שדות אופציונליים: ריק מוחק את הערך הקודם
     delete fields.yieldServings
     delete fields.keepsDays
@@ -189,7 +202,7 @@ export function FoodEditor({
     const knownPairs = pairs.filter((id) => allFoods.some((f) => f.id === id)).slice(0, PAIRS_MAX)
     if (knownPairs.length > 0) fields.pairsWith = knownPairs
     const knownUpgrades = upgrades
-      .filter((id) => id !== food?.id && allFoods.some((f) => f.id === id))
+      .filter((id) => id !== food?.id && foodsWithNew.some((f) => f.id === id))
       .slice(0, UPGRADES_MAX)
     if (knownUpgrades.length > 0) fields.upgrades = knownUpgrades
     // רק חברים שעדיין בלוח. אף אחד: כל אחד יכול. בלי בחירה מוצגת: בלי שינוי
@@ -199,6 +212,23 @@ export function FoodEditor({
     void run(() =>
       food ? saveFood(plannerId, uid, food.id, fields, food) : addFood(plannerId, uid, fields),
     )
+  }
+
+  // v2.16.0: שדרוג חדש ישר מכאן: מאכל שהוא רק שדרוג, בלי ארוחות (DESIGN §5.13)
+  const createUpgrade = (upgradeName: string, category: Category) => {
+    const { food: fresh, saved } = createFood(plannerId, uid, {
+      name: upgradeName,
+      categories: [category],
+      mealTypes: [],
+      upgradeOnly: true,
+    })
+    saved.catch((error) => {
+      console.error(error)
+      setFailed(true)
+    })
+    setCreated((list) => [...list, fresh])
+    setUpgrades((list) => [...list, fresh.id])
+    setUpgradeSearch('')
   }
 
   const toggleArchive = () =>
@@ -256,13 +286,24 @@ export function FoodEditor({
           />
           {touched && errors.categories && <small className="error">{errors.categories}</small>}
 
-          <ChipGroup
-            label={he.foodEditor.mealTypes}
-            options={mealOptions.map((m) => ({ value: m, label: he.mealTypes[m] }))}
-            selected={mealTypes}
-            onChange={setMealTypes}
-          />
+          {!upgradeOnly && (
+            <ChipGroup
+              label={he.foodEditor.mealTypes}
+              options={mealOptions.map((m) => ({ value: m, label: he.mealTypes[m] }))}
+              selected={mealTypes}
+              onChange={setMealTypes}
+            />
+          )}
           {touched && errors.mealTypes && <small className="error">{errors.mealTypes}</small>}
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              checked={upgradeOnly}
+              onChange={(e) => setUpgradeOnly(e.target.checked)}
+            />
+            {he.upgrades.only}
+          </label>
+          {upgradeOnly && <small className="muted">{he.upgrades.onlyHint}</small>}
 
           {cooks.length > 1 && (
             <div className="field">
@@ -325,7 +366,7 @@ export function FoodEditor({
           {(!sauce || upgrades.length > 0) && (
             <FoodsPicker
               self={food?.id}
-              allFoods={allFoods}
+              allFoods={foodsWithNew}
               selected={upgrades}
               onChange={setUpgrades}
               search={upgradeSearch}
@@ -333,6 +374,7 @@ export function FoodEditor({
               labels={UPGRADE_LABELS}
               allow={() => true}
               max={UPGRADES_MAX}
+              onCreate={createUpgrade}
             />
           )}
           {food && <UpgradeOf food={food} allFoods={allFoods} />}
@@ -544,6 +586,7 @@ function FoodsPicker({
   labels,
   allow,
   max,
+  onCreate,
 }: {
   self?: string
   allFoods: FoodWithId[]
@@ -554,6 +597,8 @@ function FoodsPicker({
   labels: PickerLabels
   allow: (food: FoodWithId) => boolean
   max: number
+  /** v2.16.0: יצירת מאכל חדש בשם שהוקלד, כשאין מאכל בשם הזה */
+  onCreate?: (name: string, category: Category) => void
 }) {
   const byId = new Map(allFoods.map((f) => [f.id, f]))
   const term = normalizeName(search)
@@ -569,6 +614,12 @@ function FoodsPicker({
         )
         .slice(0, 6)
     : []
+  const typed = search.trim().replace(/\s+/g, ' ')
+  const canCreate =
+    onCreate &&
+    typed.length > 0 &&
+    typed.length <= NAME_MAX &&
+    !allFoods.some((f) => normalizeName(f.name) === normalizeName(typed))
   return (
     <fieldset className="field pairs-fields">
       <legend>{labels.legend}</legend>
@@ -621,6 +672,20 @@ function FoodsPicker({
             </li>
           ))}
         </ul>
+      )}
+      {canCreate && selected.length < max && (
+        <div className="field">
+          <small>{he.upgrades.create(typed)}</small>
+          <ul className="chip-row" aria-label={he.upgrades.createAs}>
+            {CATEGORIES.filter((c) => c !== 'sauce').map((c) => (
+              <li key={c}>
+                <button type="button" className="chip" onClick={() => onCreate(typed, c)}>
+                  + {he.categories[c]}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </fieldset>
   )

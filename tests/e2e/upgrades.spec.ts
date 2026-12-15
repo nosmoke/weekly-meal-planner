@@ -89,3 +89,57 @@ test(
     await expect(page.getByRole('dialog')).toContainText('שדרוג של: שיפודי פרגית')
   },
 )
+
+test(
+  'an upgrade made right from the dish is only an upgrade, and not offered alone',
+  { tag: '@v2.16.0' },
+  async ({ page }) => {
+    await signInToWeek(page, GUY.email, GUY.name)
+    await goTo(page, '#/foods')
+    await page.getByRole('button', { name: 'הוספת מאכל' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('שם').fill('שיפודי פרגית')
+    await dialog.getByRole('group', { name: 'קטגוריות' }).getByText('חלבון').click()
+    await dialog.getByRole('group', { name: 'מתאים לארוחות' }).getByText('ערב').click()
+    // הטורטיה עוד לא במאגר: יוצרים אותה כאן, כפחמימה
+    const upgrades = dialog.getByRole('group', { name: 'שדרוגים' })
+    await upgrades.getByLabel('הוספת שדרוג למנה').fill('טורטיה')
+    await expect(upgrades).toContainText('שדרוג חדש: טורטיה')
+    await upgrades
+      .getByRole('list', { name: 'סוג השדרוג החדש' })
+      .getByRole('button', { name: '+ פחמימה' })
+      .click()
+    await expect(upgrades.getByRole('button', { name: 'הסרת השדרוג טורטיה' })).toBeVisible()
+    await dialog.getByRole('button', { name: 'שמירה' }).click()
+    await expect(dialog).toBeHidden()
+
+    // במאגר היא מסומנת "שדרוג", ובעורך שלה "רק כשדרוג למנה" מסומן ואין ארוחות
+    await page.getByLabel('חיפוש מאכל').fill('טורטיה')
+    const row = page
+      .locator('.food-list li')
+      .filter({ has: page.locator('.food-name', { hasText: 'טורטיה' }) })
+    await expect(row.locator('.tag', { hasText: 'שדרוג' })).toBeVisible()
+    await row.getByRole('button', { name: 'עריכה' }).click()
+    await expect(dialog.getByLabel('רק כשדרוג למנה')).toBeChecked()
+    await expect(dialog.getByRole('group', { name: 'מתאים לארוחות' })).toHaveCount(0)
+    await expect(dialog).toContainText('שדרוג של: שיפודי פרגית')
+    await dialog.getByRole('button', { name: 'ביטול' }).click()
+    await expect(dialog).toBeHidden()
+    await goTo(page, '#/')
+
+    // בארוחה: לא מוצעת לבד בפחמימות, אבל מוצעת ליד השיפודים
+    await dayMeal(page, 0, 'ערב').click()
+    await dialog
+      .getByRole('button', { name: /פחמימה/ })
+      .first()
+      .click()
+    await expect(dialog.locator('.suggestions')).not.toContainText('טורטיה')
+    await dialog.getByRole('button', { name: 'הכול' }).click()
+    await dialog.locator('.combobox input').fill('שיפודי')
+    await dialog.locator('.suggestions button', { hasText: 'שיפודי פרגית' }).first().click()
+    await dialog.locator('.upgrades button', { hasText: 'טורטיה' }).click()
+    await dialog.getByRole('button', { name: 'שמירה' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(dayMeal(page, 0, 'ערב')).toContainText('שיפודי פרגית + טורטיה')
+  },
+)

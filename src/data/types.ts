@@ -181,6 +181,10 @@ export type Food = {
    * (מזהים, עד 30) (DESIGN §5.13)
    */
   upgrades?: string[]
+  /**
+   * v2.16.0: רק כשדרוג למנה, ולא מוצע לבד בשום ארוחה. אז `mealTypes` ריק (DESIGN §5.13)
+   */
+  upgradeOnly?: true
   /** v1.7.0: זמני הכנה ותנור (DESIGN §5.5) */
   prep?: {
     activeMinutes?: number
