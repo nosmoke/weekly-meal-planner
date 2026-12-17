@@ -57,6 +57,33 @@ test('servings fill in from the food or the diners', { tag: '@v1.2.0' }, async (
 })
 
 test(
+  'a food added to a type that is partly covered defaults to the missing servings',
+  { tag: '@v2.17.0' },
+  async ({ page }) => {
+    await signInToWeek(page, GUY.email, GUY.name)
+    await setYield(page, 'חזה עוף', '6')
+    await todayMeal(page, 'ערב').click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('סועדים').fill('4')
+
+    // אורז רק ל-1 מתוך 4: פסטה מקבלת את 3 המנות החסרות, ולא 4
+    await addFood(dialog, 'אורז')
+    await item(dialog, 'אורז').getByLabel('מנות').fill('1')
+    await expect(item(dialog, 'אורז')).toContainText('חסרות 3 מנות')
+    await addFood(dialog, 'פסטה')
+    await expect(item(dialog, 'פסטה').getByLabel('מנות')).toHaveValue('3')
+    await expect(dialog.locator('.meal-items')).not.toContainText('חסרות')
+
+    // סוג שאין ממנו עדיין: כמספר הסועדים. מאכל שיוצאות ממנו מנות: כמה שיוצא
+    await addFood(dialog, 'שניצל')
+    await expect(item(dialog, 'שניצל').getByLabel('מנות')).toHaveValue('4')
+    await item(dialog, 'שניצל').getByLabel('מנות').fill('2')
+    await addFood(dialog, 'חזה עוף')
+    await expect(item(dialog, 'חזה עוף').getByLabel('מנות')).toHaveValue('6')
+  },
+)
+
+test(
   'extra servings typed by hand become leftovers',
   { tag: ['@bug', '@v1.2.0'] },
   async ({ page }) => {

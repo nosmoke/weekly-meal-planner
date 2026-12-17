@@ -134,12 +134,39 @@ export function plannedServings(
   return item.servings ?? food?.yieldServings ?? diners
 }
 
-/** מנות ברירת מחדל למאכל שמוסיפים לארוחה */
+/**
+ * מנות ברירת מחדל למאכל שמוסיפים לארוחה: כמה שיוצא מהמאכל, אחרת כמה שחסר מהסוג
+ * שלו בארוחה (v2.17.0, `missingServings`), אחרת כמספר הסועדים.
+ */
 export function defaultServings(
   food: Pick<FoodWithId, 'yieldServings'> | undefined,
   diners: number,
+  missing?: number,
 ): number {
-  return food?.yieldServings ?? diners
+  return food?.yieldServings ?? missing ?? diners
+}
+
+/**
+ * v2.17.0: כמה מנות חסרות מהסוג של מאכל שמוסיפים, כשמאכלים מאותו סוג כבר מכסים חלק
+ * מהסועדים. נספר כמו המחסור בעורך הארוחה (DESIGN §5.4): לכל סוג של המאכל, סכום המנות
+ * של הפריטים שחולקים אותו, והסוג המכוסה ביותר קובע. בלי מחסור חלקי (אין מהסוג, או
+ * שכבר יש מספיק): undefined.
+ */
+export function missingServings(
+  categories: readonly string[],
+  items: readonly { categories: readonly string[]; servings: number }[],
+  diners: number,
+): number | undefined {
+  const covered = Math.max(
+    0,
+    ...categories.map((category) =>
+      items.reduce(
+        (sum, item) => sum + (item.categories.includes(category) ? item.servings : 0),
+        0,
+      ),
+    ),
+  )
+  return covered > 0 && covered < diners ? diners - covered : undefined
 }
 
 /** פריט לארוחה מתוך שאריות: עד כמה שנשאר, ולא יותר ממספר הסועדים. */
