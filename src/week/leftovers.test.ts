@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { FoodWithId } from '../data/foods'
 import type { Day, MealEntry } from '../data/types'
-import { defaultServings, leftoverItem, leftoversFor, plannedServings } from './leftovers'
+import {
+  defaultServings,
+  leftoverItem,
+  leftoversFor,
+  missingServings,
+  plannedServings,
+} from './leftovers'
 
 const food = (id: string, yieldServings?: number) =>
   ({
@@ -120,6 +126,30 @@ describe('servings', () => {
     expect(defaultServings({ yieldServings: 6 }, 3)).toBe(6)
     expect(defaultServings({}, 3)).toBe(3)
     expect(defaultServings(undefined, 3)).toBe(3)
+  })
+
+  it('defaults to the missing servings of the type, unless the food yields more', () => {
+    expect(defaultServings({}, 4, 1)).toBe(1)
+    expect(defaultServings(undefined, 4, 1)).toBe(1)
+    expect(defaultServings({ yieldServings: 6 }, 4, 1)).toBe(6)
+  })
+
+  it('counts the servings missing from a type in the meal', () => {
+    const items = [
+      { categories: ['protein'], servings: 1 },
+      { categories: ['carb'], servings: 4 },
+      { categories: ['protein', 'veg'], servings: 2 },
+    ]
+    // חלבון: 3 מתוך 4
+    expect(missingServings(['protein'], items, 4)).toBe(1)
+    // ירק: 2 מתוך 4
+    expect(missingServings(['veg'], items, 4)).toBe(2)
+    // מאכל עם שני סוגים: הסוג המכוסה ביותר קובע
+    expect(missingServings(['veg', 'protein'], items, 4)).toBe(1)
+    // אין מהסוג, או שכבר יש מספיק: אין מחסור חלקי
+    expect(missingServings(['fruit'], items, 4)).toBeUndefined()
+    expect(missingServings(['carb'], items, 4)).toBeUndefined()
+    expect(missingServings(['protein'], [], 4)).toBeUndefined()
   })
 
   it('reads what a saved item prepares', () => {

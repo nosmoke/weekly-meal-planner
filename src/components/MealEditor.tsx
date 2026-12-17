@@ -21,7 +21,13 @@ import { totalMinutes } from '../prep/prep'
 import { Modal } from './Modal'
 import { writeOrQueue } from '../net/offline'
 import { pushUndo, snapshotOf } from '../shortcuts/undo'
-import { defaultServings, leftoverItem, leftoversFor, plannedServings } from '../week/leftovers'
+import {
+  defaultServings,
+  leftoverItem,
+  leftoversFor,
+  missingServings,
+  plannedServings,
+} from '../week/leftovers'
 import { weekdayName } from '../week/format'
 import { CATEGORY_ICONS, neededCategories, recentFoods, searchFoods } from '../search/foodSearch'
 import { DEFAULT_SERVE_TIMES, advanceFor, formatTime, planSchedule } from '../prep/prep'
@@ -176,18 +182,31 @@ export function MealEditor({
 
   const currentDiners = dinersValid ? dinersNumber : defaultDiners
 
-  // v1.2.0: מנות הן תמיד מספר. ברירת המחדל: כמה שיוצא מהמאכל, אחרת כמספר הסועדים
+  // v2.17.0: כמה חסר מהסוג הזה בארוחה, כשמאכלים מהסוג כבר מכסים חלק מהסועדים
+  const missingOf = (categories: readonly string[]) =>
+    missingServings(
+      categories,
+      items.map((item) => ({ categories: item.categories, servings: servingsOf(item) })),
+      currentDiners,
+    )
+
+  // v1.2.0: מנות הן תמיד מספר. ברירת המחדל: כמה שיוצא מהמאכל, אחרת כמה שחסר מהסוג
+  // שלו (v2.17.0), אחרת כמספר הסועדים
   const addFood = (food: FoodWithId) =>
     addItem({
       foodId: food.id,
       name: food.name,
       categories: food.categories,
-      servings: defaultServings(food, currentDiners),
+      servings: defaultServings(food, currentDiners, missingOf(food.categories)),
     })
 
   const addFree = () => {
     if (!trimmedSearch || trimmedSearch.length > 100) return
-    addItem({ name: trimmedSearch, categories: ['other'], servings: currentDiners })
+    addItem({
+      name: trimmedSearch,
+      categories: ['other'],
+      servings: missingOf(['other']) ?? currentDiners,
+    })
   }
 
   // מאכל חדש במאגר, בלי לצאת מהארוחה: הסוג מהצ'יפ, או מה שהכי חסר
