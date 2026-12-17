@@ -25,7 +25,8 @@ function toCodeError(error: unknown): CodeError {
   const key = d.result ?? d.reason ?? ''
   if (key === 'cooldown') return new CodeError(errors.cooldown, d.retryAfterSec)
   if (errors[key]) return new CodeError(errors[key])
-  if (e.code === 'functions/unavailable' || e.code === 'functions/internal') {
+  // בלי תשובה מהשרת (Firebase מחזיר אז internal בלי details): כנראה אין רשת
+  if (e.code === 'functions/unavailable' || (e.code === 'functions/internal' && !e.details)) {
     return new CodeError(he.signIn.errors['auth/network-request-failed'])
   }
   return new CodeError(he.signIn.error)
