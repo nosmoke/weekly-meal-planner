@@ -20,6 +20,7 @@ import {
   RUN_EVERY_MINUTES,
   type Reminder,
 } from '../../src/notify/reminders'
+import { signinCodeFunctions } from './signinCode'
 
 initializeApp()
 
@@ -32,6 +33,12 @@ declare const __EMAIL_ENABLED__: boolean
  */
 const SMTP_USER = __EMAIL_ENABLED__ ? defineSecret('SMTP_USER') : undefined
 const SMTP_PASS = __EMAIL_ENABLED__ ? defineSecret('SMTP_PASS') : undefined
+
+// v2.17.0: כניסה עם קוד במייל (DESIGN §3.4)
+export const { requestSigninCode, verifySigninCode } = signinCodeFunctions({
+  user: SMTP_USER,
+  pass: SMTP_PASS,
+})
 
 const APP_URL = 'https://nosmoke.github.io/weekly-meal-planner/'
 

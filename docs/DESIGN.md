@@ -12,7 +12,7 @@
 
 | # | דרישה | איפה במסמך |
 |---|-------|------------|
-| R1 | התחברות עם חשבון Google או Microsoft (Firebase Authentication) | §3, §6 |
+| R1 | התחברות עם חשבון Google או Microsoft, או עם קוד במייל (Firebase Authentication) | §3, §6 |
 | R2 | כל המידע נשמר ב-Firebase (Firestore) | §4 |
 | R3 | מאגר מאכלים לפי קטגוריות (חלבון, פחמימה, ירק וכו׳) | §4.3, §7 |
 | R4 | המלצה על תפריט לארוחות בוקר, צהריים וערב | §5 |
@@ -101,6 +101,23 @@
 - **אחרי החזרה**: `getRedirectResult` בטעינה. מה שצריך לשרוד את העברת העמוד נשמר ב-`sessionStorage`: הספק שאליו יצאנו (`authRedirectKind`), ופרטי הכניסה שמחכים לחיבור חשבונות (`authPendingLink`, `OAuthCredential.toJSON`). שגיאה מוצגת במסך הכניסה כמו שגיאה בחלון.
 - **בדיקות**: מול האמולטור, העברת עמוד עם חשבון שבדיקה קבעה שומרת אותו ב-`sessionStorage` וטוענת את הדף מחדש, ובטעינה נכנסים איתו. `window.__emulatorBlockPopups()` מדמה חלון חסום. מצב מסך הבית מדומה עם `navigator.standalone`.
 
+### 3.4 כניסה עם קוד במייל (`v2.17.0`)
+
+למי שלא יכול להיכנס עם Google או Microsoft (למשל חשבון Microsoft של ילד, שבקרת ההורים חוסמת בו אפליקציות של אחרים). Firebase לא מציע קוד במייל, ולכן זה בנוי על שתי פונקציות callable בשרת (`functions/src/signinCode.ts`, אזור `europe-west1`), שהכללים שלהן ב-`src/auth/signinCode.ts` ונבדקים בבדיקות יחידה.
+
+- **`requestSigninCode({ email })`**: רק למייל שיש לו מסמך ב-`allowedUsers`, אחרת `permission-denied`. כך אי אפשר להשתמש באפליקציה כדי לשלוח מיילים לכל כתובת. מגרילה קוד בן 6 ספרות (`crypto.randomInt`), שומרת ב-`signinCodes/{email}` רק hash (SHA-256 עם salt אקראי), ושולחת את הקוד מחשבון ה-Gmail של התזכורות (§5.9). בלי סודות המייל מוחזר `unavailable`.
+- **`verifySigninCode({ email, code })`**: בודקת את הקוד בטרנזקציה. בהצלחה מוצאת את המשתמש לפי המייל, או יוצרת אותו, מסמנת את המייל כמאומת, ומחזירה custom token. האפליקציה נכנסת איתו (`signInWithCustomToken`). אותו מייל הוא אותו חשבון, גם אם נכנס קודם עם Google או Microsoft.
+- **מגבלות**:
+  - הקוד תקף 5 דקות.
+  - 6 ניסיונות לכל קוד. בשישי הוא נמחק.
+  - קוד חדש לאותו מייל רק אחרי 30 שניות.
+  - עד 20 קודים למייל ביום, לפי שעון ישראל. בלי התקרה היומית, בקשה כל 30 שניות הייתה נותנת כ-17,000 ניחושים ביום (כ-2% להצליח). עם התקרה זה 120 ניחושים מתוך מיליון.
+  - קוד שנוצל, פג או נכשל נמחק, אבל היום ומונה הקודים נשארים במסמך.
+- **אבטחה**: `signinCodes` סגור לגמרי לדפדפן (`allow read, write: if false`). הקוד עצמו לא נשמר, רק ה-hash. ההשוואה ב-`timingSafeEqual`.
+- **ממשק**: כפתור שלישי "כניסה עם קוד במייל" במסך הכניסה (`CodeSignIn`). קודם מייל, ואז שדה לקוד (`inputMode="numeric"`, `autoComplete="one-time-code"`), עם "שליחת קוד חדש" שמחכה 30 שניות עם ספירה לאחור, ו"מייל אחר".
+- **בדיקות**: ה-e2e מריצים גם את אמולטור הפונקציות (`npm run test:e2e` בונה אותן קודם). באמולטור בלבד הקוד נשמר גם בשדה `debugCode`, והבדיקות קוראות אותו משם במקום מהמייל, ומשנות את `lastSentAt` ו-`expiresAt` כדי לדמות זמן.
+- **הגדרה בענן**: ראו §9.
+
 ## 4. מודל נתונים (Firestore)
 
 ```
@@ -115,6 +132,7 @@ signins/{uid}
 admins/{uid}
 users/{uid}/pushTokens/{token}     // v2.0.0: מכשירים להתראות בטלפון (§5.9)
 notificationLog/{id}               // v2.0.0: התראות שנשלחו. רק השרת
+signinCodes/{email}                // v2.17.0: קוד הכניסה במייל (hash), ומונה יומי. רק השרת
 ```
 
 ### 4.1 `users/{uid}`
@@ -685,7 +703,7 @@ function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
 
 | מסך | תיאור |
 |-----|-------|
-| כניסה | כפתורי "התחברות עם Google" ו"התחברות עם Microsoft" (`v2.12.0`), והודעה כשצריך לחבר את שני החשבונות (§3.2) |
+| כניסה | כפתורי "התחברות עם Google" ו"התחברות עם Microsoft" (`v2.12.0`), והודעה כשצריך לחבר את שני החשבונות (§3.2). "כניסה עם קוד במייל" (`v2.17.0`, §3.4) |
 | אימות מייל | אחרי כניסה עם מייל לא מאומת: שליחת מייל אימות ו"אימתתי, להמשיך" (`v2.12.0`) |
 | שבוע (ראשי) | 7 ימים × הארוחות שבלוח (1 עד 5, `v2.10.0`), ניווט לשבוע קודם או הבא, חזרה לשבוע הנוכחי, העתקת יום או שבוע, ניקוי יום או שבוע (באישור, עם "ביטול" ל-10 שניות אחרי המחיקה), המלצה ליום ולשבוע, בקשות לשבוע (`v2.13.0`) |
 | עריכת ארוחה | הוספה מהמאגר עם חיפוש, פריט חופשי, מנות, סועדים, הערה, המלצה לפי התבנית, נעילה והגרלה מחדש |
@@ -729,6 +747,10 @@ function isOwner(pid)  { return signedIn() && role(pid) == 'owner'; }
 - **Firebase**: פרויקט `weekly-meal-planner-27213`.
   - Authentication: ספקי Google ו-Microsoft (`v2.12.0`) מופעלים, "One account per email address", דומיינים מורשים `nosmoke.github.io` ו-`localhost`.
   - `authDomain` (`v2.14.0`): `nosmoke.github.io`, עם קבצי העזר שבריפו `nosmoke/nosmoke.github.io` (§3.3). כתובת החזרה `https://nosmoke.github.io/__/auth/handler` רשומה גם ב-Google Cloud Console → APIs & Services → Credentials → ה-OAuth client של ה-Web (Authorized redirect URIs), וגם ב-Microsoft Entra (Authentication → Web → Redirect URIs), לצד הכתובת של `firebaseapp.com`.
+  - קוד במייל (`v2.17.0`, §3.4):
+    - הפונקציות נפרסות עם השחרור. המייל נשלח רק אם סודות ה-SMTP קיימים (§5.9).
+    - כדי ליצור custom token, חשבון השירות שהפונקציות רצות איתו (`<מספר הפרויקט>-compute@developer.gserviceaccount.com`) צריך את התפקיד Service Account Token Creator על עצמו: Google Cloud Console → IAM → Grant access.
+    - מי שמשתמש ב"זמן מסך" עם "אתרים מותרים בלבד" צריך גם את `https://europe-west1-weekly-meal-planner-27213.cloudfunctions.net`.
   - Microsoft (`v2.12.0`): רישום אפליקציה ב-Microsoft Entra (portal.azure.com → App registrations), עם "Accounts in any organizational directory and personal Microsoft accounts", ו-Redirect URI מסוג Web: `https://weekly-meal-planner-27213.firebaseapp.com/__/auth/handler`. ה-Application (client) ID וה-Client secret (ה-Value, לא ה-Secret ID) נכנסים ב-Firebase Console → Authentication → Sign-in method → Microsoft. לסוד יש תוקף (עד 24 חודשים), ולפני שהוא פג יוצרים חדש ומעדכנים ב-Firebase.
   - Firestore: במצב production, באזור קרוב (למשל `europe-west`).
   - פריסת הכללים (`v2.8.1`): בכל שחרור, לפני האתר, עם ה-Service Account שב-GitHub Secret `FIREBASE_SERVICE_ACCOUNT` (צריך הרשאת Firebase Rules Admin). כך גרסה חדשה לא רצה מול כללים ישנים: ב-`v2.8.0` הכללים לא נפרסו, ואי אפשר היה לשמור רוטב. בלי הסוד השלב מדלג עם אזהרה, ואז פורסים ידנית: `npx firebase deploy --only firestore:rules --project weekly-meal-planner-27213`, או מדביקים את `firestore.rules` בקונסול.

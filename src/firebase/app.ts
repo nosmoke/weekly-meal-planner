@@ -19,6 +19,7 @@ import {
   persistentMultipleTabManager,
   type Firestore,
 } from 'firebase/firestore'
+import { connectFunctionsEmulator, getFunctions, type Functions } from 'firebase/functions'
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check'
 import { appCheckSiteKey, firebaseConfig } from './config'
 
@@ -30,6 +31,7 @@ export const useEmulators = import.meta.env.DEV && import.meta.env.VITE_USE_EMUL
 let app: FirebaseApp | undefined
 let auth: Auth | undefined
 let db: Firestore | undefined
+let functions: Functions | undefined
 
 export function getApp(): FirebaseApp {
   if (!isFirebaseConfigured) throw new Error('Firebase is not configured')
@@ -57,6 +59,15 @@ export function getFirebaseAuth(): Auth {
     }
   }
   return auth
+}
+
+/** v2.17.0: הפונקציות בשרת (כניסה עם קוד במייל), באותו אזור כמו functions/src */
+export function getFns(): Functions {
+  if (!functions) {
+    functions = getFunctions(getApp(), 'europe-west1')
+    if (useEmulators) connectFunctionsEmulator(functions, '127.0.0.1', 5001)
+  }
+  return functions
 }
 
 export function getDb(): Firestore {

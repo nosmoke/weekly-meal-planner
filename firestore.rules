@@ -167,6 +167,11 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // v2.17.0: קודי כניסה במייל (DESIGN §3.4). רק הפונקציות בשרת (Admin SDK) קוראות וכותבות
+    match /signinCodes/{email} {
+      allow read, write: if false;
+    }
+
     // ---------- מעקב כניסות (v1.6.0, DESIGN §6.5) ----------
 
     // מנהל: מי שיש לו מסמך ב-admins/{uid}. נוצר מהקונסול בלבד, ואין בקוד אף אימייל.
