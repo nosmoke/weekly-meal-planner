@@ -127,24 +127,47 @@ export function signinCodeFunctions(smtp: Smtp) {
       expiresAt: FieldValue.delete(),
       attempts: FieldValue.delete(),
       debugCode: FieldValue.delete(),
+      debugFailToken: FieldValue.delete(),
     }
-    const decision = await db.runTransaction(async (tx) => {
-      const state = (await tx.get(ref)).data() as CodeState | undefined
+    const checked = await db.runTransaction(async (tx) => {
+      const state = (await tx.get(ref)).data() as
+        (CodeState & { debugFailToken?: boolean }) | undefined
       const matches =
         !!state?.codeHash && !!state.salt && sameHash(hashCode(state.salt, code), state.codeHash)
       const d = decideVerify(state, matches, now)
-      // הקוד נמחק כשהוא נוצל, פג או נכשל 6 פעמים. היום והמונה נשארים, בשביל התקרה היומית
-      if (d.result === 'ok' || d.result === 'expired' || d.result === 'too-many') {
+      // קוד שפג או נכשל 6 פעמים נמחק. היום והמונה נשארים, בשביל התקרה היומית.
+      // קוד נכון נמחק רק אחרי שהכניסה הצליחה (למטה), כדי שתקלה בשרת לא תשרוף אותו
+      if (d.result === 'expired' || d.result === 'too-many') {
         tx.update(ref, clearCode)
       } else if (d.result === 'wrong') {
         tx.update(ref, { attempts: FieldValue.increment(1) })
       }
-      return d
+      return { d, codeHash: state?.codeHash, failToken: isEmulator && !!state?.debugFailToken }
     })
+    const decision = checked.d
     if (decision.result !== 'ok') {
       throw new HttpsError('failed-precondition', decision.result, decision)
     }
-    // אותו מייל = אותו חשבון, גם אם נכנס קודם עם Google או Microsoft
+    let token: string
+    try {
+      // באמולטור בלבד: הבדיקות מדמות תקלה ביצירת הכניסה
+      if (checked.failToken) throw new Error('simulated token failure')
+      token = await customTokenFor(email)
+    } catch (error) {
+      // למשל חסרה הרשאת Service Account Token Creator (DESIGN §9)
+      logger.error('signin code token failed', { error: String(error) })
+      throw new HttpsError('internal', 'token failed', { reason: 'server' })
+    }
+    // הקוד נוצל. מוחקים אותו רק אם לא נשלח בינתיים קוד חדש
+    await db.runTransaction(async (tx) => {
+      const state = (await tx.get(ref)).data() as CodeState | undefined
+      if (state?.codeHash === checked.codeHash) tx.update(ref, clearCode)
+    })
+    return { token }
+  })
+
+  /** אותו מייל = אותו חשבון, גם אם נכנס קודם עם Google או Microsoft */
+  async function customTokenFor(email: string): Promise<string> {
     const auth = getAuth()
     let uid: string
     try {
@@ -156,8 +179,8 @@ export function signinCodeFunctions(smtp: Smtp) {
       if ((error as { code?: string }).code !== 'auth/user-not-found') throw error
       uid = (await auth.createUser({ email, emailVerified: true })).uid
     }
-    return { token: await auth.createCustomToken(uid) }
-  })
+    return auth.createCustomToken(uid)
+  }
 
   return { requestSigninCode, verifySigninCode }
 }

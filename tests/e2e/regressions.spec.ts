@@ -549,3 +549,49 @@ test(
     }
   },
 )
+
+test(
+  'bug: a server failure after a correct email code does not use up the code',
+  {
+    tag: ['@bug', '@v2.17.1'],
+  },
+  async ({ page }) => {
+    // השרת מחק את הקוד לפני שיצר את הכניסה. כשהיצירה נכשלה הקוד אבד,
+    // והאפליקציה הציגה "אין חיבור לרשת" ואחר כך "אין קוד פעיל"
+    const email = 'noa@outlook.com'
+    const doc = `http://127.0.0.1:8080/v1/projects/demo-weekly-meal-planner/databases/(default)/documents/signinCodes/${encodeURIComponent(email)}`
+    const admin = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }
+    const failToken = async (on: boolean) => {
+      const r = await fetch(`${doc}?updateMask.fieldPaths=debugFailToken`, {
+        method: 'PATCH',
+        headers: admin,
+        body: JSON.stringify({ fields: on ? { debugFailToken: { booleanValue: true } } : {} }),
+      })
+      expect(r.ok).toBe(true)
+    }
+    await allowUser(email)
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort())
+    await page.goto('')
+    await page.getByRole('button', { name: 'כניסה עם קוד במייל' }).click()
+    await page.getByLabel('כתובת המייל שלך').fill(email)
+    await page.getByRole('button', { name: 'שליחת קוד' }).click()
+    await expect(page.getByRole('status')).toBeVisible()
+    const fields = (
+      (await (await fetch(doc, { headers: admin })).json()) as {
+        fields: { debugCode: { stringValue: string } }
+      }
+    ).fields
+    const code = fields.debugCode.stringValue
+
+    await failToken(true)
+    await page.getByLabel('הקוד מהמייל').fill(code)
+    await page.getByRole('button', { name: 'כניסה', exact: true }).click()
+    await expect(page.getByRole('alert')).toHaveText(
+      'משהו השתבש בשרת. הקוד עדיין בתוקף, נסו שוב בעוד רגע.',
+    )
+
+    await failToken(false)
+    await page.getByRole('button', { name: 'כניסה', exact: true }).click()
+    await expect(page.locator('.days')).toBeVisible()
+  },
+)
