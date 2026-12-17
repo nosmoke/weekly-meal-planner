@@ -595,3 +595,43 @@ test(
     await expect(page.locator('.days')).toBeVisible()
   },
 )
+
+test(
+  'bug: a food of several types fills the meal slot of each of its types',
+  { tag: ['@bug', '@v2.17.2'] },
+  async ({ page }) => {
+    // פשטידה של חלבון ופחמימה תפסה רק את משבצת החלבון: "פחמימה" נשארה מסומנת כחסרה,
+    // וההמלצה הוסיפה לה גם פחמימה
+    await signInToWeek(page, GUY.email, GUY.name)
+    await goTo(page, '#/foods')
+    await page.getByRole('button', { name: 'הוספת מאכל' }).click()
+    const editor = page.getByRole('dialog')
+    await editor.getByLabel('שם').fill('פשטידת תרד')
+    const categories = editor.getByRole('group', { name: 'קטגוריות' })
+    await categories.getByText('חלבון', { exact: true }).click()
+    await categories.getByText('פחמימה', { exact: true }).click()
+    await editor
+      .getByRole('group', { name: 'מתאים לארוחות' })
+      .getByText('ערב', { exact: true })
+      .click()
+    await editor.getByRole('button', { name: 'שמירה' }).click()
+    await expect(editor).toBeHidden()
+    await goTo(page, '#/')
+
+    await todayMeal(page, 'ערב').click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('חיפוש במאגר או שם חופשי').fill('פשטידת תרד')
+    await dialog.locator('.suggestions button', { hasText: 'פשטידת תרד' }).first().click()
+    const chips = dialog.getByRole('group', { name: 'סוג המאכל' })
+    await expect(chips.getByRole('button', { name: /ירק.*חסר/ })).toBeVisible()
+    await expect(chips.getByRole('button', { name: /חלבון.*חסר/ })).toHaveCount(0)
+    await expect(chips.getByRole('button', { name: /פחמימה.*חסר/ })).toHaveCount(0)
+
+    // נעולה, ההמלצה משלימה רק ירק
+    await dialog.getByRole('button', { name: 'נעילת פשטידת תרד' }).click()
+    for (let i = 0; i < 3; i++) {
+      await dialog.getByRole('button', { name: 'הגרלה מחדש' }).click()
+      await expect(dialog.locator('.meal-items .meal-item-name')).toHaveCount(2)
+    }
+  },
+)

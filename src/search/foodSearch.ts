@@ -1,5 +1,11 @@
 import type { FoodWithId } from '../data/foods'
-import type { Category, MealItem, MealSlot, MealType } from '../data/types'
+import {
+  coverSlots,
+  type Category,
+  type MealItem,
+  type MealSlot,
+  type MealType,
+} from '../data/types'
 import { daysBetween, type ISODate } from '../week/dates'
 
 /**
@@ -110,12 +116,7 @@ export function neededCategories(
   items: Pick<MealItem, 'categories'>[],
 ): Category[] {
   const covered = new Set<number>()
-  for (const item of items) {
-    const slot = template.findIndex(
-      (s, i) => !covered.has(i) && s.categories.some((c) => item.categories.includes(c)),
-    )
-    if (slot >= 0) covered.add(slot)
-  }
+  for (const item of items) coverSlots(template, item.categories, covered)
   const out: Category[] = []
   template.forEach((slot, i) => {
     if (covered.has(i)) return

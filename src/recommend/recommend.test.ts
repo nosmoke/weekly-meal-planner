@@ -115,6 +115,36 @@ describe('recommendMeal', () => {
     expect(items[2].categories).toContain('carb')
   })
 
+  it('a food of several types fills a slot for each of its types (v2.17.2)', () => {
+    const quiche = food('quiche', 'פשטידה', { categories: ['protein', 'carb'] })
+    // רק הפשטידה מתאימה לחלבון, אז היא נבחרת לשם ומכסה גם את הפחמימה
+    const foods = [quiche, ...FOODS.filter((f) => !f.categories.includes('protein'))]
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const items = recommendMeal(input({ foods, rng: seededRng(seed) }))
+      expect(ids(items)).toContain('quiche')
+      expect(items).toHaveLength(2)
+      expect(items.filter((i) => i.categories.includes('carb'))).toHaveLength(1)
+    }
+  })
+
+  it('a locked food of several types covers a slot for each of its types (v2.17.2)', () => {
+    const locked: MealItem[] = [{ name: 'פשטידה', categories: ['protein', 'carb'] }]
+    const items = recommendMeal(input({ locked }))
+    expect(items).toHaveLength(2)
+    expect(items[1].categories).toEqual(['vegetable'])
+  })
+
+  it('a food of several types covers one slot per type, not two slots of the same type', () => {
+    const locked: MealItem[] = [{ name: 'סלט עם עוף', categories: ['vegetable', 'protein'] }]
+    const items = recommendMeal(input({ template: DEFAULT_MEAL_TEMPLATES.lunch, locked }))
+    expect(
+      items
+        .slice(1)
+        .map((i) => i.categories[0])
+        .sort(),
+    ).toEqual(['carb', 'vegetable'])
+  })
+
   it('ignores the old meat and dairy marks (v2.4.0)', () => {
     const template = [{ categories: ['protein' as const] }, { categories: ['dairy' as const] }]
     const items = recommendMeal(
