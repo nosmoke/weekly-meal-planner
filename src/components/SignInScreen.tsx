@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { authErrorCode, authErrorMessage } from '../auth/authErrors'
 import type { AuthProviderKind, PendingLink } from '../auth/useAuth'
 import { he } from '../i18n/he'
+import { CodeSignIn } from './CodeSignIn'
 
 type Props = {
   onSignIn: (kind: AuthProviderKind) => Promise<void>
@@ -22,6 +23,7 @@ const OTHER: Record<AuthProviderKind, AuthProviderKind> = {
 export function SignInScreen({ onSignIn, pendingLink, onCancelLink, redirectError }: Props) {
   const [busy, setBusy] = useState<AuthProviderKind>()
   const [clickFailure, setFailure] = useState<Failure>()
+  const [withCode, setWithCode] = useState(false)
   const redirectCode = redirectError ? authErrorCode(redirectError) : undefined
   const failure =
     clickFailure ??
@@ -65,22 +67,39 @@ export function SignInScreen({ onSignIn, pendingLink, onCancelLink, redirectErro
           </button>
         </div>
       )}
-      <div className="sign-in-buttons">
-        {buttons
-          .filter((b) => !existing || b.kind === existing)
-          .map((b) => (
+      {withCode ? (
+        <CodeSignIn onBack={() => setWithCode(false)} />
+      ) : (
+        <div className="sign-in-buttons">
+          {buttons
+            .filter((b) => !existing || b.kind === existing)
+            .map((b) => (
+              <button
+                key={b.kind}
+                type="button"
+                className="button-primary"
+                onClick={() => handleClick(b.kind)}
+                disabled={busy !== undefined}
+              >
+                {busy === b.kind ? he.signIn.inProgress : b.label}
+              </button>
+            ))}
+          {!existing && (
             <button
-              key={b.kind}
               type="button"
-              className="button-primary"
-              onClick={() => handleClick(b.kind)}
+              className="button-secondary"
+              onClick={() => {
+                setFailure(undefined)
+                setWithCode(true)
+              }}
               disabled={busy !== undefined}
             >
-              {busy === b.kind ? he.signIn.inProgress : b.label}
+              {he.signIn.code.button}
             </button>
-          ))}
-      </div>
-      {failure && (
+          )}
+        </div>
+      )}
+      {!withCode && failure && (
         <div className="error" role="alert">
           <p>{failure.message}</p>
           {failure.code && (

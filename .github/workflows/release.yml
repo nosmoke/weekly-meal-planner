@@ -77,6 +77,8 @@ jobs:
           java-version: 21
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      # v2.17.0: הפונקציות רצות באמולטור (כניסה עם קוד במייל)
+      - run: npm --prefix functions ci
       - run: npm run test:e2e
         env:
           PW_SHARD: ${{ matrix.shard }}/4

@@ -210,6 +210,10 @@ describe('users/{uid}', () => {
     const log = doc(as(env, alice), 'notificationLog', 'x')
     await assertFails(getDoc(log))
     await assertFails(setDoc(log, { at: serverTimestamp() }))
+    // v2.17.0: גם קודי הכניסה במייל, אפילו של המייל של המשתמש עצמו
+    const code = doc(as(env, alice), 'signinCodes', alice.email)
+    await assertFails(getDoc(code))
+    await assertFails(setDoc(code, { codeHash: 'x' }))
   })
 
   it('lets the user choose a background id or none, and nothing else', async () => {
