@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { copyDays, loadDays } from '../data/days'
 import type { Day, WeekDay } from '../data/types'
 import { he } from '../i18n/he'
-import { addDays, isISODate, startOfWeek, type ISODate } from '../week/dates'
+import { addDays, isISODate, startOfWeek, today, type ISODate } from '../week/dates'
+import { isDayLocked } from '../week/lock'
 import { formatDayMonth, formatDayTitle } from '../week/format'
 import { planWeekCopy } from '../week/meals'
 import { Modal } from './Modal'
@@ -16,6 +17,7 @@ type Props =
       uid: string
       from: ISODate
       meals: Day['meals']
+      weekStartDay: WeekDay
       onClose: () => void
     }
   | {
@@ -58,8 +60,12 @@ export function CopyDialog(props: Props) {
         targets.length > 0
           ? await loadDays(plannerId, targets[0], targets[targets.length - 1]).catch(() => [])
           : []
-      const locked = new Set(existing.filter((d) => d.locked).map((d) => d.date))
-      const copies = planned.filter((c) => !locked.has(c.to))
+      // v2.18.0: גם יום משבוע שעבר נעול, אלא אם פתחו אותו
+      const byDate = new Map(existing.map((d) => [d.date, d]))
+      const todayDate = today()
+      const copies = planned.filter(
+        (c) => !isDayLocked(c.to, byDate.get(c.to), todayDate, props.weekStartDay),
+      )
       setSkipped(planned.length - copies.length)
       // מה שהיה ביעד, לביטול. בלי רשת ממשיכים בלי אפשרות ביטול
       const before = await loadSnapshot(

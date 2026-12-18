@@ -442,8 +442,8 @@ service cloud.firestore {
         && d.date == date
         // v1.7.0: יום עם מעט זמן
         && (!('quick' in d) || d.quick == true)
-        // v2.7.0: יום נעול
-        && (!('locked' in d) || d.locked == true)
+        // v2.7.0: יום נעול. v2.18.0: false הוא יום משבוע שעבר שפתחו במפורש
+        && (!('locked' in d) || d.locked is bool)
         && d.meals is map
         && d.meals.keys().hasOnly(['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'])
         && validMealIfPresent(d.meals, 'breakfast')
