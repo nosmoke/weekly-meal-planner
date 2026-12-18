@@ -95,27 +95,25 @@ export async function setDayQuick(
 /**
  * v2.7.0: נועל ימים או פותח אותם. יום שקיים מתעדכן בלי לגעת בארוחות. יום שעוד לא קיים
  * נוצר ריק ונעול, כדי שאי אפשר יהיה להוסיף לו ארוחות.
+ * v2.18.0: יום משבוע שעבר (`pastWeek`) נעול בלי ערך, ולכן פתיחה שלו שומרת `locked: false`.
  */
 export async function setDaysLocked(
   plannerId: string,
   uid: string,
-  dates: { date: ISODate; exists: boolean }[],
+  dates: { date: ISODate; exists: boolean; pastWeek?: boolean }[],
   locked: boolean,
 ): Promise<void> {
   const batch = writeBatch(getDb())
-  for (const { date, exists } of dates) {
+  for (const { date, exists, pastWeek } of dates) {
     const ref = doc(daysCollection(plannerId), date)
+    const value = locked ? true : pastWeek ? false : deleteField()
     if (exists) {
-      batch.update(ref, {
-        locked: locked ? true : deleteField(),
-        updatedAt: serverTimestamp(),
-        updatedBy: uid,
-      })
-    } else if (locked) {
+      batch.update(ref, { locked: value, updatedAt: serverTimestamp(), updatedBy: uid })
+    } else if (locked || pastWeek) {
       batch.set(ref, {
         date,
         meals: {},
-        locked: true,
+        locked,
         updatedAt: serverTimestamp(),
         updatedBy: uid,
       })

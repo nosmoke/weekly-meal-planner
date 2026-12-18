@@ -14,6 +14,7 @@ import {
 } from '../data/types'
 import { he } from '../i18n/he'
 import { addDays, dayOfWeek, startOfWeek, today, weekDates, type ISODate } from '../week/dates'
+import { isDayLocked, isPastWeek } from '../week/lock'
 import {
   formatDayMonth,
   formatDayTitle,
@@ -131,7 +132,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
     const day = days?.[date]
     const hasMeals = Boolean(day && Object.keys(day.meals).length > 0)
     const fixedQuick = (planner.settings.quickDays ?? []).includes(dayOfWeek(date))
-    const locked = day?.locked === true
+    const locked = isLocked(date)
     return [
       {
         key: 'quick',
@@ -171,7 +172,18 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
         hint: he.lock.dayHint,
         onSelect: () =>
           void writeOrQueue(
-            setDaysLocked(planner.id, uid, [{ date, exists: day !== undefined }], !locked),
+            setDaysLocked(
+              planner.id,
+              uid,
+              [
+                {
+                  date,
+                  exists: day !== undefined,
+                  pastWeek: isPastWeek(date, todayDate, weekStartDay),
+                },
+              ],
+              !locked,
+            ),
           ).catch(console.error),
       },
       ...(hasMeals && !locked
@@ -190,8 +202,11 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
         : []),
     ]
   }
-  // v2.7.0: נעילת יום או שבוע (DESIGN §5.9)
-  const isLocked = (date: ISODate) => days?.[date]?.locked === true
+  // v2.7.0: נעילת יום או שבוע (DESIGN §5.10). v2.18.0: שבוע שעבר נעול אוטומטית
+  function isLocked(date: ISODate) {
+    return isDayLocked(date, days?.[date], todayDate, weekStartDay)
+  }
+  const pastWeek = isPastWeek(start, todayDate, weekStartDay)
   const weekLocked = dates.every(isLocked)
   const toggleWeekLock = () =>
     void writeOrQueue(
@@ -200,7 +215,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
         uid,
         dates
           .filter((date) => isLocked(date) === weekLocked)
-          .map((date) => ({ date, exists: days?.[date] !== undefined })),
+          .map((date) => ({ date, exists: days?.[date] !== undefined, pastWeek })),
         !weekLocked,
       ),
     ).catch(console.error)
@@ -477,7 +492,9 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
         </div>
       )}
 
-      {canEdit && days && weekLocked && <p className="notice-inline">{he.lock.weekLocked}</p>}
+      {canEdit && days && weekLocked && (
+        <p className="notice-inline">{pastWeek ? he.lock.pastWeekLocked : he.lock.weekLocked}</p>
+      )}
       {canEdit && days && !weekLocked && daysWithMeals(dates).length === 0 && (
         <p className="notice-inline">{he.week.emptyWeekHint}</p>
       )}
@@ -557,7 +574,8 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
           {dates.map((date) => {
             const day = days[date]
             const isToday = date === todayDate
-            const canChange = canEdit && day?.locked !== true
+            const locked = isLocked(date)
+            const canChange = canEdit && !locked
             return (
               <li
                 key={date}
@@ -565,7 +583,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                 className={[
                   'day card',
                   isToday ? 'today' : '',
-                  day?.locked ? 'locked' : '',
+                  locked ? 'locked' : '',
                   focused && date === focusDate ? 'selected' : '',
                 ].join(' ')}
               >
@@ -584,7 +602,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                   {quickLimit(date, day, planner.settings) !== undefined && (
                     <span className="badge quick-badge">{he.quick.badge}</span>
                   )}
-                  {day?.locked && <span className="badge lock-badge">{he.lock.badge}</span>}
+                  {locked && <span className="badge lock-badge">{he.lock.badge}</span>}
                   {(tasksByDate.get(date) ?? []).length > 0 && (
                     <ul className="advance-tasks" aria-label={he.schedule.aheadTitle}>
                       {tasksByDate.get(date)!.map((t, k) => (
@@ -706,7 +724,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                   {quickLimit(date, days[date], planner.settings) !== undefined && (
                     <span className="badge quick-badge lane-quick">{he.quick.badge}</span>
                   )}
-                  {days[date]?.locked && (
+                  {isLocked(date) && (
                     <span className="badge lock-badge lane-lock">{he.lock.badge}</span>
                   )}
                 </>
@@ -745,7 +763,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                     : []
                 const filled = items.length > 0 || Boolean(entry?.note) || Boolean(entry?.skipped)
                 const label = `${he.mealTypes[mealType]}, ${formatDayTitle(date)}`
-                const locked = days[date]?.locked === true
+                const locked = isLocked(date)
                 const body = filled ? (
                   <>
                     <span className="visually-hidden">{label}: </span>
@@ -892,6 +910,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
           uid={uid}
           from={copying.date}
           meals={days?.[copying.date]?.meals ?? {}}
+          weekStartDay={weekStartDay}
           onClose={() => setCopying(undefined)}
         />
       )}

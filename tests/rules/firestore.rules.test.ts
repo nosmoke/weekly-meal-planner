@@ -767,7 +767,7 @@ describe('planner subcollections', () => {
       dinner: { items: [{ name: 'פסטה', categories: ['carb'] }], diners: 2, source: 'manual' },
     }
     const day = { date: '2026-12-11', updatedAt: serverTimestamp(), updatedBy: bob.uid }
-    await assertFails(setDoc(ref, { ...day, meals, locked: false }))
+    await assertFails(setDoc(ref, { ...day, meals, locked: 'yes' }))
     await assertSucceeds(setDoc(ref, { ...day, meals, locked: true }))
     // שינוי ארוחה, מחיקת היום ושמירה מעליו נחסמים
     await assertFails(
@@ -801,6 +801,46 @@ describe('planner subcollections', () => {
         date: '2026-12-12',
         meals: {},
         locked: true,
+      }),
+    )
+  })
+
+  it('lets a past day be opened with locked false, and then changed (v2.18.0)', async () => {
+    const db = as(env, bob)
+    const ref = doc(db, 'planners/p1/days/2026-11-02')
+    const day = { date: '2026-11-02', updatedAt: serverTimestamp(), updatedBy: bob.uid }
+    await assertSucceeds(setDoc(ref, { ...day, meals: {}, locked: false }))
+    await assertSucceeds(
+      updateDoc(ref, {
+        'meals.dinner': {
+          items: [{ name: 'פסטה', categories: ['carb'] }],
+          diners: 2,
+          source: 'manual',
+        },
+        updatedAt: serverTimestamp(),
+        updatedBy: bob.uid,
+      }),
+    )
+    // נעילה מחדש, ואז אי אפשר לשנות
+    await assertSucceeds(
+      updateDoc(ref, { locked: true, updatedAt: serverTimestamp(), updatedBy: bob.uid }),
+    )
+    await assertFails(
+      updateDoc(ref, { meals: {}, updatedAt: serverTimestamp(), updatedBy: bob.uid }),
+    )
+    await assertSucceeds(
+      updateDoc(ref, { locked: false, updatedAt: serverTimestamp(), updatedBy: bob.uid }),
+    )
+    await assertSucceeds(
+      updateDoc(ref, { meals: {}, updatedAt: serverTimestamp(), updatedBy: bob.uid }),
+    )
+    // צופה לא פותח
+    await assertFails(
+      setDoc(doc(as(env, carol), 'planners/p1/days/2026-11-03'), {
+        ...day,
+        date: '2026-11-03',
+        meals: {},
+        locked: false,
       }),
     )
   })
