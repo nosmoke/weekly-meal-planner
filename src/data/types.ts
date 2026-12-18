@@ -49,6 +49,24 @@ export type WeekDay = 0 | 1 | 2 | 3 | 4 | 5 | 6
 export type MealSlot = { categories: Category[] }
 
 /**
+ * v2.17.2: מסמן את המשבצות שפריט מכסה (DESIGN §5.1). מאכל עם כמה סוגים מכסה משבצת
+ * אחת לכל סוג שלו: לכל סוג, המשבצת הפנויה הראשונה שיש בה את הסוג הזה. לכן פשטידה
+ * של חלבון ופחמימה ממלאת גם את משבצת החלבון וגם את משבצת הפחמימה.
+ */
+export function coverSlots(
+  template: readonly MealSlot[],
+  categories: readonly string[],
+  covered: Set<number>,
+): void {
+  for (const category of categories) {
+    const slot = template.findIndex(
+      (s, i) => !covered.has(i) && (s.categories as readonly string[]).includes(category),
+    )
+    if (slot >= 0) covered.add(slot)
+  }
+}
+
+/**
  * תבנית לכל סוג ארוחה. נשמר כרשימת מפות ולא כרשימה של רשימות, כי Firestore
  * לא שומר מערך בתוך מערך.
  */

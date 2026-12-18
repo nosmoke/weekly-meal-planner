@@ -1,5 +1,13 @@
 import type { FoodWithId } from '../data/foods'
-import type { Category, Day, MealItem, MealSlot, MealTemplates, MealType } from '../data/types'
+import {
+  coverSlots,
+  type Category,
+  type Day,
+  type MealItem,
+  type MealSlot,
+  type MealTemplates,
+  type MealType,
+} from '../data/types'
 import { addDays, daysBetween, type ISODate } from '../week/dates'
 import { defaultServings, keepDays, leftoverItem, type Leftover } from '../week/leftovers'
 import { goesWith, isSauce } from '../sauces/sauces'
@@ -150,13 +158,17 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
   })
   const goesWithSauce = (food: FoodWithId) => sauceLeftovers.some((s) => goesWith(s.sauce, food))
 
-  // כל פריט נעול מכסה משבצת אחת שמתאימה לו
+  // כל פריט נעול מכסה משבצת לכל סוג שלו (v2.17.2)
   const coveredBy = new Set<number>()
-  for (const item of locked) {
-    const slot = template.findIndex(
-      (s, i) => !coveredBy.has(i) && s.categories.some((c) => item.categories.includes(c)),
+  for (const item of locked) coverSlots(template, item.categories, coveredBy)
+  // מה שנבחר למשבצת מכסה אותה, ובסוגים האחרים שלו גם משבצות בהמשך (v2.17.2)
+  const cover = (index: number, slot: MealSlot, categories: readonly Category[]) => {
+    coveredBy.add(index)
+    coverSlots(
+      template,
+      categories.filter((c) => !slot.categories.includes(c)),
+      coveredBy,
     )
-    if (slot >= 0) coveredBy.add(slot)
   }
 
   const picked: MealItem[] = []
@@ -169,6 +181,7 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
     )
     if (leftover) {
       chosenIds.add(leftover.foodId)
+      cover(index, slot, leftover.categories)
       picked.push(leftoverItem(leftover, input.diners ?? 2))
       return
     }
@@ -196,6 +209,7 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
     )
     if (!food) return
     chosenIds.add(food.id)
+    cover(index, slot, food.categories)
     picked.push({
       foodId: food.id,
       name: food.name,

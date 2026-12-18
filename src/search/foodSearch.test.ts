@@ -62,6 +62,21 @@ describe('neededCategories', () => {
     expect(neededCategories(template, [])).toEqual(['protein', 'carb', 'vegetable'])
     expect(neededCategories(template, [{ categories: ['protein'] }])).toEqual(['carb', 'vegetable'])
   })
+
+  it('counts a food of several types once for each of its types (v2.17.2)', () => {
+    const template = [
+      { categories: ['protein' as const] },
+      { categories: ['carb' as const] },
+      { categories: ['vegetable' as const] },
+      { categories: ['vegetable' as const] },
+    ]
+    expect(neededCategories(template, [{ categories: ['protein', 'carb'] }])).toEqual(['vegetable'])
+    // סוג אחד מכסה משבצת אחת, גם כשיש שתיים מאותו סוג
+    expect(neededCategories(template, [{ categories: ['vegetable', 'protein'] }])).toEqual([
+      'carb',
+      'vegetable',
+    ])
+  })
 })
 
 describe('searchFoods', () => {
