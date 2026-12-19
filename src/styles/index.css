@@ -1731,6 +1731,7 @@ button.meal-row:hover {
 
 .template-slot {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 0.5rem;
   padding-block: 0.5rem;
@@ -1739,6 +1740,12 @@ button.meal-row:hover {
 
 .template-slot .chips {
   flex: 1;
+}
+
+/* v2.19.0: איזה חלבון במשבצת, בשורה משלו מתחת לקטגוריות */
+.template-slot .template-protein {
+  order: 1;
+  flex-basis: 100%;
 }
 
 .day-actions {

@@ -92,6 +92,9 @@ export function FoodEditor({
   const [upgradeSearch, setUpgradeSearch] = useState('')
   // v2.16.0: מאכל שהוא רק שדרוג, ושדרוגים שנוצרו מכאן ועוד לא הגיעו מהמאגר
   const [upgradeOnly, setUpgradeOnly] = useState(food?.upgradeOnly === true)
+  // v2.19.0: חלבון שהוא בשר (DESIGN §5.1)
+  const [meat, setMeat] = useState(food?.meat === true)
+  const protein = categories.includes('protein')
   const [created, setCreated] = useState<FoodWithId[]>([])
   const foodsWithNew = [...allFoods, ...created.filter((c) => !allFoods.some((f) => f.id === c.id))]
   const sauce = categories.includes('sauce')
@@ -184,6 +187,8 @@ export function FoodEditor({
     }
     delete fields.upgradeOnly
     if (upgradeOnly) fields.upgradeOnly = true
+    delete fields.meat
+    if (meat && protein) fields.meat = true
     // שדות אופציונליים: ריק מוחק את הערך הקודם
     delete fields.yieldServings
     delete fields.keepsDays
@@ -285,6 +290,12 @@ export function FoodEditor({
             onChange={setCategories}
           />
           {touched && errors.categories && <small className="error">{errors.categories}</small>}
+          {protein && (
+            <label className="checkbox">
+              <input type="checkbox" checked={meat} onChange={(e) => setMeat(e.target.checked)} />
+              {he.protein.meatFood}
+            </label>
+          )}
 
           {!upgradeOnly && (
             <ChipGroup

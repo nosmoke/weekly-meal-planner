@@ -2,24 +2,27 @@ import type { SeedFood } from './exchange'
 
 /** מאגר התחלתי שמועתק לכל לוח חדש (DESIGN §4.3). כל לוח עורך את העותק שלו. */
 export const SEED_FOODS: SeedFood[] = [
-  { name: 'חזה עוף', categories: ['protein'], mealTypes: ['lunch', 'dinner'] },
-  { name: 'שניצל', categories: ['protein'], mealTypes: ['lunch', 'dinner'] },
+  { name: 'חזה עוף', categories: ['protein'], meat: true, mealTypes: ['lunch', 'dinner'] },
+  { name: 'שניצל', categories: ['protein'], meat: true, mealTypes: ['lunch', 'dinner'] },
   {
     name: 'כרעיים עוף בתנור',
     categories: ['protein'],
+    meat: true,
     mealTypes: ['lunch', 'dinner'],
   },
   {
     name: 'קציצות בקר',
     categories: ['protein'],
+    meat: true,
     mealTypes: ['lunch', 'dinner'],
   },
   {
     name: 'בשר טחון ברוטב',
     categories: ['protein'],
+    meat: true,
     mealTypes: ['lunch', 'dinner'],
   },
-  { name: 'שוקיים', categories: ['protein'], mealTypes: ['lunch'] },
+  { name: 'שוקיים', categories: ['protein'], meat: true, mealTypes: ['lunch'] },
   {
     name: 'סלמון בתנור',
     categories: ['protein'],

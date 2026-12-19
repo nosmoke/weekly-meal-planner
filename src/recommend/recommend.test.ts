@@ -424,3 +424,124 @@ describe('cook (v1.10.0)', () => {
     expect(plan.get('2026-12-09:dinner')?.[0].foodId).toBe('yossi-beef')
   })
 })
+
+describe('meat and non-meat protein (v2.19.0)', () => {
+  const foods: FoodWithId[] = [
+    food('chicken', 'עוף', { meat: true }),
+    food('beef', 'בקר', { meat: true }),
+    food('tofu', 'טופו'),
+    food('eggs', 'ביצים'),
+    food('rice', 'אורז', { categories: ['carb'] }),
+    food('salad', 'סלט', { categories: ['vegetable'] }),
+  ]
+  const meat = new Set(['chicken', 'beef'])
+  const protein = (items: MealItem[]) => items.find((i) => i.categories.includes('protein'))
+
+  it('picks only the protein kind the slot asks for', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const lunch = recommendMeal(
+        input({
+          foods,
+          rng: seededRng(seed),
+          template: [{ categories: ['protein'], protein: 'meat' }, { categories: ['carb'] }],
+        }),
+      )
+      expect(meat.has(protein(lunch)!.foodId!)).toBe(true)
+      const dinner = recommendMeal(
+        input({
+          foods,
+          rng: seededRng(seed),
+          template: [{ categories: ['protein'], protein: 'nonMeat' }, { categories: ['carb'] }],
+        }),
+      )
+      expect(meat.has(protein(dinner)!.foodId!)).toBe(false)
+    }
+  })
+
+  it('takes any protein when the slot does not say', () => {
+    const picked = new Set<string>()
+    for (let seed = 1; seed <= 40; seed++) {
+      picked.add(protein(recommendMeal(input({ foods, rng: seededRng(seed) })))!.foodId!)
+    }
+    expect([...picked].some((id) => meat.has(id))).toBe(true)
+    expect([...picked].some((id) => !meat.has(id))).toBe(true)
+  })
+
+  it('counts a locked meat dish as the protein of a non-meat slot', () => {
+    const items = recommendMeal(
+      input({
+        foods,
+        template: [{ categories: ['protein'], protein: 'nonMeat' }, { categories: ['carb'] }],
+        locked: [{ foodId: 'beef', name: 'בקר', categories: ['protein'] }],
+      }),
+    )
+    expect(ids(items)).toEqual(['beef', 'rice'])
+  })
+
+  it('leaves the slot empty when nothing of the kind fits', () => {
+    const items = recommendMeal(
+      input({
+        foods: foods.filter((f) => !f.meat),
+        template: [{ categories: ['protein'], protein: 'meat' }, { categories: ['carb'] }],
+      }),
+    )
+    expect(ids(items)).toEqual(['rice'])
+  })
+
+  it('keeps a slot of other kinds open to every food', () => {
+    const items = recommendMeal(
+      input({
+        foods: [
+          food('chicken', 'עוף', { meat: true }),
+          food('yogurt', 'יוגורט', { categories: ['dairy'] }),
+        ],
+        template: [{ categories: ['protein', 'dairy'], protein: 'nonMeat' }],
+      }),
+    )
+    expect(ids(items)).toEqual(['yogurt'])
+  })
+
+  it('does not fill a non-meat protein slot with a meat pie picked for the carb', () => {
+    const pie = food('pie', 'פשטידת בשר', { categories: ['protein', 'carb'], meat: true })
+    for (let seed = 1; seed <= 20; seed++) {
+      const items = recommendMeal(
+        input({
+          foods: [pie, food('tofu', 'טופו'), food('rice', 'אורז', { categories: ['carb'] })],
+          rng: seededRng(seed),
+          template: [{ categories: ['carb'] }, { categories: ['protein'], protein: 'nonMeat' }],
+        }),
+      )
+      expect(ids(items)).toEqual(['rice', 'tofu'])
+    }
+  })
+
+  it('offers meat leftovers only to a slot that takes meat', () => {
+    const leftovers = [
+      {
+        foodId: 'chicken',
+        name: 'עוף',
+        categories: ['protein' as const],
+        from: '2026-12-07',
+        servings: 2,
+      },
+    ]
+    const dinner = recommendMeal(
+      input({
+        foods,
+        leftovers,
+        diners: 2,
+        template: [{ categories: ['protein'], protein: 'nonMeat' }],
+      }),
+    )
+    expect(dinner[0].leftoverFrom).toBeUndefined()
+    const lunch = recommendMeal(
+      input({
+        foods,
+        leftovers,
+        diners: 2,
+        template: [{ categories: ['protein'], protein: 'meat' }],
+      }),
+    )
+    expect(lunch[0]).toMatchObject({ foodId: 'chicken', leftoverFrom: '2026-12-07' })
+  })
+})
