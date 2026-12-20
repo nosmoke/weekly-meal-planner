@@ -526,6 +526,16 @@ describe('planners: update and delete', () => {
         }),
       ),
     )
+    // v2.19.0: משבצת חלבון עם העדפה לבשר או לא בשר
+    await assertSucceeds(
+      updateDoc(
+        doc(db, 'planners', 'p1'),
+        withTemplates({
+          lunch: [{ categories: ['protein'], protein: 'meat' }],
+          dinner: [{ categories: ['protein', 'dairy'], protein: 'nonMeat' }],
+        }),
+      ),
+    )
     await assertFails(
       updateDoc(
         doc(db, 'planners', 'p1'),
@@ -690,6 +700,23 @@ describe('planner subcollections', () => {
         ...food(carol.uid),
         upgrades: ['tortilla'],
       }),
+    )
+  })
+
+  it('accepts meat only as true, and only on a protein', async () => {
+    const db = as(env, bob)
+    let n = 0
+    const ref = () => doc(db, `planners/p1/foods/m${n++}`)
+    await assertSucceeds(setDoc(ref(), { ...food(bob.uid), meat: true }))
+    await assertSucceeds(
+      setDoc(ref(), { ...food(bob.uid), categories: ['protein', 'carb'], meat: true }),
+    )
+    await assertFails(setDoc(ref(), { ...food(bob.uid), meat: false }))
+    await assertFails(setDoc(ref(), { ...food(bob.uid), meat: 'yes' }))
+    await assertFails(setDoc(ref(), { ...food(bob.uid), categories: ['carb'], meat: true }))
+    // צופה לא יכול לסמן
+    await assertFails(
+      setDoc(doc(as(env, carol), 'planners/p1/foods/m-viewer'), { ...food(carol.uid), meat: true }),
     )
   })
 

@@ -27,6 +27,7 @@ export type FoodFields = Pick<Food, 'name' | 'categories' | 'mealTypes'> &
       | 'yieldServings'
       | 'keepsDays'
       | 'upgradeOnly'
+      | 'meat'
       | 'prep'
       | 'recipe'
       | 'external'
@@ -56,6 +57,7 @@ const FIELD_KEYS = [
   'yieldServings',
   'keepsDays',
   'upgradeOnly',
+  'meat',
   'prep',
   'recipe',
   'external',
@@ -110,6 +112,8 @@ export function sanitizeFood(raw: unknown): FoodFields | undefined {
     const tags = raw.tags.filter((t): t is string => typeof t === 'string' && t.length <= 40)
     if (tags.length) food.tags = tags.slice(0, 20)
   }
+  // v2.19.0: חלבון שהוא בשר. רק במאכל מסוג חלבון
+  if (raw.meat === true && categories.includes('protein')) food.meat = true
   if (typeof raw.favorite === 'boolean') food.favorite = raw.favorite
   if (typeof raw.archived === 'boolean') food.archived = raw.archived
   if (

@@ -45,8 +45,31 @@ export const SNACK_MEAL_TYPES: readonly MealType[] = ['morningSnack', 'afternoon
 
 export type WeekDay = 0 | 1 | 2 | 3 | 4 | 5 | 6
 
-/** משבצת בתבנית ארוחה: אחת מהקטגוריות האלה (DESIGN §5.1). */
-export type MealSlot = { categories: Category[] }
+/**
+ * v2.19.0: איזה חלבון ההמלצה שמה במשבצת: רק בשר, או רק חלבון שאינו בשר. חסר: כל חלבון
+ * (DESIGN §5.1)
+ */
+export type ProteinKind = 'meat' | 'nonMeat'
+export const PROTEIN_KINDS: readonly ProteinKind[] = ['meat', 'nonMeat']
+
+/**
+ * משבצת בתבנית ארוחה: אחת מהקטגוריות האלה (DESIGN §5.1). v2.19.0: `protein` רק כשיש
+ * בה 'protein', וקובע רק מה ההמלצה בוחרת. כל חלבון שמוסיפים ידנית ממלא את המשבצת.
+ */
+export type MealSlot = { categories: Category[]; protein?: ProteinKind }
+
+/** v2.19.0: מאכל (או שאריות שלו) מתאים למשבצת: לפי הקטגוריות, ובחלבון גם לפי הבשר */
+export function fitsSlot(
+  slot: MealSlot,
+  categories: readonly string[],
+  meat: boolean | undefined,
+): boolean {
+  return categories.some(
+    (c) =>
+      (slot.categories as readonly string[]).includes(c) &&
+      (c !== 'protein' || !slot.protein || (slot.protein === 'meat') === Boolean(meat)),
+  )
+}
 
 /**
  * v2.17.2: מסמן את המשבצות שפריט מכסה (DESIGN §5.1). מאכל עם כמה סוגים מכסה משבצת
@@ -203,6 +226,8 @@ export type Food = {
    * v2.16.0: רק כשדרוג למנה, ולא מוצע לבד בשום ארוחה. אז `mealTypes` ריק (DESIGN §5.13)
    */
   upgradeOnly?: true
+  /** v2.19.0: חלבון שהוא בשר (עוף, בקר...). רק במאכל מסוג חלבון. חסר: חלבון שאינו בשר (DESIGN §5.1) */
+  meat?: true
   /** v1.7.0: זמני הכנה ותנור (DESIGN §5.5) */
   prep?: {
     activeMinutes?: number

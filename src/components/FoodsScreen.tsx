@@ -284,7 +284,7 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
                     <span className="food-meta">
                       {food.categories.map((c) => (
                         <span key={c} className={`tag tag-${c}`}>
-                          {he.categories[c]}
+                          {c === 'protein' && food.meat ? he.protein.meatTag : he.categories[c]}
                         </span>
                       ))}
                       {food.upgradeOnly && <span className="tag">{he.upgrades.tag}</span>}

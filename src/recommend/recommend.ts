@@ -1,6 +1,7 @@
 import type { FoodWithId } from '../data/foods'
 import {
   coverSlots,
+  fitsSlot,
   type Category,
   type Day,
   type MealItem,
@@ -171,13 +172,38 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
     )
   }
 
+  // v2.19.0: מאכל שבוחרים למשבצת לא ממלא בסוגים האחרים שלו משבצת חלבון שלא מתאימה
+  // לו, למשל פשטידת בשר במשבצת הפחמימה של ארוחה שהחלבון בה לא בשר (DESIGN §5.2)
+  const clashes = (
+    index: number,
+    slot: MealSlot,
+    categories: readonly Category[],
+    meat: boolean | undefined,
+  ) => {
+    const covered = new Set(coveredBy).add(index)
+    for (const category of categories) {
+      if (slot.categories.includes(category)) continue
+      const other = template.findIndex((s, i) => !covered.has(i) && s.categories.includes(category))
+      if (other < 0) continue
+      covered.add(other)
+      if (category === 'protein' && !fitsSlot(template[other], ['protein'], meat)) return true
+    }
+    return false
+  }
+  const fits = (
+    index: number,
+    slot: MealSlot,
+    categories: readonly Category[],
+    meat: boolean | undefined,
+  ) => fitsSlot(slot, categories, meat) && !clashes(index, slot, categories, meat)
+
   const picked: MealItem[] = []
   template.forEach((slot, index) => {
     if (coveredBy.has(index)) return
     // שדרוגים של מנות שכבר בארוחה, לפי מה שנבחר עד עכשיו
     const upgradeIds = freshUpgradeIds([...locked, ...picked], foods)
     const leftover = leftovers.find(
-      (l) => !chosenIds.has(l.foodId) && l.categories.some((c) => slot.categories.includes(c)),
+      (l) => !chosenIds.has(l.foodId) && fits(index, slot, l.categories, byId.get(l.foodId)?.meat),
     )
     if (leftover) {
       chosenIds.add(leftover.foodId)
@@ -191,7 +217,7 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
         !chosenIds.has(f.id) &&
         (f.mealTypes.includes(mealType) || upgradeIds.has(f.id)) &&
         canCook(f, input.cook) &&
-        f.categories.some((c: Category) => slot.categories.includes(c)),
+        fits(index, slot, f.categories, f.meat),
     )
     // ביום עם מעט זמן רק מאכלים זריזים, אלא אם אין כאלה למשבצת
     const max = input.maxMinutes

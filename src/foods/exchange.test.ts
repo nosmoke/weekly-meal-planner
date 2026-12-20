@@ -61,6 +61,13 @@ describe('sanitizeFood', () => {
       }),
     ).toEqual({ name: 'עוף בתנור', categories: ['protein'], mealTypes: ['dinner'] })
   })
+
+  it('keeps meat only on a protein (v2.19.0)', () => {
+    const base = { name: 'קציצות', mealTypes: ['dinner'], meat: true }
+    expect(sanitizeFood({ ...base, categories: ['protein'] })?.meat).toBe(true)
+    expect(sanitizeFood({ ...base, categories: ['carb'] })?.meat).toBeUndefined()
+    expect(sanitizeFood({ ...base, categories: ['protein'], meat: 'yes' })?.meat).toBeUndefined()
+  })
 })
 
 describe('planImport', () => {

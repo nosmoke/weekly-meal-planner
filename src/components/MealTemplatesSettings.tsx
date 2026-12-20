@@ -1,8 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { subscribeFoods, type FoodWithId } from '../data/foods'
 import { updatePlannerSettings } from '../data/planners'
 import {
   CATEGORIES,
+  PROTEIN_KINDS,
   type Category,
+  type ProteinKind,
   type MealSlot,
   type MealTemplates,
   type MealType,
@@ -41,6 +44,12 @@ export function MealTemplatesSettings({ planner, role }: Props) {
       ) as Record<MealType, MealSlot[]>,
   )
   const [status, setStatus] = useState<Status>('idle')
+  // v2.19.0: בשביל האזהרה כשמשבצת רוצה בשר ואין במאגר מאכל שמסומן כבשר
+  const [foods, setFoods] = useState<FoodWithId[] | undefined>()
+  useEffect(() => subscribeFoods(planner.id, setFoods, (e) => console.error(e)), [planner.id])
+  const noMeatFoods =
+    foods !== undefined &&
+    !foods.some((f) => !f.archived && f.meat && f.categories.includes('protein'))
 
   const invalid = mealTypes.some((m) => templates[m].some((slot) => slot.categories.length === 0))
 
@@ -92,10 +101,49 @@ export function MealTemplatesSettings({ planner, role }: Props) {
                   onChange={(categories) =>
                     update(
                       mealType,
-                      slots.map((s, i) => (i === index ? { categories } : s)),
+                      slots.map((s, i) =>
+                        i !== index
+                          ? s
+                          : s.protein && categories.includes('protein')
+                            ? { categories, protein: s.protein }
+                            : { categories },
+                      ),
                     )
                   }
                 />
+                {slot.categories.includes('protein') && (
+                  <label className="field template-protein">
+                    <span>{he.protein.slotLabel(index + 1)}</span>
+                    <select
+                      value={slot.protein ?? 'any'}
+                      disabled={readOnly}
+                      onChange={(e) => {
+                        const value = e.target.value as ProteinKind | 'any'
+                        update(
+                          mealType,
+                          slots.map((s, i) =>
+                            i !== index
+                              ? s
+                              : value === 'any'
+                                ? { categories: s.categories }
+                                : { categories: s.categories, protein: value },
+                          ),
+                        )
+                      }}
+                    >
+                      <option value="any">{he.protein.kinds.any}</option>
+                      {PROTEIN_KINDS.map((k) => (
+                        <option key={k} value={k}>
+                          {he.protein.kinds[k]}
+                        </option>
+                      ))}
+                    </select>
+                    {slot.protein && <small className="muted">{he.protein.slotHint}</small>}
+                    {slot.protein === 'meat' && noMeatFoods && (
+                      <small className="error">{he.protein.noMeatFoods}</small>
+                    )}
+                  </label>
+                )}
                 {!readOnly && (
                   <button
                     type="button"
