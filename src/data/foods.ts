@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteField,
   doc,
   getDocs,
   onSnapshot,
@@ -132,7 +133,10 @@ export async function addFood(plannerId: string, uid: string, food: EditableFood
   await addFoods(plannerId, uid, [food])
 }
 
-/** מחליף את כל השדות הניתנים לעריכה, ושומר את createdAt. */
+/**
+ * מחליף את כל השדות הניתנים לעריכה, בלי לגעת ב-createdAt. v2.23.0: לא כותבים אותו מחדש, כי
+ * במאכל שנוצר רגע קודם הוא עדיין null במכשיר, והכללים היו דוחים את השמירה.
+ */
 export async function saveFood(
   plannerId: string,
   uid: string,
@@ -141,9 +145,12 @@ export async function saveFood(
   previous: FoodWithId,
 ) {
   const batch = writeBatch(getDb())
-  batch.set(doc(foodsCollection(plannerId), foodId), {
+  const { id: _id, createdAt: _createdAt, ...old } = previous
+  // שדה שהיה ואיננו: נמחק
+  const removed = Object.keys(old).filter((key) => !(key in food))
+  batch.update(doc(foodsCollection(plannerId), foodId), {
+    ...Object.fromEntries(removed.map((key) => [key, deleteField()])),
     ...food,
-    createdAt: previous.createdAt,
     ...systemFields(uid),
   })
   await batch.commit()
