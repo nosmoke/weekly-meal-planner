@@ -19,6 +19,8 @@ import {
 } from '../data/types'
 import { normalizeName, toFoodFields } from '../foods/exchange'
 import { cleanDays, cleanPrepMeals } from '../foods/limits'
+import { MAX_PER_WEEK, weekLimitLabels, type WeekLimitWithId } from '../foods/weekLimits'
+import { FoodsPicker, type PickerLabels } from './FoodsPicker'
 import { he } from '../i18n/he'
 import { RECIPE_KINDS, RECIPE_LIMITS, safeUrl, sanitizeRecipe } from '../foods/recipe'
 import { RecipeLink } from './RecipeLink'
@@ -39,6 +41,8 @@ type Props = {
   shownMeals: MealType[]
   /** v1.10.0: חברי הלוח, לבחירת מי יודע להכין */
   cooks?: CookOption[]
+  /** v2.23.0: המגבלות המשותפות, להצגה בלבד (DESIGN §5.16) */
+  weekLimits?: readonly WeekLimitWithId[]
   onClose: () => void
 }
 
@@ -65,6 +69,7 @@ export function FoodEditor({
   allFoods,
   shownMeals,
   cooks = [],
+  weekLimits = [],
   onClose,
 }: Props) {
   const [name, setName] = useState(food?.name ?? '')
@@ -103,6 +108,8 @@ export function FoodEditor({
   const carb = categories.includes('carb')
   const [prepMeals, setPrepMeals] = useState<MealType[]>(food?.prepMeals ?? [])
   const [allowedDays, setAllowedDays] = useState<string[]>((food?.allowedDays ?? []).map(String))
+  // v2.23.0: עד כמה פעמים בשבוע (DESIGN §5.16)
+  const [weekMaxText, setWeekMaxText] = useState(str(food?.maxPerWeek))
   const [created, setCreated] = useState<FoodWithId[]>([])
   const foodsWithNew = [...allFoods, ...created.filter((c) => !allFoods.some((f) => f.id === c.id))]
   const sauce = categories.includes('sauce')
@@ -122,6 +129,9 @@ export function FoodEditor({
     yield: yieldText.trim() && !validYield(yieldText) ? he.foodEditor.invalidYield : undefined,
     keep: !wholeOrEmpty(keepText, 0, MAX_KEEP_DAYS)
       ? he.sauces.invalidKeep(MAX_KEEP_DAYS)
+      : undefined,
+    weekMax: !wholeOrEmpty(weekMaxText, 1, MAX_PER_WEEK)
+      ? he.limits.invalidWeekMax(MAX_PER_WEEK)
       : undefined,
     minutes:
       !wholeOrEmpty(activeText, 1, PREP_LIMITS.minutesMax) ||
@@ -161,6 +171,7 @@ export function FoodEditor({
     !errors.mealTypes &&
     !errors.yield &&
     !errors.keep &&
+    !errors.weekMax &&
     !errors.minutes &&
     !errors.oven &&
     !errors.advance &&
@@ -205,6 +216,8 @@ export function FoodEditor({
     delete fields.prepMeals
     const onlyFor = cleanPrepMeals(prepMeals, fields.mealTypes)
     if (onlyFor) fields.prepMeals = onlyFor
+    delete fields.maxPerWeek
+    if (weekMaxText.trim()) fields.maxPerWeek = Number(weekMaxText)
     // שדות אופציונליים: ריק מוחק את הערך הקודם
     delete fields.yieldServings
     delete fields.keepsDays
@@ -370,6 +383,27 @@ export function FoodEditor({
             />
             <small className="muted">{he.limits.foodDaysHint}</small>
           </div>
+
+          <label className="field">
+            <span>{he.limits.foodWeekMax}</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_PER_WEEK}
+              value={weekMaxText}
+              onChange={(e) => setWeekMaxText(e.target.value)}
+              aria-invalid={Boolean(errors.weekMax)}
+            />
+            <small className="muted">{he.limits.foodWeekMaxHint}</small>
+            {errors.weekMax && <small className="error">{errors.weekMax}</small>}
+          </label>
+          {food &&
+            weekLimitLabels({ id: food.id }, weekLimits).map((label) => (
+              <p key={label} className="muted small">
+                {he.limits.countedIn(label)}
+              </p>
+            ))}
 
           {cooks.length > 1 && (
             <div className="field">
@@ -628,132 +662,6 @@ export function FoodEditor({
         </fieldset>
       </form>
     </Modal>
-  )
-}
-
-type PickerLabels = {
-  legend: string
-  hint: string
-  search: string
-  remove: (name: string) => string
-}
-
-/**
- * רשימת מאכלים מהמאגר: הנבחרים כצ'יפים להסרה, וחיפוש להוספה. v2.8.0: ברוטב, עם מה הוא
- * הולך (DESIGN §5.11). v2.15.0: במנה, השדרוגים שלה (DESIGN §5.13)
- */
-function FoodsPicker({
-  self,
-  allFoods,
-  selected,
-  onChange,
-  search,
-  onSearch,
-  labels,
-  allow,
-  max,
-  onCreate,
-}: {
-  self?: string
-  allFoods: FoodWithId[]
-  selected: string[]
-  onChange: (ids: string[]) => void
-  search: string
-  onSearch: (text: string) => void
-  labels: PickerLabels
-  allow: (food: FoodWithId) => boolean
-  max: number
-  /** v2.16.0: יצירת מאכל חדש בשם שהוקלד, כשאין מאכל בשם הזה */
-  onCreate?: (name: string, category: Category) => void
-}) {
-  const byId = new Map(allFoods.map((f) => [f.id, f]))
-  const term = normalizeName(search)
-  const matches = term
-    ? allFoods
-        .filter(
-          (f) =>
-            f.id !== self &&
-            !f.archived &&
-            allow(f) &&
-            !selected.includes(f.id) &&
-            normalizeName(f.name).includes(term),
-        )
-        .slice(0, 6)
-    : []
-  const typed = search.trim().replace(/\s+/g, ' ')
-  const canCreate =
-    onCreate &&
-    typed.length > 0 &&
-    typed.length <= NAME_MAX &&
-    !allFoods.some((f) => normalizeName(f.name) === normalizeName(typed))
-  return (
-    <fieldset className="field pairs-fields">
-      <legend>{labels.legend}</legend>
-      {selected.length > 0 ? (
-        <ul className="chip-row">
-          {selected.flatMap((id) => {
-            const f = byId.get(id)
-            return f
-              ? [
-                  <li key={id}>
-                    <button
-                      type="button"
-                      className="chip selected"
-                      aria-label={labels.remove(f.name)}
-                      onClick={() => onChange(selected.filter((s) => s !== id))}
-                    >
-                      {f.name} ✕
-                    </button>
-                  </li>,
-                ]
-              : []
-          })}
-        </ul>
-      ) : (
-        <small className="muted">{labels.hint}</small>
-      )}
-      {selected.length < max && (
-        <input
-          type="search"
-          value={search}
-          placeholder={labels.search}
-          aria-label={labels.search}
-          onChange={(e) => onSearch(e.target.value)}
-        />
-      )}
-      {matches.length > 0 && (
-        <ul className="chip-row">
-          {matches.map((f) => (
-            <li key={f.id}>
-              <button
-                type="button"
-                className="chip"
-                onClick={() => {
-                  onChange([...selected, f.id])
-                  onSearch('')
-                }}
-              >
-                + {f.name}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {canCreate && selected.length < max && (
-        <div className="field">
-          <small>{he.upgrades.create(typed)}</small>
-          <ul className="chip-row" aria-label={he.upgrades.createAs}>
-            {CATEGORIES.filter((c) => c !== 'sauce').map((c) => (
-              <li key={c}>
-                <button type="button" className="chip" onClick={() => onCreate(typed, c)}>
-                  + {he.categories[c]}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </fieldset>
   )
 }
 

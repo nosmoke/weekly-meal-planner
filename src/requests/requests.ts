@@ -4,6 +4,7 @@ import { MEAL_TYPES } from '../data/types'
 import { canCook } from '../cooks/cooks'
 import { isAvailable, type AvailableMeat } from '../meat/meat'
 import { allowedOn, preparedFor, usesOven } from '../foods/limits'
+import { addServed, reachedWeekLimit, type WeekContext } from '../foods/weekLimits'
 import { targetKey, type PlanTarget, type Rng } from '../recommend/recommend'
 import { addDays, type ISODate } from '../week/dates'
 
@@ -63,7 +64,8 @@ export function fulfilledAt(
 }
 
 /** למה בקשה לא נכנסה להמלצה */
-export type UnplacedReason = 'missing' | 'noMeal' | 'prepMeal' | 'day' | 'oven' | 'cook' | 'meat'
+export type UnplacedReason =
+  'missing' | 'noMeal' | 'prepMeal' | 'day' | 'oven' | 'cook' | 'meat' | 'weekMax'
 
 export type RequestPlacement = {
   /** targetKey -> הבקשות שנכנסו לארוחה הזו */
@@ -90,6 +92,8 @@ export function placeRequests(
     cookFor?: (target: PlanTarget) => string | undefined
     /** v2.21.0: הבשר שזמין השבוע (DESIGN §5.15) */
     availableMeat?: AvailableMeat
+    /** v2.23.0: התפריט והמגבלות, למספר הפעמים בשבוע (DESIGN §5.16) */
+    week?: WeekContext
     noOvenFor?: (target: PlanTarget) => boolean
     rng: Rng
   },
@@ -99,6 +103,9 @@ export function placeRequests(
   const unplaced: RequestPlacement['unplaced'] = []
   const perDay = new Map<ISODate, number>()
   const where = new Map<string, PlanTarget[]>()
+
+  // מה שכבר בתפריט, ובהמשך גם הבקשות שכבר שובצו
+  const week = options.week && { ...options.week, served: new Map(options.week.served) }
 
   const ordered = [...requests].sort((a, b) => specificity(b) - specificity(a))
   for (const request of ordered) {
@@ -128,7 +135,12 @@ export function placeRequests(
       unplaced.push({ request, reason: 'noMeal' })
       continue
     }
-    const prepared = fits.filter((t) => preparedFor(food, t.mealType))
+    const inWeek = fits.filter((t) => !week || !reachedWeekLimit(food, t, week))
+    if (inWeek.length === 0) {
+      unplaced.push({ request, reason: 'weekMax' })
+      continue
+    }
+    const prepared = inWeek.filter((t) => preparedFor(food, t.mealType))
     if (prepared.length === 0) {
       unplaced.push({ request, reason: 'prepMeal' })
       continue
@@ -160,6 +172,7 @@ export function placeRequests(
     const target = best[Math.min(best.length - 1, Math.floor(options.rng() * best.length))]
     const key = targetKey(target)
     placed.set(key, [...(placed.get(key) ?? []), request])
+    if (week) addServed(week.served, food.id, target)
     perDay.set(target.date, (perDay.get(target.date) ?? 0) + 1)
     where.set(food.id, [...(where.get(food.id) ?? []), target])
   }

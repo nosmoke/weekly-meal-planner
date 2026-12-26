@@ -199,3 +199,45 @@ describe('requests with day and oven limits (v2.20.0)', () => {
     expect([...place(req('d', 'salad'), salad).placed.keys()][0]).toMatch(/:dinner$/)
   })
 })
+
+describe('requests for a dish with a weekly maximum (v2.23.0)', () => {
+  const limits = [{ name: 'ביצה', max: 2, foods: ['omelette', 'shakshuka'] }]
+  const place = (served: string[], ...wanted: [string, string][]) =>
+    placeRequests(
+      TARGETS,
+      wanted.map(([foodId, date], i) => req(`r${i}`, foodId, { date })),
+      [food('omelette'), food('shakshuka'), food('egg', { maxPerWeek: 2 })],
+      {
+        rng: seededRng(1),
+        week: {
+          served: new Map([
+            ['egg', served.map((date) => ({ date, mealType: 'breakfast' as const }))],
+          ]),
+          weekStartDay: 0,
+          limits,
+        },
+      },
+    )
+
+  it('counts the menu and the other requests, and says why the rest did not fit', () => {
+    const wanted: [string, string][] = [
+      ['egg', '2026-12-15'],
+      ['egg', '2026-12-16'],
+    ]
+    const { placed, unplaced } = place(['2026-12-13'], ...wanted)
+    expect(placed.size).toBe(1)
+    expect(unplaced.map((u) => [u.request.id, u.reason])).toEqual([['r1', 'weekMax']])
+    // מה שהיה בשבוע שעבר לא נספר
+    expect(place(['2026-12-12'], ...wanted).unplaced).toEqual([])
+  })
+
+  it('counts requests for dishes of a shared limit together', () => {
+    const { unplaced } = place(
+      [],
+      ['omelette', '2026-12-14'],
+      ['shakshuka', '2026-12-15'],
+      ['omelette', '2026-12-16'],
+    )
+    expect(unplaced.map((u) => [u.request.id, u.reason])).toEqual([['r2', 'weekMax']])
+  })
+})

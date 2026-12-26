@@ -97,6 +97,16 @@ describe('sanitizeFood', () => {
   })
 })
 
+describe('weekly maximum in a file (v2.23.0)', () => {
+  it('goes through export and import, and a bad value is dropped', () => {
+    const base = { name: 'ביצה', categories: ['protein'], mealTypes: ['breakfast'] }
+    const egg = sanitizeFood({ ...base, maxPerWeek: 3 })!
+    expect(egg.maxPerWeek).toBe(3)
+    expect(toFoodFields(egg)).toEqual(egg)
+    expect(sanitizeFood({ ...base, maxPerWeek: 0 })).not.toHaveProperty('maxPerWeek')
+  })
+})
+
 describe('planImport', () => {
   it('splits new foods from duplicates by normalized name', () => {
     const plan = planImport(

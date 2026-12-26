@@ -14,6 +14,7 @@ import {
   type TimeLevel,
 } from '../data/types'
 import { isNoOven } from '../foods/limits'
+import { servedIn, weekLimitsOf } from '../foods/weekLimits'
 import { he } from '../i18n/he'
 import { loadUsage } from '../recommend/history'
 import {
@@ -146,11 +147,18 @@ export function RecommendDialog({
     })
 
   const roll = (history: Usage) => {
+    // v2.23.0: מה כבר בתפריט, למספר הפעמים שמותר בשבוע (DESIGN §5.16)
+    const week = {
+      served: servedIn(days),
+      weekStartDay: settings.weekStartDay,
+      limits: weekLimitsOf(settings),
+    }
     const placement = placeRequests(active, usedRequests, foods, {
       cookFor: cookOf,
       noOvenFor: noOvenOf,
       rng: Math.random,
       availableMeat,
+      week,
     })
     setDraft({
       key: targetsKey,
@@ -166,6 +174,7 @@ export function RecommendDialog({
         maxMinutesFor: (t) => maxMinutesOf(timeOf(t), settings),
         cookFor: cookOf,
         availableMeat,
+        week,
         noOvenFor: noOvenOf,
         requestedFor: (t) => requestedFoodIds(placement, t),
       }),

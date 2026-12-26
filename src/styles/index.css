@@ -1579,6 +1579,10 @@ button.meal-row:hover {
   list-style: none;
 }
 
+.week-limit-form {
+  flex: 1 1 100%;
+}
+
 .member-list li {
   display: flex;
   flex-wrap: wrap;

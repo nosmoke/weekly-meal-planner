@@ -139,7 +139,12 @@ export type PlannerSettings = {
   mealCooks?: Partial<Record<`${WeekDay}`, Partial<Record<MealType, string>>>>
   /** v2.5.0: מבשלים בלי חשבון, לפי מזהה (DESIGN §5.8) */
   guestCooks?: Record<string, GuestCook>
+  /** v2.23.0: מגבלות משותפות לכמה מאכלים, לפי מזהה (DESIGN §5.16) */
+  weekLimits?: Record<string, WeekLimit>
 }
+
+/** v2.23.0: כל המאכלים האלה יחד עד `max` פעמים בשבוע, למשל "ביצה": חביתה ושקשוקה */
+export type WeekLimit = { name: string; max: number; foods: string[] }
 
 /** v2.5.0: מבשל בלי חשבון. `uid`: החשבון שחובר אליו, אם חובר */
 export type GuestCook = { name: string; uid?: string }
@@ -258,6 +263,8 @@ export type Food = {
    * למשל סלט שמכינים לערב ואוכלים גם בצהריים. חסר: לכל הארוחות שלו (DESIGN §5.14)
    */
   prepMeals?: MealType[]
+  /** v2.23.0: עד כמה פעמים בשבוע מכינים אותו, בלי שאריות (1–20). חסר: בלי הגבלה (DESIGN §5.16) */
+  maxPerWeek?: number
   /** v1.7.0: זמני הכנה ותנור (DESIGN §5.5) */
   prep?: {
     activeMinutes?: number
@@ -356,6 +363,9 @@ export const DEFAULT_SETTINGS: PlannerSettings = {
 export const LIMITS = {
   guestCookNameMax: 40,
   guestCooksMax: 30,
+  weekLimitNameMax: 40,
+  weekLimitsMax: 20,
+  weekLimitFoodsMax: 50,
   plannerNameMax: 60,
   dinersMin: 1,
   dinersMax: 30,

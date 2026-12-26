@@ -12,6 +12,7 @@ import {
 } from '../data/types'
 import { safeUrl, sanitizeRecipe } from './recipe'
 import { cleanDays, cleanPrepMeals } from './limits'
+import { cleanMaxPerWeek } from './weekLimits'
 import { MAX_KEEP_DAYS } from '../week/leftovers'
 
 function sanitizeExternal(raw: unknown): Food['external'] {
@@ -39,6 +40,7 @@ export type FoodFields = Pick<Food, 'name' | 'categories' | 'mealTypes'> &
       | 'carbSize'
       | 'allowedDays'
       | 'prepMeals'
+      | 'maxPerWeek'
       | 'prep'
       | 'recipe'
       | 'external'
@@ -72,6 +74,7 @@ const FIELD_KEYS = [
   'carbSize',
   'allowedDays',
   'prepMeals',
+  'maxPerWeek',
   'prep',
   'recipe',
   'external',
@@ -135,6 +138,9 @@ export function sanitizeFood(raw: unknown): FoodFields | undefined {
   if (allowedDays) food.allowedDays = allowedDays
   const prepMeals = cleanPrepMeals(raw.prepMeals, food.mealTypes)
   if (prepMeals) food.prepMeals = prepMeals
+  // v2.23.0: עד כמה פעמים בשבוע
+  const maxPerWeek = cleanMaxPerWeek(raw.maxPerWeek)
+  if (maxPerWeek) food.maxPerWeek = maxPerWeek
   if (typeof raw.favorite === 'boolean') food.favorite = raw.favorite
   if (typeof raw.archived === 'boolean') food.archived = raw.archived
   if (
