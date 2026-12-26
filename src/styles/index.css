@@ -1755,13 +1755,15 @@ button.meal-row:hover {
   gap: 0.25rem 0.75rem;
 }
 
-/* v2.13.0: בקשות לשבוע (DESIGN §5.12) */
+/* v2.13.0: בקשות לשבוע (DESIGN §5.12). v2.21.0: וגם בשר לשבוע (§5.15) */
+.week-meat,
 .week-requests {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
 }
 
+.week-meat p,
 .week-requests p {
   margin: 0;
 }
@@ -1776,6 +1778,15 @@ button.meal-row:hover {
 .week-requests-header h3 {
   margin: 0;
   font-size: 1rem;
+}
+
+.week-meat-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .request-list {

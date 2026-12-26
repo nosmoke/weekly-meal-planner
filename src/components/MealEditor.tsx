@@ -34,6 +34,7 @@ import { DEFAULT_SERVE_TIMES, advanceFor, formatTime, planSchedule } from '../pr
 import { ANY_COOK, type CookOption } from '../cooks/cooks'
 import { pairingSuggestions } from '../sauces/sauces'
 import { upgradeSuggestions } from '../upgrades/upgrades'
+import { isAvailable, isUnavailableItem, type AvailableMeat } from '../meat/meat'
 
 type Props = {
   plannerId: string
@@ -51,6 +52,8 @@ type Props = {
   /** v1.10.0: חברי הלוח, לבחירת מבשל, והמבשל הקבוע של הארוחה ביום הזה (DESIGN §5.8) */
   cooks?: CookOption[]
   defaultCook?: string
+  /** v2.21.0: הבשר שזמין השבוע (DESIGN §5.15) */
+  availableMeat?: AvailableMeat
   /** v2.7.0: היום נעול: רואים את הארוחה, בלי לשנות ובלי תיבות להוספת אוכל */
   readOnly?: boolean
   onClose: () => void
@@ -72,6 +75,7 @@ export function MealEditor({
   quickMinutes,
   cooks = [],
   defaultCook,
+  availableMeat = null,
   readOnly = false,
   onClose,
 }: Props) {
@@ -122,13 +126,19 @@ export function MealEditor({
         usage,
         date,
         limit: 6,
+        availableMeat,
       }),
-    [allFoods, mealType, search, usedIds, needed, chip, usage, date],
+    [allFoods, mealType, search, usedIds, needed, chip, usage, date, availableMeat],
   )
   const suggestions = results.map((r) => r.food)
+  // v2.21.0: הצעות (בלי חיפוש) רק מבשר שזמין השבוע
+  const offerable = useMemo(
+    () => allFoods.filter((f) => isAvailable(f, availableMeat)),
+    [allFoods, availableMeat],
+  )
   const recent = useMemo(
-    () => (search.trim() ? [] : recentFoods(allFoods, usage, date, usedIds, 6)),
-    [allFoods, usage, date, usedIds, search],
+    () => (search.trim() ? [] : recentFoods(offerable, usage, date, usedIds, 6)),
+    [offerable, usage, date, usedIds, search],
   )
   // ההיסטוריה נטענת פעם אחת, להצעות ול"אחרונים"
   useEffect(() => {
@@ -150,15 +160,15 @@ export function MealEditor({
   const upgrades = useMemo(() => {
     const offered = new Set(leftovers.map((l) => l.foodId))
     return upgradeSuggestions(items, allFoods)
-      .filter((f) => !offered.has(f.id))
+      .filter((f) => !offered.has(f.id) && isAvailable(f, availableMeat))
       .slice(0, 6)
-  }, [items, allFoods, leftovers])
+  }, [items, allFoods, leftovers, availableMeat])
   const pairings = useMemo(() => {
     const offered = new Set([...leftovers.map((l) => l.foodId), ...upgrades.map((f) => f.id)])
     return pairingSuggestions(items, allFoods, mealType)
-      .filter((f) => !offered.has(f.id))
+      .filter((f) => !offered.has(f.id) && isAvailable(f, availableMeat))
       .slice(0, 6)
-  }, [items, allFoods, mealType, leftovers, upgrades])
+  }, [items, allFoods, mealType, leftovers, upgrades, availableMeat])
   const trimmedSearch = search.trim().replace(/\s+/g, ' ')
   const exactMatch = suggestions.some((f) => f.name === trimmedSearch)
 
@@ -319,6 +329,7 @@ export function MealEditor({
         diners: dinersValid ? dinersNumber : defaultDiners,
         maxMinutes: quickMinutes,
         cook: activeCook,
+        availableMeat,
       })
       setItems(next)
       setNoMatch(next.length === keep.length && !activeCook)
@@ -480,6 +491,9 @@ export function MealEditor({
                           {!item.foodId && <span className="tag">{he.mealEditor.freeItem}</span>}
                           {item.leftoverFrom && (
                             <span className="tag">{he.mealEditor.leftoverTag}</span>
+                          )}
+                          {isUnavailableItem(item, foodById, availableMeat) && (
+                            <span className="tag">{he.meat.unavailable}</span>
                           )}
                           {(() => {
                             const recipe = item.foodId
@@ -680,6 +694,7 @@ export function MealEditor({
                                       ? he.search.servings(food.yieldServings)
                                       : '',
                                     he.search.lastServed(daysAgo),
+                                    isAvailable(food, availableMeat) ? '' : he.meat.unavailable,
                                   ]
                                     .filter(Boolean)
                                     .join(' · ')}

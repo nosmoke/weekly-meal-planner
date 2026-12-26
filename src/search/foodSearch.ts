@@ -7,6 +7,7 @@ import {
   type MealType,
 } from '../data/types'
 import { daysBetween, type ISODate } from '../week/dates'
+import { isAvailable, type AvailableMeat } from '../meat/meat'
 
 /**
  * חיפוש חכם בהוספת מאכל לארוחה (DESIGN §5.7, v1.9.0). הכול טהור: אותו קלט נותן
@@ -139,6 +140,8 @@ export type SearchInput = {
   usage?: Map<string, ISODate[]>
   date: ISODate
   limit?: number
+  /** v2.21.0: הבשר שזמין השבוע. בשר אחר מוצג רק כשמחפשים אותו, ובסוף */
+  availableMeat?: AvailableMeat
 }
 
 export type Suggestion = {
@@ -166,12 +169,15 @@ export function searchFoods(input: SearchInput): Suggestion[] {
     const fits = food.mealTypes.includes(mealType)
     // בלי טקסט מציעים רק מה שמתאים לארוחה
     if (!typed && !fits) return []
+    const available = isAvailable(food, input.availableMeat)
+    if (!typed && !available) return []
     const neededIndex = food.categories.reduce(
       (best, c) => (needed.includes(c) ? Math.min(best, needed.indexOf(c)) : best),
       Infinity,
     )
     const daysAgo = lastServed(food.id)
     const score =
+      (available ? 0 : -2000) +
       match * 10 +
       (fits ? 40 : 0) +
       (neededIndex < Infinity ? 30 - neededIndex : 0) +

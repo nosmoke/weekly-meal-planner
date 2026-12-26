@@ -811,6 +811,7 @@ export const he = {
       missing: 'המאכל כבר לא במאגר',
       noMeal: 'אין ארוחה ריקה שמתאימה לו',
       cook: 'המבשל לא יודע להכין אותו',
+      meat: 'הבשר לא זמין השבוע',
     },
   },
   // v2.13.0: בקשות למאכלים לשבוע, במסך השבוע (DESIGN §5.12)
@@ -838,6 +839,29 @@ export const he = {
     inMenu: (where: string) => `בתפריט: ${where}`,
     missingFood: 'מאכל שכבר לא במאגר',
     count: (n: number) => (n === 1 ? 'בקשה אחת' : `${n} בקשות`),
+  },
+  // v2.21.0: בשר זמין לשבוע (DESIGN §5.15)
+  meat: {
+    title: 'בשר לשבוע',
+    hint: 'אילו מנות בשר יש לכם השבוע. ההמלצות וההצעות משתמשות רק בהן.',
+    unlimited: 'עוד לא בחרתם, ולכן כל מנות הבשר במאגר זמינות.',
+    none: 'שבוע בלי בשר.',
+    count: (n: number, total: number) => `${n} מתוך ${total}`,
+    choose: 'בחירת בשר',
+    dialogTitle: 'איזה בשר זמין השבוע?',
+    dialogHint:
+      'סמנו את מה שיש בבית או שתקנו לשבוע הזה. ברשימה מופיעים מאכלים שמסומן בהם "החלבון הוא בשר".',
+    group: 'מנות בשר',
+    selectAll: 'סימון הכול',
+    clearAll: 'ניקוי הכול',
+    save: 'שמירה',
+    saving: 'שומר…',
+    reset: 'ביטול הבחירה',
+    error: 'הבחירה לא נשמרה. נסו שוב.',
+    unavailable: 'לא זמין השבוע',
+    conflicts: (names: string[]) => `בתפריט אבל לא זמין השבוע: ${names.join(', ')}`,
+    inRecommend: (names: string[]) =>
+      names.length === 0 ? 'שבוע בלי בשר.' : `בשר זמין השבוע: ${names.join(', ')}`,
   },
   copy: {
     dayTitle: (day: string) => `העתקת ${day}`,

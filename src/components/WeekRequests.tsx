@@ -18,6 +18,7 @@ import { CATEGORY_ICONS, matchScore, normalizeText } from '../search/foodSearch'
 import type { ISODate } from '../week/dates'
 import { formatShort, weekdayName } from '../week/format'
 import { Modal } from './Modal'
+import { isAvailable, type AvailableMeat } from '../meat/meat'
 
 type Props = {
   planner: PlannerWithId
@@ -31,6 +32,8 @@ type Props = {
   mealTypes: readonly MealType[]
   /** הבקשות של השבוע (requestsOfWeek) */
   requests: FoodRequestWithId[]
+  /** v2.21.0: הבשר שזמין השבוע (DESIGN §5.15) */
+  availableMeat: AvailableMeat
 }
 
 /**
@@ -48,6 +51,7 @@ export function WeekRequests({
   foods,
   mealTypes,
   requests,
+  availableMeat,
 }: Props) {
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState(false)
@@ -103,6 +107,9 @@ export function WeekRequests({
                   {name}
                 </span>
                 {when && <span className="tag">{when}</span>}
+                {food && !at && !isAvailable(food, availableMeat) && (
+                  <span className="tag">{he.meat.unavailable}</span>
+                )}
                 <span className="muted small">
                   {he.requests.by(requesterName(planner, r.requestedBy))}
                 </span>

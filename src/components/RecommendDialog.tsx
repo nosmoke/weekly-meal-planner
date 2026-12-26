@@ -36,6 +36,7 @@ import {
   type RequestPlacement,
 } from '../requests/requests'
 import { requestWhen } from '../requests/labels'
+import { meatFoods, type AvailableMeat } from '../meat/meat'
 
 type Props = {
   plannerId: string
@@ -56,6 +57,8 @@ type Props = {
   weekDays?: Record<ISODate, Day | undefined>
   weekDates?: ISODate[]
   requesterName?: (id: string) => string
+  /** v2.21.0: הבשר שזמין השבוע (DESIGN §5.15) */
+  availableMeat?: AvailableMeat
   onClose: () => void
 }
 
@@ -88,6 +91,7 @@ export function RecommendDialog({
   weekDays = {},
   weekDates = dates,
   requesterName = () => '?',
+  availableMeat = null,
   onClose,
 }: Props) {
   const [usage, setUsage] = useState<Usage>()
@@ -128,6 +132,7 @@ export function RecommendDialog({
     const placement = placeRequests(active, usedRequests, foods, {
       cookFor: cookOf,
       rng: Math.random,
+      availableMeat,
     })
     setDraft({
       key: targetsKey,
@@ -147,6 +152,7 @@ export function RecommendDialog({
             settings,
           ),
         cookFor: cookOf,
+        availableMeat,
         requestedFor: (t) => requestedFoodIds(placement, t),
       }),
     })
@@ -352,6 +358,15 @@ export function RecommendDialog({
           </div>
           {!dinersValid && (
             <p className="error small">{he.recommend.invalidDiners(LIMITS.dinersMax)}</p>
+          )}
+          {availableMeat && meatFoods(foods).length > 0 && (
+            <p className="small recommend-meat">
+              {he.meat.inRecommend(
+                meatFoods(foods)
+                  .filter((f) => availableMeat.has(f.id))
+                  .map((f) => f.name),
+              )}
+            </p>
           )}
           {openRequests.length > 0 && (
             <fieldset className="recommend-requests">

@@ -15,6 +15,7 @@ import { goesWith, isSauce } from '../sauces/sauces'
 import { isQuick } from '../prep/prep'
 import { freshUpgradeIds } from '../upgrades/upgrades'
 import { canCook } from '../cooks/cooks'
+import { isAvailable, type AvailableMeat } from '../meat/meat'
 import { MEAL_TYPES } from '../data/types'
 
 /**
@@ -133,6 +134,8 @@ export type RecommendInput = {
   maxMinutes?: number
   /** v1.10.0: מי מבשל. רק מאכלים שהוא יודע להכין (DESIGN §5.8) */
   cook?: string
+  /** v2.21.0: הבשר שזמין השבוע (DESIGN §5.15). שאריות של בשר אחר עדיין נכנסות */
+  availableMeat?: AvailableMeat
 }
 
 /** v2.8.0: כמה פעמים מאכל שהולך עם שאריות של רוטב מועדף על מאכל אחר באותה משבצת */
@@ -217,6 +220,7 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
         !chosenIds.has(f.id) &&
         (f.mealTypes.includes(mealType) || upgradeIds.has(f.id)) &&
         canCook(f, input.cook) &&
+        isAvailable(f, input.availableMeat) &&
         fits(index, slot, f.categories, f.meat),
     )
     // ביום עם מעט זמן רק מאכלים זריזים, אלא אם אין כאלה למשבצת

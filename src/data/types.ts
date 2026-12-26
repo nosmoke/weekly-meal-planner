@@ -301,6 +301,18 @@ export type FoodRequest = {
 
 export type FoodRequestWithId = FoodRequest & { id: string }
 
+/**
+ * v2.21.0: planners/{plannerId}/weeks/{YYYY-MM-DD}: מה שנקבע לשבוע שלם (DESIGN §4.10).
+ * המזהה הוא תחילת השבוע. בלי מסמך: כל הבשר זמין
+ */
+export type Week = {
+  week: string
+  /** מזהי מנות הבשר שזמינות השבוע. ריק: שבוע בלי בשר */
+  meatFoodIds: string[]
+  updatedAt: Timestamp
+  updatedBy: string
+}
+
 export const DEFAULT_SETTINGS: PlannerSettings = {
   weekStartDay: 0,
   snacksEnabled: false,

@@ -49,10 +49,13 @@ import { onUndone, pushUndo } from '../shortcuts/undo'
 import { canonicalCook, cookFor, cookOptions, defaultCook } from '../cooks/cooks'
 import { MealIcon } from './MealIcon'
 import { PrintWeek } from './PrintWeek'
+import { WeekMeat } from './WeekMeat'
 import { WeekRequests } from './WeekRequests'
 import { requesterName } from '../requests/labels'
 import { subscribeRequests } from '../data/requests'
 import { requestsOfWeek } from '../requests/requests'
+import { subscribeAvailableMeat } from '../data/weeks'
+import type { AvailableMeat } from '../meat/meat'
 
 type Props = {
   uid: string
@@ -102,7 +105,10 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
 
   const rangeKey = `${planner.id}:${start}`
   const [loaded, setLoaded] = useState<{ key: string; days: Record<ISODate, Day> }>()
-  const days = loaded?.key === rangeKey ? loaded.days : undefined
+  // v2.21.0: הבשר שזמין בשבוע (DESIGN §5.15). מחכים לו עם הימים, כדי שהמלצה לא תרוץ בלעדיו
+  const [loadedMeat, setLoadedMeat] = useState<{ key: string; available: AvailableMeat }>()
+  const availableMeat = loadedMeat?.key === rangeKey ? loadedMeat.available : null
+  const days = loaded?.key === rangeKey && loadedMeat?.key === rangeKey ? loaded.days : undefined
   const [foods, setFoods] = useState<FoodWithId[]>([])
   // v2.8.0: כמה ימים אחורה לטעון בשביל שאריות: הכי הרבה שמאכל במאגר נשמר
   const keep = useMemo(() => maxKeepDays(foods), [foods])
@@ -308,6 +314,19 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
   }
 
   useEffect(() => subscribeFoods(planner.id, setFoods, (e) => console.error(e)), [planner.id])
+
+  useEffect(() => {
+    const key = `${planner.id}:${start}`
+    return subscribeAvailableMeat(
+      planner.id,
+      start,
+      (available) => setLoadedMeat({ key, available }),
+      (e) => {
+        console.error(e)
+        setLoadedMeat({ key, available: null })
+      },
+    )
+  }, [planner.id, start])
 
   // v2.13.0: בקשות למאכלים לשבוע (DESIGN §5.12)
   const [loadedRequests, setLoadedRequests] = useState<{
@@ -813,6 +832,19 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
       )}
 
       {days && (
+        <WeekMeat
+          plannerId={planner.id}
+          uid={uid}
+          start={start}
+          dates={dates}
+          days={days}
+          foods={foods}
+          available={availableMeat}
+          canChange={canEdit && !weekLocked}
+        />
+      )}
+
+      {days && (
         <WeekRequests
           planner={planner}
           uid={uid}
@@ -823,6 +855,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
           foods={foods}
           mealTypes={mealTypes}
           requests={weekRequests}
+          availableMeat={availableMeat}
         />
       )}
 
@@ -865,6 +898,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
           defaultCook={canonicalOrUndefined(
             defaultCook(planner.settings, dayOfWeek(editing.date), editing.mealType),
           )}
+          availableMeat={availableMeat}
           readOnly={isLocked(editing.date)}
           onClose={() => setEditing(undefined)}
         />
@@ -882,6 +916,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
           days={Object.values(days ?? {})}
           cooks={cooks}
           requests={weekRequests}
+          availableMeat={availableMeat}
           weekDays={days ?? {}}
           weekDates={dates}
           requesterName={(id) => requesterName(planner, id)}

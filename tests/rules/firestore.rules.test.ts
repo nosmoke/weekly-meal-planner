@@ -1504,3 +1504,38 @@ describe('default deny', () => {
     await assertFails(getDoc(doc(as(env, alice), 'invites', 'x')))
   })
 })
+
+describe('available meat per week (v2.21.0)', () => {
+  beforeEach(() => seedPlanner(env, 'p1', { alice: 'owner', bob: 'editor', carol: 'viewer' }))
+
+  const start = '2026-12-27'
+  const week = (uid: string, extra: Record<string, unknown> = {}) => ({
+    week: start,
+    meatFoodIds: ['beef'],
+    updatedAt: serverTimestamp(),
+    updatedBy: uid,
+    ...extra,
+  })
+  const ref = (user: typeof alice, id = start) => doc(as(env, user), `planners/p1/weeks/${id}`)
+
+  it('lets the owner and editors choose, change and cancel, and every member read', async () => {
+    await assertSucceeds(setDoc(ref(alice), week(alice.uid)))
+    await assertSucceeds(setDoc(ref(bob), week(bob.uid, { meatFoodIds: [] })))
+    await assertSucceeds(getDoc(ref(carol)))
+    await assertFails(getDoc(ref(mallory)))
+    await assertFails(setDoc(ref(carol), week(carol.uid)))
+    await assertFails(deleteDoc(ref(carol)))
+    await assertFails(setDoc(ref(mallory), week(mallory.uid)))
+    await assertSucceeds(deleteDoc(ref(bob)))
+  })
+
+  it('validates the week document', async () => {
+    await assertFails(setDoc(ref(bob, 'next'), week(bob.uid, { week: 'next' })))
+    await assertFails(setDoc(ref(bob), week(bob.uid, { week: '2027-01-03' })))
+    await assertFails(setDoc(ref(bob), week(bob.uid, { meatFoodIds: 'beef' })))
+    await assertFails(setDoc(ref(bob), week(bob.uid, { meatFoodIds: Array(201).fill('x') })))
+    await assertFails(setDoc(ref(bob), week(bob.uid, { note: 'x' })))
+    await assertFails(setDoc(ref(bob), week(alice.uid)))
+    await assertFails(setDoc(ref(bob), week(bob.uid, { updatedAt: Timestamp.now() })))
+  })
+})
