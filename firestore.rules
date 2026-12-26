@@ -215,7 +215,7 @@ service cloud.firestore {
       let mealTypes = ['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'];
       // v2.22.0: אין בדיקה נפרדת לשדה חובה או למפה כשהגישה ממילא נכשלת ודוחה (s.weekStartDay
       // בלי השדה, או keys() על מה שאינו מפה)
-      return s.keys().hasOnly(['weekStartDay', 'snacksEnabled', 'shownMeals', 'kosherSeparation', 'defaultDiners', 'mealDiners', 'diners', 'mealTemplates', 'noOvenMeals', 'mealTimes', 'quickDays', 'quickMaxMinutes', 'normalMaxMinutes', 'dayCooks', 'mealCooks', 'guestCooks', 'weekLimits'])
+      return s.keys().hasOnly(['weekStartDay', 'snacksEnabled', 'shownMeals', 'kosherSeparation', 'defaultDiners', 'mealDiners', 'diners', 'mealTemplates', 'noOvenMeals', 'noOvenSlots', 'mealTimes', 'quickDays', 'quickMaxMinutes', 'normalMaxMinutes', 'dayCooks', 'mealCooks', 'guestCooks', 'weekLimits'])
         && isIntBetween(s.weekStartDay, 0, 6)
         && s.snacksEnabled is bool
         // v2.10.0: אילו ארוחות מוצגות בלוח, 1 עד 5 סוגים שונים
@@ -231,9 +231,12 @@ service cloud.firestore {
         // v1.7.0: ימים קבועים עם מעט זמן, ומה נחשב זריז
         && (!('quickDays' in s) || (s.quickDays is list && s.quickDays.size() <= 7
           && s.quickDays.hasOnly([0, 1, 2, 3, 4, 5, 6])))
-        // v2.20.0: ארוחות בלי תנור
-        && (!('noOvenMeals' in s) || (s.noOvenMeals is list && s.noOvenMeals.size() <= 5
-          && s.noOvenMeals.hasOnly(mealTypes)))
+        // v2.20.0: סוגי ארוחה בלי תנור. מתקבל רק בשביל לוחות שכבר שמרו אותו. hasOnly ו-join
+        // קיימים רק ברשימה, ולכן כל ערך אחר נדחה בלי בדיקת סוג נפרדת
+        && s.get('noOvenMeals', []).hasOnly(mealTypes)
+        // v2.25.0: ארוחות מסוימות בשבוע בלי תנור, במקום סוגי ארוחה
+        && s.get('noOvenSlots', []).size() <= 35
+        && validWeekMeals(s.get('noOvenSlots', []))
         // v2.22.0: כמה זמן יש לכל ארוחה, במקום ימים שלמים עם מעט זמן
         && (!('mealTimes' in s) || validMealTimes(s.mealTimes))
         && isIntBetween(s.get('normalMaxMinutes', 60), 5, 240)
@@ -254,7 +257,12 @@ service cloud.firestore {
     function validMealTimes(m) {
       return m.size() <= 35
         && m.values().hasOnly(['little', 'normal', 'lots'])
-        && m.keys().join('|').matches('^([0-6]-(breakfast|morningSnack|lunch|afternoonSnack|dinner)([|]|$))*$');
+        && validWeekMeals(m.keys());
+    }
+
+    // "יום-ארוחה" ('0-dinner' = ראשון בערב), כולם בביטוי אחד
+    function validWeekMeals(keys) {
+      return keys.join('|').matches('^([0-6]-(breakfast|morningSnack|lunch|afternoonSnack|dinner)([|]|$))*$');
     }
 
     // v2.22.0: כשהשתנו רק המבשלים בלי חשבון (למשל כשמסירים חבר), או שום הגדרה, לא בודקים

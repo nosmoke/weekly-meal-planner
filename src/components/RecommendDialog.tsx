@@ -13,7 +13,7 @@ import {
   type PlannerSettings,
   type TimeLevel,
 } from '../data/types'
-import { isNoOven } from '../foods/limits'
+import { defaultNoOven, isNoOven, usesOven } from '../foods/limits'
 import { servedIn, weekLimitsOf } from '../foods/weekLimits'
 import { he } from '../i18n/he'
 import { loadUsage } from '../recommend/history'
@@ -24,9 +24,10 @@ import {
   type PlanTarget,
   type Usage,
 } from '../recommend/recommend'
-import type { ISODate } from '../week/dates'
+import { dayOfWeek, type ISODate } from '../week/dates'
 import { formatDayTitle, formatShort, weekdayName } from '../week/format'
 import { Modal } from './Modal'
+import { OvenToggle } from './OvenToggle'
 import { TimeBadge } from './TimeBadge'
 import { writeOrQueue } from '../net/offline'
 import { pushUndo, snapshotOf } from '../shortcuts/undo'
@@ -122,7 +123,17 @@ export function RecommendDialog({
   const entryOf = (t: PlanTarget) => days.find((d) => d.date === t.date)?.meals[t.mealType]
   const cookOf = (t: PlanTarget) => cookFor(t.date, t.mealType, entryOf(t), settings)
   // v2.20.0: ארוחה בלי תנור (DESIGN §5.14)
-  const noOvenOf = (t: PlanTarget) => isNoOven(settings, t.mealType, entryOf(t))
+  // v2.25.0: לכל ארוחה בנפרד. מתחיל ממה שכבר נקבע, וניתן לשינוי בטבלה
+  const savedNoOven = (t: PlanTarget) => isNoOven(t.date, t.mealType, settings, entryOf(t))
+  const [noOven, setNoOven] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(targets.map((t) => [targetKey(t), savedNoOven(t)])),
+  )
+  const noOvenOf = (t: PlanTarget) => noOven[targetKey(t)] ?? savedNoOven(t)
+  /** נשמר בארוחה רק כשהוא שונה מברירת המחדל שלה */
+  const ovenEntry = (t: PlanTarget) =>
+    noOvenOf(t) === defaultNoOven(settings, dayOfWeek(t.date), t.mealType)
+      ? {}
+      : { noOven: noOvenOf(t) }
   // v2.22.0: כמה זמן יש לכל ארוחה. מתחיל ממה שכבר נקבע, וניתן לשינוי בטבלה (DESIGN §5.5)
   const dayOf = (t: PlanTarget) => days.find((d) => d.date === t.date)
   const [times, setTimes] = useState<Record<string, TimeLevel>>(() =>
@@ -255,24 +266,33 @@ export function RecommendDialog({
             ...dinersEntry(t),
             source: 'recommended' as const,
             ...(entryOf(t)?.cook ? { cook: entryOf(t)!.cook } : {}),
-            ...(entryOf(t)?.noOven !== undefined ? { noOven: entryOf(t)!.noOven } : {}),
+            ...ovenEntry(t),
             ...timeEntry(t),
           },
         })),
-        // v2.22.0: ארוחה שהזמן שלה השתנה ולא נמצא לה מאכל: שומרים רק את הזמן. v2.24.0: ומי אוכל
+        // v2.22.0: ארוחה שהזמן שלה השתנה ולא נמצא לה מאכל: שומרים רק את הזמן. v2.24.0: ומי אוכל.
+        // v2.25.0: ו"בלי תנור"
         ...active
           .filter(
             (t) =>
               !filled.includes(t) &&
               (timeOf(t) !== mealTime(t.date, t.mealType, dayOf(t), settings) ||
+                noOvenOf(t) !== savedNoOven(t) ||
                 (named && !sameEaters(eatersAt(t), savedEaters(t)))),
           )
           .map((t) => {
-            const { time: _old, ...entry } = entryOf(t) ?? {
+            const {
+              time: _old,
+              noOven: _oldNoOven,
+              ...entry
+            } = entryOf(t) ?? {
               items: [],
               source: 'manual' as const,
             }
-            return { ...t, entry: { ...entry, ...dinersEntry(t), ...timeEntry(t) } }
+            return {
+              ...t,
+              entry: { ...entry, ...dinersEntry(t), ...timeEntry(t), ...ovenEntry(t) },
+            }
           }),
         // ארוחות שסומנו כלא רלוונטיות נשמרות ככאלה
         ...skipped.map((t) => ({
@@ -471,6 +491,14 @@ export function RecommendDialog({
                                 </option>
                               ))}
                             </select>
+                            <OvenToggle
+                              label={he.limits.noOvenCell(he.mealTypes[m], formatDayTitle(date))}
+                              checked={noOvenOf(t)}
+                              disabled={n === 0}
+                              onChange={(value) =>
+                                setNoOven((all) => ({ ...all, [targetKey(t)]: value }))
+                              }
+                            />
                           </td>
                         )
                       })}
@@ -502,6 +530,9 @@ export function RecommendDialog({
           </div>
           {!dinersValid && (
             <p className="error small">{he.recommend.invalidDiners(LIMITS.dinersMax)}</p>
+          )}
+          {active.some(noOvenOf) && !foods.some((f) => !f.archived && usesOven(f)) && (
+            <p className="error small">{he.limits.noOvenFoods}</p>
           )}
           {availableMeat && meatFoods(foods).length > 0 && (
             <p className="small recommend-meat">

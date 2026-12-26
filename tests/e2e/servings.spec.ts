@@ -147,14 +147,14 @@ test(
     await expect(rows).toHaveCount(7)
     // עמודות: בוקר, צהריים, ערב. כל תא ממולא בברירת המחדל
     const first = rows.nth(0).locator('td')
-    await expect(first.nth(0).locator('input')).toHaveValue('2')
+    await expect(first.nth(0).locator('input[type="number"]')).toHaveValue('2')
 
     // בוקר ביום הראשון לא רלוונטי (✕), וצהריים עם 4 סועדים
     await first.nth(0).getByRole('button').click()
-    await expect(first.nth(0).locator('input')).toHaveValue('0')
-    await first.nth(1).locator('input').fill('4')
+    await expect(first.nth(0).locator('input[type="number"]')).toHaveValue('0')
+    await first.nth(1).locator('input[type="number"]').fill('4')
     // 0 מוקלד ביד גם מסמן כלא רלוונטית
-    await rows.nth(1).locator('td').nth(2).locator('input').fill('0')
+    await rows.nth(1).locator('td').nth(2).locator('input[type="number"]').fill('0')
 
     await dialog.getByRole('button', { name: 'להמלצה' }).click()
     await expect(dialog.locator('.plan-preview > li').first()).toContainText('לא רלוונטית')

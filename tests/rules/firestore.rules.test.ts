@@ -104,6 +104,10 @@ function fullSettings() {
       dinner: [{ categories: ['carb'], carb: 'small' }],
     },
     noOvenMeals: ['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'],
+    // v2.25.0: וכל הארוחות בשבוע בלי תנור
+    noOvenSlots: ['0', '1', '2', '3', '4', '5', '6'].flatMap((d) =>
+      ['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'].map((m) => `${d}-${m}`),
+    ),
     kosherSeparation: false,
   }
 }
@@ -531,6 +535,12 @@ describe('planners: update and delete', () => {
     await assertFails(save({ noOvenMeals: ['brunch'] }))
     await assertFails(save({ noOvenMeals: 'dinner' }))
     await assertFails(save({ noOvenMeals: true }))
+    // v2.25.0: ארוחות מסוימות בשבוע
+    await assertSucceeds(save({ noOvenSlots: ['2-dinner', '6-lunch'] }))
+    await assertFails(save({ noOvenSlots: ['7-dinner'] }))
+    await assertFails(save({ noOvenSlots: ['dinner'] }))
+    await assertFails(save({ noOvenSlots: '2-dinner' }))
+    await assertFails(save({ noOvenSlots: { '2-dinner': true } }))
   })
 
   it('validates how much time each meal has (v2.22.0)', async () => {

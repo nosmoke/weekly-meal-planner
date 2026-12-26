@@ -28,13 +28,29 @@ export function usesOven(food: Pick<Food, 'prep'>): boolean {
   return food.prep?.oven !== undefined
 }
 
-/** הארוחה בלי תנור: מה שנקבע בארוחה עצמה, ואם לא, ברירת המחדל של סוג הארוחה */
-export function isNoOven(
-  settings: Pick<PlannerSettings, 'noOvenMeals'>,
+type OvenSettings = Pick<PlannerSettings, 'noOvenSlots' | 'noOvenMeals'>
+
+/**
+ * ברירת המחדל של הלוח: הארוחה הזו ביום הזה בשבוע בלי תנור (v2.25.0). לוח שעוד לא שמר
+ * `noOvenSlots`: בכל הימים, בסוגי הארוחה שב-`noOvenMeals` הישן.
+ */
+export function defaultNoOven(
+  settings: OvenSettings,
+  weekday: WeekDay,
   mealType: MealType,
+): boolean {
+  if (settings.noOvenSlots) return settings.noOvenSlots.includes(`${weekday}-${mealType}`)
+  return settings.noOvenMeals?.includes(mealType) ?? false
+}
+
+/** הארוחה בלי תנור: מה שנקבע בארוחה עצמה, ואם לא, ברירת המחדל של הלוח */
+export function isNoOven(
+  date: ISODate,
+  mealType: MealType,
+  settings: OvenSettings,
   entry?: Pick<MealEntry, 'noOven'>,
 ): boolean {
-  return entry?.noOven ?? settings.noOvenMeals?.includes(mealType) ?? false
+  return entry?.noOven ?? defaultNoOven(settings, dayOfWeek(date), mealType)
 }
 
 /** ימים תקינים, בלי כפילויות ולפי הסדר. אף יום או כל הימים: אין מגבלה, ולכן undefined */

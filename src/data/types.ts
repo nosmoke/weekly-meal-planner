@@ -137,7 +137,9 @@ export type MealTemplates = Partial<Record<MealType, MealSlot[]>>
 export const TIME_LEVELS = ['little', 'normal', 'lots'] as const
 export type TimeLevel = (typeof TIME_LEVELS)[number]
 /** "יום-ארוחה", למשל '0-dinner' = ראשון בערב. מפה שטוחה, בשביל מגבלת הביטויים בכללים */
-export type MealTimes = Partial<Record<`${WeekDay}-${MealType}`, TimeLevel>>
+/** ארוחה ביום מסוים בשבוע: '0-dinner' = ראשון בערב */
+export type WeekMeal = `${WeekDay}-${MealType}`
+export type MealTimes = Partial<Record<WeekMeal, TimeLevel>>
 
 export type PlannerSettings = {
   weekStartDay: WeekDay
@@ -157,8 +159,10 @@ export type PlannerSettings = {
    */
   diners?: Diner[]
   mealTemplates?: MealTemplates
-  /** v2.20.0: ארוחות שההמלצה לא בוחרת להן מאכל שנכנס לתנור (DESIGN §5.14) */
+  /** v2.20.0: סוגי ארוחה בלי תנור. מ-v2.25.0 נקרא רק כשאין `noOvenSlots`, ונמחק בשמירת ההגדרות */
   noOvenMeals?: MealType[]
+  /** v2.25.0: ארוחות מסוימות בשבוע בלי תנור, למשל '2-dinner' = שלישי בערב (DESIGN §5.14) */
+  noOvenSlots?: WeekMeal[]
   /** v2.22.0: כמה זמן יש לכל ארוחה בכל יום בשבוע: '0-dinner' = ראשון בערב. חסר: רגיל (DESIGN §5.5) */
   mealTimes?: MealTimes
   /** v1.7.0: ימים שלמים עם מעט זמן. מ-v2.22.0 נקרא רק כשאין `mealTimes`, ונמחק בשמירת ההגדרות */
@@ -363,7 +367,7 @@ export type MealEntry = {
   skipped?: true
   /** v1.10.0: מי מבשל (uid), או 'any' = לא משנה. חסר: לפי settings.mealCooks */
   cook?: string
-  /** v2.20.0: הארוחה הזו בלי תנור, או כן עם תנור. חסר: לפי settings.noOvenMeals (DESIGN §5.14) */
+  /** v2.20.0: הארוחה הזו בלי תנור, או כן עם תנור. חסר: לפי settings.noOvenSlots (DESIGN §5.14) */
   noOven?: boolean
   /** v2.22.0: כמה זמן יש להכין את הארוחה הזו. חסר: לפי היום והגדרות הלוח (DESIGN §5.5) */
   time?: TimeLevel
