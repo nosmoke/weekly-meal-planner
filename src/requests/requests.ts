@@ -1,10 +1,10 @@
 import type { FoodWithId } from '../data/foods'
 import type { Day, FoodRequestWithId } from '../data/types'
-import { MEAL_TYPES } from '../data/types'
+import { MEAL_TYPES, type WeekDay } from '../data/types'
 import { canCook } from '../cooks/cooks'
 import { isAvailable, type AvailableMeat } from '../meat/meat'
-import { allowedOn, preparedFor, usesOven } from '../foods/limits'
-import { targetKey, type PlanTarget, type Rng } from '../recommend/recommend'
+import { allowedOn, preparedFor, reachedWeekMax, usesOven } from '../foods/limits'
+import { targetKey, type PlanTarget, type Rng, type Usage } from '../recommend/recommend'
 import { addDays, type ISODate } from '../week/dates'
 
 /**
@@ -63,7 +63,8 @@ export function fulfilledAt(
 }
 
 /** למה בקשה לא נכנסה להמלצה */
-export type UnplacedReason = 'missing' | 'noMeal' | 'prepMeal' | 'day' | 'oven' | 'cook' | 'meat'
+export type UnplacedReason =
+  'missing' | 'noMeal' | 'prepMeal' | 'day' | 'oven' | 'cook' | 'meat' | 'weekMax'
 
 export type RequestPlacement = {
   /** targetKey -> הבקשות שנכנסו לארוחה הזו */
@@ -90,6 +91,9 @@ export function placeRequests(
     cookFor?: (target: PlanTarget) => string | undefined
     /** v2.21.0: הבשר שזמין השבוע (DESIGN §5.15) */
     availableMeat?: AvailableMeat
+    /** v2.23.0: מה כבר בתפריט, ויום תחילת השבוע, למספר הפעמים בשבוע (DESIGN §5.17) */
+    served?: Usage
+    weekStartDay?: WeekDay
     noOvenFor?: (target: PlanTarget) => boolean
     rng: Rng
   },
@@ -128,7 +132,18 @@ export function placeRequests(
       unplaced.push({ request, reason: 'noMeal' })
       continue
     }
-    const prepared = fits.filter((t) => preparedFor(food, t.mealType))
+    const eaten = [
+      ...(options.served?.get(food.id) ?? []),
+      ...(where.get(food.id) ?? []).map((t) => t.date),
+    ]
+    const inWeek = fits.filter(
+      (t) => !reachedWeekMax(food, eaten, t.date, options.weekStartDay ?? 0),
+    )
+    if (inWeek.length === 0) {
+      unplaced.push({ request, reason: 'weekMax' })
+      continue
+    }
+    const prepared = inWeek.filter((t) => preparedFor(food, t.mealType))
     if (prepared.length === 0) {
       unplaced.push({ request, reason: 'prepMeal' })
       continue

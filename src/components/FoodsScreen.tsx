@@ -10,7 +10,7 @@ import {
 } from '../data/types'
 import { toExportFile } from '../foods/exchange'
 import { EMPTY_FILTER, filterFoods, type FoodFilter } from '../foods/filter'
-import { daysLabel, prepMealsLabel } from '../foods/limits'
+import { daysLabel, prepMealsLabel, weekMaxLabel } from '../foods/limits'
 import { he } from '../i18n/he'
 import { RecipeLink } from './RecipeLink'
 import { FoodEditor } from './FoodEditor'
@@ -294,6 +294,7 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
                       ))}
                       {daysLabel(food) && <span className="tag">{daysLabel(food)}</span>}
                       {prepMealsLabel(food) && <span className="tag">{prepMealsLabel(food)}</span>}
+                      {weekMaxLabel(food) && <span className="tag">{weekMaxLabel(food)}</span>}
                       {food.upgradeOnly && <span className="tag">{he.upgrades.tag}</span>}
                       {cooks.length > 1 && food.cooks?.length ? (
                         <span className="tag cook-tag">

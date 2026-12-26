@@ -18,6 +18,7 @@ import {
   recommendMany,
   targetKey,
   templateFor,
+  usageFromDays,
   type PlanTarget,
   type Usage,
 } from '../recommend/recommend'
@@ -132,11 +133,16 @@ export function RecommendDialog({
     })
 
   const roll = (history: Usage) => {
+    // v2.23.0: מה כבר בתפריט, למספר הפעמים שמותר בשבוע (DESIGN §5.17)
+    const served = usageFromDays(days, targets)
+    const weekStartDay = settings.weekStartDay
     const placement = placeRequests(active, usedRequests, foods, {
       cookFor: cookOf,
       noOvenFor: noOvenOf,
       rng: Math.random,
       availableMeat,
+      served,
+      weekStartDay,
     })
     setDraft({
       key: targetsKey,
@@ -157,6 +163,8 @@ export function RecommendDialog({
           ),
         cookFor: cookOf,
         availableMeat,
+        served,
+        weekStartDay,
         noOvenFor: noOvenOf,
         requestedFor: (t) => requestedFoodIds(placement, t),
       }),

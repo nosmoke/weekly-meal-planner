@@ -18,7 +18,7 @@ import {
   type RecipeSource,
 } from '../data/types'
 import { normalizeName, toFoodFields } from '../foods/exchange'
-import { cleanDays, cleanPrepMeals } from '../foods/limits'
+import { cleanDays, cleanPrepMeals, MAX_PER_WEEK } from '../foods/limits'
 import { he } from '../i18n/he'
 import { RECIPE_KINDS, RECIPE_LIMITS, safeUrl, sanitizeRecipe } from '../foods/recipe'
 import { RecipeLink } from './RecipeLink'
@@ -103,6 +103,8 @@ export function FoodEditor({
   const carb = categories.includes('carb')
   const [prepMeals, setPrepMeals] = useState<MealType[]>(food?.prepMeals ?? [])
   const [allowedDays, setAllowedDays] = useState<string[]>((food?.allowedDays ?? []).map(String))
+  // v2.23.0: עד כמה פעמים בשבוע (DESIGN §5.17)
+  const [weekMaxText, setWeekMaxText] = useState(str(food?.maxPerWeek))
   const [created, setCreated] = useState<FoodWithId[]>([])
   const foodsWithNew = [...allFoods, ...created.filter((c) => !allFoods.some((f) => f.id === c.id))]
   const sauce = categories.includes('sauce')
@@ -122,6 +124,9 @@ export function FoodEditor({
     yield: yieldText.trim() && !validYield(yieldText) ? he.foodEditor.invalidYield : undefined,
     keep: !wholeOrEmpty(keepText, 0, MAX_KEEP_DAYS)
       ? he.sauces.invalidKeep(MAX_KEEP_DAYS)
+      : undefined,
+    weekMax: !wholeOrEmpty(weekMaxText, 1, MAX_PER_WEEK)
+      ? he.limits.invalidWeekMax(MAX_PER_WEEK)
       : undefined,
     minutes:
       !wholeOrEmpty(activeText, 1, PREP_LIMITS.minutesMax) ||
@@ -161,6 +166,7 @@ export function FoodEditor({
     !errors.mealTypes &&
     !errors.yield &&
     !errors.keep &&
+    !errors.weekMax &&
     !errors.minutes &&
     !errors.oven &&
     !errors.advance &&
@@ -205,6 +211,8 @@ export function FoodEditor({
     delete fields.prepMeals
     const onlyFor = cleanPrepMeals(prepMeals, fields.mealTypes)
     if (onlyFor) fields.prepMeals = onlyFor
+    delete fields.maxPerWeek
+    if (weekMaxText.trim()) fields.maxPerWeek = Number(weekMaxText)
     // שדות אופציונליים: ריק מוחק את הערך הקודם
     delete fields.yieldServings
     delete fields.keepsDays
@@ -370,6 +378,21 @@ export function FoodEditor({
             />
             <small className="muted">{he.limits.foodDaysHint}</small>
           </div>
+
+          <label className="field">
+            <span>{he.limits.foodWeekMax}</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_PER_WEEK}
+              value={weekMaxText}
+              onChange={(e) => setWeekMaxText(e.target.value)}
+              aria-invalid={Boolean(errors.weekMax)}
+            />
+            <small className="muted">{he.limits.foodWeekMaxHint}</small>
+            {errors.weekMax && <small className="error">{errors.weekMax}</small>}
+          </label>
 
           {cooks.length > 1 && (
             <div className="field">

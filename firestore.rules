@@ -375,7 +375,7 @@ service cloud.firestore {
     }
 
     function validFood(f) {
-      return f.keys().hasOnly(['name', 'categories', 'mealTypes', 'kosherType', 'tags', 'favorite', 'archived', 'yieldServings', 'keepsDays', 'pairsWith', 'upgrades', 'upgradeOnly', 'meat', 'carbSize', 'allowedDays', 'prepMeals', 'prep', 'cooks', 'recipe', 'external', 'createdAt', 'updatedAt', 'updatedBy'])
+      return f.keys().hasOnly(['name', 'categories', 'mealTypes', 'kosherType', 'tags', 'favorite', 'archived', 'yieldServings', 'keepsDays', 'pairsWith', 'upgrades', 'upgradeOnly', 'meat', 'carbSize', 'allowedDays', 'prepMeals', 'maxPerWeek', 'prep', 'cooks', 'recipe', 'external', 'createdAt', 'updatedAt', 'updatedBy'])
         && f.keys().hasAll(['name', 'categories', 'mealTypes', 'createdAt', 'updatedAt', 'updatedBy'])
         && isShortString(f.name, 100)
         && f.categories is list && f.categories.size() >= 1 && f.categories.size() <= 8
@@ -399,6 +399,8 @@ service cloud.firestore {
           && f.prepMeals.size() >= 1 && f.prepMeals.size() < f.mealTypes.size()
           && f.prepMeals.toSet().size() == f.prepMeals.size()
           && f.prepMeals.hasOnly(f.mealTypes)))
+        // v2.23.0: עד כמה פעמים בשבוע
+        && (!('maxPerWeek' in f) || isIntBetween(f.maxPerWeek, 1, 20))
         && (!('tags' in f) || (f.tags is list && f.tags.size() <= 20))
         && (!('favorite' in f) || f.favorite is bool)
         && (!('archived' in f) || f.archived is bool)

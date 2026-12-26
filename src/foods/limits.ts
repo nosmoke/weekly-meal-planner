@@ -7,7 +7,7 @@ import {
   type WeekDay,
 } from '../data/types'
 import { he } from '../i18n/he'
-import { dayOfWeek, type ISODate } from '../week/dates'
+import { dayOfWeek, startOfWeek, type ISODate } from '../week/dates'
 
 /**
  * v2.20.0: מגבלות על מה שמכינים: מאכל שמכינים רק בחלק מהימים או רק לחלק מהארוחות
@@ -63,4 +63,41 @@ export function daysLabel(food: Pick<Food, 'allowedDays'>): string | undefined {
   return food.allowedDays?.length
     ? he.limits.onlyDays(food.allowedDays.map((d) => he.weekDays[d]).join(', '))
     : undefined
+}
+
+/** v2.23.0: הגבול העליון לשדה "עד כמה פעמים בשבוע" */
+export const MAX_PER_WEEK = 20
+
+export function cleanMaxPerWeek(raw: unknown): number | undefined {
+  return typeof raw === 'number' && Number.isInteger(raw) && raw >= 1 && raw <= MAX_PER_WEEK
+    ? raw
+    : undefined
+}
+
+/** כמה מהתאריכים (תאריך לכל ארוחה) נמצאים בשבוע של היום הזה, לפי יום תחילת השבוע בלוח */
+export function timesInWeek(
+  dates: readonly ISODate[] | undefined,
+  date: ISODate,
+  weekStartDay: WeekDay,
+): number {
+  const start = startOfWeek(date, weekStartDay)
+  return (dates ?? []).filter((d) => startOfWeek(d, weekStartDay) === start).length
+}
+
+/**
+ * v2.23.0: המאכל כבר בתפריט כמספר הפעמים שמותר בשבוע (DESIGN §5.17). זו מגבלה על מה
+ * שאוכלים ולא על מה שמכינים, ולכן גם שאריות נספרות, וגם הן לא מומלצות מעבר לה.
+ */
+export function reachedWeekMax(
+  food: Pick<Food, 'maxPerWeek'>,
+  dates: readonly ISODate[] | undefined,
+  date: ISODate,
+  weekStartDay: WeekDay,
+): boolean {
+  return food.maxPerWeek !== undefined && timesInWeek(dates, date, weekStartDay) >= food.maxPerWeek
+}
+
+/** "עד 3 פעמים בשבוע", או undefined כשאין מגבלה */
+export function weekMaxLabel(food: Pick<Food, 'maxPerWeek'>): string | undefined {
+  return food.maxPerWeek ? he.limits.weekMax(food.maxPerWeek) : undefined
 }
