@@ -13,9 +13,12 @@ import {
   TIME_LEVELS,
   type MealTimes,
   type TimeLevel,
+  type WeekMeal,
   canEditRole,
 } from '../data/types'
+import { defaultNoOven } from '../foods/limits'
 import { he } from '../i18n/he'
+import { OvenToggle } from './OvenToggle'
 import { SettingsCard } from './SettingsCard'
 import { ChipGroup } from './ChipGroup'
 import {
@@ -66,6 +69,19 @@ export function SettingsScreen({ planner, role }: Props) {
       const { [key]: _old, ...others } = all
       return level === 'normal' ? others : { ...others, [key]: level }
     })
+    setStatus('idle')
+  }
+  // v2.25.0: ארוחות בלי תנור, לפי יום וארוחה (DESIGN §5.14). לוח ששמר סוגי ארוחה (v2.20.0)
+  // מתחיל מאותן ארוחות בכל הימים
+  const [noOvenSlots, setNoOvenSlots] = useState<WeekMeal[]>(() =>
+    WEEK_DAYS.flatMap((d) =>
+      MEAL_TYPES.filter((m) => defaultNoOven(planner.settings, d, m)).map(
+        (m): WeekMeal => `${d}-${m}`,
+      ),
+    ),
+  )
+  const setNoOven = (slot: WeekMeal, noOven: boolean) => {
+    setNoOvenSlots((all) => (noOven ? [...all, slot] : all.filter((s) => s !== slot)))
     setStatus('idle')
   }
   const [quickMax, setQuickMax] = useState(
@@ -123,6 +139,8 @@ export function SettingsScreen({ planner, role }: Props) {
         mealCooks: _old,
         quickDays: _oldQuickDays,
         mealTimes: _oldTimes,
+        noOvenMeals: _oldNoOvenMeals,
+        noOvenSlots: _oldNoOvenSlots,
         kosherSeparation: _removed,
         ...rest
       } = planner.settings
@@ -135,6 +153,7 @@ export function SettingsScreen({ planner, role }: Props) {
           ...rest,
           ...(Object.keys(chosenCooks).length > 0 ? { mealCooks: chosenCooks } : {}),
           ...(Object.keys(mealTimes).length > 0 ? { mealTimes } : {}),
+          ...(noOvenSlots.length > 0 ? { noOvenSlots } : {}),
           weekStartDay,
           ...(named
             ? {}
@@ -281,6 +300,11 @@ export function SettingsScreen({ planner, role }: Props) {
                                 </option>
                               ))}
                             </select>
+                            <OvenToggle
+                              label={he.limits.noOvenDefault(he.mealTypes[m], he.weekDays[day])}
+                              checked={noOvenSlots.includes(`${day}-${m}`)}
+                              onChange={(value) => setNoOven(`${day}-${m}`, value)}
+                            />
                           </td>
                         ))}
                       </tr>

@@ -4,7 +4,6 @@ import { updatePlannerSettings } from '../data/planners'
 import {
   CARB_SIZES,
   CATEGORIES,
-  MEAL_TYPES,
   PROTEIN_KINDS,
   type CarbSize,
   type Category,
@@ -16,7 +15,6 @@ import {
   type Role,
   canEditRole,
 } from '../data/types'
-import { usesOven } from '../foods/limits'
 import { he } from '../i18n/he'
 import { DEFAULT_MEAL_TEMPLATES, MAX_SLOTS, templateFor } from '../recommend/recommend'
 import { visibleMealTypes } from '../week/meals'
@@ -68,12 +66,10 @@ export function MealTemplatesSettings({ planner, role }: Props) {
     foods !== undefined &&
     !foods.some((f) => !f.archived && f.meat && f.categories.includes('protein'))
 
-  // v2.20.0: אותו דבר לגודל הפחמימה, וארוחות בלי תנור (DESIGN §5.14)
+  // v2.20.0: אותו דבר לגודל הפחמימה
   const noCarbFoods = (size: CarbSize) =>
     foods !== undefined &&
     !foods.some((f) => !f.archived && f.carbSize === size && f.categories.includes('carb'))
-  const noOvenFoods = foods !== undefined && !foods.some((f) => !f.archived && usesOven(f))
-  const [noOvenMeals, setNoOvenMeals] = useState<MealType[]>(planner.settings.noOvenMeals ?? [])
 
   const invalid = mealTypes.some((m) => templates[m].some((slot) => slot.categories.length === 0))
 
@@ -90,14 +86,11 @@ export function MealTemplatesSettings({ planner, role }: Props) {
     for (const [m, slots] of Object.entries(templates) as [MealType, MealSlot[]][]) {
       if (!sameSlots(slots, DEFAULT_MEAL_TEMPLATES[m])) changed[m] = slots
     }
-    const { mealTemplates: _old, noOvenMeals: _oldNoOven, ...rest } = planner.settings
+    const { mealTemplates: _old, ...rest } = planner.settings
     try {
       await updatePlannerSettings(planner.id, {
         ...rest,
         ...(Object.keys(changed).length > 0 ? { mealTemplates: changed } : {}),
-        ...(noOvenMeals.length > 0
-          ? { noOvenMeals: MEAL_TYPES.filter((m) => noOvenMeals.includes(m)) }
-          : {}),
       })
       setStatus('saved')
     } catch (error) {
@@ -117,27 +110,6 @@ export function MealTemplatesSettings({ planner, role }: Props) {
         return (
           <div key={mealType} className="template-meal" data-meal={mealType}>
             <h4>{he.mealTypes[mealType]}</h4>
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={noOvenMeals.includes(mealType)}
-                disabled={readOnly}
-                onChange={(e) => {
-                  setNoOvenMeals((list) =>
-                    e.target.checked ? [...list, mealType] : list.filter((m) => m !== mealType),
-                  )
-                  setStatus('idle')
-                }}
-              />
-              <span>
-                {he.limits.noOvenTemplate(he.mealTypes[mealType])}
-                {noOvenMeals.includes(mealType) && (
-                  <small className={noOvenFoods ? 'error block' : 'muted block'}>
-                    {noOvenFoods ? he.limits.noOvenFoods : he.limits.noOvenTemplateHint}
-                  </small>
-                )}
-              </span>
-            </label>
             {slots.length === 0 && <p className="muted small">{he.templates.empty}</p>}
             {slots.map((slot, index) => (
               <div key={index} className="template-slot">

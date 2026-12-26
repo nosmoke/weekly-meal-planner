@@ -13,7 +13,7 @@ import {
   type TimeLevel,
   canEditRole,
 } from '../data/types'
-import { isNoOven } from '../foods/limits'
+import { defaultNoOven, isNoOven } from '../foods/limits'
 import { he } from '../i18n/he'
 import { addDays, dayOfWeek, startOfWeek, today, weekDates, type ISODate } from '../week/dates'
 import { isDayLocked, isPastWeek } from '../week/lock'
@@ -162,6 +162,14 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
   }
   const mealBadge = (date: ISODate, mealType: MealType): TimeLevel | undefined =>
     dayTime(date) || days?.[date]?.meals[mealType]?.skipped ? undefined : timeOf(date, mealType)
+
+  /** v2.25.0: ארוחה בלי תנור (DESIGN §5.14) */
+  const ovenBadge = (date: ISODate, mealType: MealType, className: string) => {
+    const entry = days?.[date]?.meals[mealType]
+    return !entry?.skipped && isNoOven(date, mealType, planner.settings, entry) ? (
+      <span className={`${className} no-oven-badge`}>{he.limits.noOven}</span>
+    ) : null
+  }
 
   /** v2.6.0: הפעולות של יום, לתפריט שנפתח מכותרת היום (DayMenu) */
   const dayActions = (date: ISODate): DayAction[] => {
@@ -746,6 +754,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                             </span>
                           )}
                         <TimeBadge level={mealBadge(date, mealType)} className="tag" />
+                        {ovenBadge(date, mealType, 'tag')}
                         {cooks.length > 1 && !entry?.skipped && cookOf(date, mealType, entry) && (
                           <span className="tag cook-tag">
                             {he.cooks.badge(nameOf(cookOf(date, mealType, entry)!))}
@@ -862,7 +871,10 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                   </>
                 )
                 const timeSticker = (
-                  <TimeBadge level={mealBadge(date, mealType)} className="badge lane-quick" />
+                  <>
+                    <TimeBadge level={mealBadge(date, mealType)} className="badge lane-quick" />
+                    {ovenBadge(date, mealType, 'badge lane-quick')}
+                  </>
                 )
                 const className = [
                   'lane-cell',
@@ -969,7 +981,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
           availableMeat={availableMeat}
           weekStartDay={planner.settings.weekStartDay}
           weekLimits={weekLimits}
-          defaultNoOven={isNoOven(planner.settings, editing.mealType)}
+          defaultNoOven={defaultNoOven(planner.settings, dayOfWeek(editing.date), editing.mealType)}
           readOnly={isLocked(editing.date)}
           onClose={() => setEditing(undefined)}
         />

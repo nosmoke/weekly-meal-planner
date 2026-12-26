@@ -1,5 +1,14 @@
 import { expect, test, type Page } from '@playwright/test'
-import { goTo, GUY, planToday, resetEmulators, signInToWeek, todayMeal } from './helpers'
+import {
+  GUY,
+  createPlanner,
+  goTo,
+  planToday,
+  resetEmulators,
+  seedSettings,
+  signInToWeek,
+  todayMeal,
+} from './helpers'
 
 // v2.20.0: פחמימה קטנה או גדולה, ארוחות בלי תנור, ומאכלים שמכינים רק בחלק מהימים
 
@@ -102,26 +111,45 @@ test(
   },
 )
 
+/** ערב של משבצת אחת, מסוג שאין במאגר הבסיסי: מאכל אחד בתנור ואחד בלי */
+async function ovenOrColdDinner(page: Page) {
+  await goTo(page, '#/settings')
+  const dinner = page.locator('.template-meal[data-meal="dinner"]')
+  await dinner.getByRole('button', { name: 'הסרת משבצת 3 מערב' }).click()
+  await dinner.getByRole('button', { name: 'הסרת משבצת 2 מערב' }).click()
+  const slot = dinner.getByRole('group', { name: 'משבצת 1' })
+  await slot.getByText('חלבון', { exact: true }).click()
+  await slot.getByText('אחר', { exact: true }).click()
+  await saveTemplates(page)
+  await addFood(page, 'מאפה', 'אחר', { oven: true })
+  await addFood(page, 'מנה קרה', 'אחר')
+}
+
+const dinnerOf = (page: Page, day: number) =>
+  page.locator('.day').nth(day).locator('.meal-row').filter({ hasText: 'ערב' })
+
 test(
-  'a no-oven dinner never gets an oven dish, and one meal can differ',
-  { tag: '@v2.20.0' },
+  'one dinner of the week is no-oven by default, and one meal can differ',
+  { tag: '@v2.25.0' },
   async ({ page }) => {
     await signInToWeek(page, GUY.email, GUY.name)
+    const today = await todayName(page)
+    const tomorrow = DAYS[(DAYS.indexOf(today) + 1) % 7]
+    await ovenOrColdDinner(page)
     await goTo(page, '#/settings')
-    const dinner = page.locator('.template-meal[data-meal="dinner"]')
-    await dinner.getByLabel('ערב בלי תנור').check()
-    await expect(dinner.getByText('אף מאכל במאגר לא מסומן "נכנס לתנור"')).toBeVisible()
-    // משבצת אחת, מסוג שאין במאגר הבסיסי: רק מאכל אחד בתנור ואחד בלי
-    await dinner.getByRole('button', { name: 'הסרת משבצת 3 מערב' }).click()
-    await dinner.getByRole('button', { name: 'הסרת משבצת 2 מערב' }).click()
-    const slot = dinner.getByRole('group', { name: 'משבצת 1' })
-    await slot.getByText('חלבון', { exact: true }).click()
-    await slot.getByText('אחר', { exact: true }).click()
-    await saveTemplates(page)
+    // לא לפי סוג ארוחה: בתבניות כבר אין סימון, ובטבלה מסמנים יום אחד
+    await expect(page.locator('.template-meal').getByText('בלי תנור')).toHaveCount(0)
+    await page.getByLabel(`בלי תנור בערב של יום ${today}`).check()
+    await page.getByRole('button', { name: 'שמירה' }).first().click()
+    await expect(page.getByText('נשמר')).toBeVisible()
+    await page.reload()
+    await expect(page.getByLabel(`בלי תנור בערב של יום ${today}`)).toBeChecked()
+    await expect(page.getByLabel(`בלי תנור בערב של יום ${tomorrow}`)).not.toBeChecked()
+    await expect(page.getByLabel(`בלי תנור בצהריים של יום ${today}`)).not.toBeChecked()
 
-    await addFood(page, 'מאפה', 'אחר', { oven: true })
-    await addFood(page, 'מנה קרה', 'אחר')
     await goTo(page, '#/')
+    await expect(page.locator('.no-oven-badge')).toHaveCount(1)
+    await expect(todayMeal(page, 'ערב').locator('.no-oven-badge')).toBeVisible()
     await todayMeal(page, 'ערב').click()
     const dialog = page.getByRole('dialog')
     const noOven = dialog.getByLabel('בלי תנור')
@@ -135,32 +163,79 @@ test(
     await expect(suggestions.locator('button', { hasText: 'נכנס לתנור' })).toBeVisible()
     await dialog.getByLabel('חיפוש במאגר או שם חופשי').fill('')
 
-    // רק הארוחה הזו עם תנור: נשמר גם בלי מאכלים, וההמלצה ליום מתחשבת בזה
+    // רק הארוחה הזו עם תנור: נשמר גם בלי מאכלים
     await dialog.getByRole('button', { name: 'הסרת מנה קרה' }).click()
     await noOven.uncheck()
     await dialog.getByRole('button', { name: 'שמירה' }).click()
     await expect(dialog).toBeHidden()
+    await expect(page.locator('.no-oven-badge')).toHaveCount(0)
     await todayMeal(page, 'ערב').click()
     await expect(noOven).not.toBeChecked()
-    await noOven.check()
-    await dialog.getByRole('button', { name: 'ביטול' }).click()
+  },
+)
 
-    // מעבירים לארכיון את המנה הקרה, וכך רק המאפה נשאר: הערב של היום מקבל אותו
-    await goTo(page, '#/foods')
+test(
+  'the weekly recommendation table marks specific meals as no-oven',
+  { tag: '@v2.25.0' },
+  async ({ page }) => {
+    await signInToWeek(page, GUY.email, GUY.name)
+    await createPlanner(page, 'תנור', false)
+    await ovenOrColdDinner(page)
+    // רק המאפה נשאר, ולכן ערב בלי תנור נשאר ריק
     await foodRow(page, 'מנה קרה').getByRole('button', { name: /עריכ/ }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'העברה לארכיון' }).click()
-    await expect(page.getByRole('dialog')).toBeHidden()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('button', { name: 'העברה לארכיון' }).click()
+    await expect(dialog).toBeHidden()
+
     await goTo(page, '#/')
     await page.getByRole('button', { name: 'המלצה לשבוע' }).click()
+    const row = (day: number) => dialog.locator('.diners-plan tbody tr').nth(day)
+    const noOven = (day: number) => row(day).locator('td').nth(2).getByRole('checkbox')
+    await expect(noOven(1)).not.toBeChecked()
+    await noOven(1).check()
+    await noOven(3).check()
+    // ארוחה לא רלוונטית: אין מה לסמן בה
+    await row(4).locator('td').nth(2).getByRole('button').click()
+    await expect(noOven(4)).toBeDisabled()
     await dialog.getByRole('button', { name: 'להמלצה' }).click()
-    // בשאר הימים הערב בלי תנור, ולכן המאפה מופיע פעם אחת בכל השבוע
-    await expect(dialog.locator('.plan-preview dd', { hasText: 'מאפה' })).toHaveCount(1)
+    const days = dialog.locator('.plan-preview > li')
+    await expect(days.nth(0)).toContainText('מאפה')
+    await expect(days.nth(1)).not.toContainText('מאפה')
+    await expect(days.nth(3)).not.toContainText('מאפה')
     await dialog.getByRole('button', { name: 'שמירת ההמלצה' }).click()
     await expect(dialog).toBeHidden()
-    await expect(todayMeal(page, 'ערב')).toContainText('מאפה')
-    // הסימון של הארוחה נשאר אחרי שמירת ההמלצה
-    await todayMeal(page, 'ערב').click()
-    await expect(noOven).not.toBeChecked()
+
+    // הסימון נשמר גם בארוחה שלא נמצא לה מאכל, ורק בארוחות שסומנו
+    await expect(page.locator('.no-oven-badge')).toHaveCount(2)
+    await expect(dinnerOf(page, 1).locator('.no-oven-badge')).toBeVisible()
+    await expect(dinnerOf(page, 3).locator('.no-oven-badge')).toBeVisible()
+    await expect(dinnerOf(page, 0)).toContainText('מאפה')
+    await dinnerOf(page, 1).click()
+    await expect(dialog.getByLabel('בלי תנור')).toBeChecked()
+  },
+)
+
+test(
+  'a meal type marked no-oven before v2.25.0 becomes that meal on every day',
+  { tag: '@v2.25.0' },
+  async ({ page }) => {
+    await signInToWeek(page, GUY.email, GUY.name)
+    await seedSettings(GUY.email, {
+      noOvenMeals: { arrayValue: { values: [{ stringValue: 'dinner' }] } },
+    })
+    await expect(page.locator('.no-oven-badge')).toHaveCount(7)
+    await goTo(page, '#/settings')
+    for (const day of DAYS) {
+      await expect(page.getByLabel(`בלי תנור בערב של יום ${day}`)).toBeChecked()
+      await expect(page.getByLabel(`בלי תנור בצהריים של יום ${day}`)).not.toBeChecked()
+    }
+    // מורידים הכול: הסימון הישן לא חוזר אחרי השמירה
+    for (const day of DAYS) await page.getByLabel(`בלי תנור בערב של יום ${day}`).uncheck()
+    await page.getByRole('button', { name: 'שמירה' }).first().click()
+    await expect(page.getByText('נשמר')).toBeVisible()
+    await goTo(page, '#/')
+    await expect(page.locator('.day').first()).toBeVisible()
+    await expect(page.locator('.no-oven-badge')).toHaveCount(0)
   },
 )
 

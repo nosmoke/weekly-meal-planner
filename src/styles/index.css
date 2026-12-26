@@ -2086,6 +2086,36 @@ ul.chip-row {
   min-inline-size: 4.9rem;
 }
 
+/* v2.25.0: "בלי תנור" לארוחה אחת, מתחת לזמן (DESIGN §5.14) */
+.oven-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  inline-size: 4.9rem;
+  min-block-size: 1.75rem;
+  margin: 0.25rem auto 0;
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.oven-toggle input {
+  inline-size: 0.9rem;
+  block-size: 0.9rem;
+  margin: 0;
+}
+
+.oven-toggle.on {
+  background-color: color-mix(in srgb, #e0563f 22%, var(--color-surface));
+}
+
+.oven-toggle:has(input:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* בטלפון כל שלוש הארוחות נכנסות לרוחב: התאריך מתחת ליום */
 @media (max-width: 30rem) {
   .diners-plan th,
