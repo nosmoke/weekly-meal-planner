@@ -113,7 +113,6 @@ function MeatDialog({
   )
   const [status, setStatus] = useState<'idle' | 'saving' | 'error'>('idle')
   const saving = status === 'saving'
-  const allChosen = foods.every((f) => selected.includes(f.id))
 
   const save = async (ids: string[] | null) => {
     setStatus('saving')
@@ -160,14 +159,24 @@ function MeatDialog({
       }
     >
       <p className="muted small">{he.meat.dialogHint}</p>
-      <button
-        type="button"
-        className="button-secondary small"
-        disabled={saving}
-        onClick={() => setSelected(allChosen ? [] : foods.map((f) => f.id))}
-      >
-        {allChosen ? he.meat.clearAll : he.meat.selectAll}
-      </button>
+      <div className="toolbar">
+        <button
+          type="button"
+          className="button-secondary small"
+          disabled={saving}
+          onClick={() => setSelected(foods.map((f) => f.id))}
+        >
+          {he.meat.selectAll}
+        </button>
+        <button
+          type="button"
+          className="button-secondary small"
+          disabled={saving}
+          onClick={() => setSelected([])}
+        >
+          {he.meat.clearAll}
+        </button>
+      </div>
       <ChipGroup
         label={he.meat.group}
         options={foods.map((f) => ({ value: f.id, label: f.name }))}
