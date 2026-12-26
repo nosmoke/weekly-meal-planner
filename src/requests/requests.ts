@@ -2,6 +2,7 @@ import type { FoodWithId } from '../data/foods'
 import type { Day, FoodRequestWithId } from '../data/types'
 import { MEAL_TYPES } from '../data/types'
 import { canCook } from '../cooks/cooks'
+import { isAvailable, type AvailableMeat } from '../meat/meat'
 import { allowedOn, preparedFor, usesOven } from '../foods/limits'
 import { targetKey, type PlanTarget, type Rng } from '../recommend/recommend'
 import { addDays, type ISODate } from '../week/dates'
@@ -62,7 +63,7 @@ export function fulfilledAt(
 }
 
 /** למה בקשה לא נכנסה להמלצה */
-export type UnplacedReason = 'missing' | 'noMeal' | 'prepMeal' | 'day' | 'oven' | 'cook'
+export type UnplacedReason = 'missing' | 'noMeal' | 'prepMeal' | 'day' | 'oven' | 'cook' | 'meat'
 
 export type RequestPlacement = {
   /** targetKey -> הבקשות שנכנסו לארוחה הזו */
@@ -87,6 +88,8 @@ export function placeRequests(
   foods: FoodWithId[],
   options: {
     cookFor?: (target: PlanTarget) => string | undefined
+    /** v2.21.0: הבשר שזמין השבוע (DESIGN §5.15) */
+    availableMeat?: AvailableMeat
     noOvenFor?: (target: PlanTarget) => boolean
     rng: Rng
   },
@@ -102,6 +105,10 @@ export function placeRequests(
     const food = byId.get(request.foodId)
     if (!food || food.archived) {
       unplaced.push({ request, reason: 'missing' })
+      continue
+    }
+    if (!isAvailable(food, options.availableMeat)) {
+      unplaced.push({ request, reason: 'meat' })
       continue
     }
     const fits = targets.filter(

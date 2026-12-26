@@ -16,6 +16,7 @@ import { allowedOn, preparedFor, usesOven } from '../foods/limits'
 import { isQuick } from '../prep/prep'
 import { freshUpgradeIds } from '../upgrades/upgrades'
 import { canCook } from '../cooks/cooks'
+import { isAvailable, type AvailableMeat } from '../meat/meat'
 import { MEAL_TYPES } from '../data/types'
 
 /**
@@ -134,6 +135,8 @@ export type RecommendInput = {
   maxMinutes?: number
   /** v1.10.0: מי מבשל. רק מאכלים שהוא יודע להכין (DESIGN §5.8) */
   cook?: string
+  /** v2.21.0: הבשר שזמין השבוע (DESIGN §5.15). שאריות של בשר אחר עדיין נכנסות */
+  availableMeat?: AvailableMeat
   /** v2.20.0: ארוחה בלי תנור: לא מאכלים שנכנסים לתנור. שאריות כן (DESIGN §5.14) */
   noOven?: boolean
 }
@@ -224,6 +227,7 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
         !chosenIds.has(f.id) &&
         (f.mealTypes.includes(mealType) || upgradeIds.has(f.id)) &&
         canCook(f, input.cook) &&
+        isAvailable(f, input.availableMeat) &&
         allowedOn(f, date) &&
         preparedFor(f, mealType) &&
         !(input.noOven && usesOven(f)) &&
