@@ -51,6 +51,7 @@ import {
   eatersOf,
   eatersTotal,
   groupSize,
+  guestsLeftOut,
   leftOut,
   likedByAll,
   likes,
@@ -59,7 +60,7 @@ import {
   setItemEaters,
   type Eaters,
 } from '../diners/diners'
-import { dinerNames, itemForLabel } from '../diners/labels'
+import { dinerNames, itemForLabel, leftOutNames } from '../diners/labels'
 import { EatersPicker } from './EatersPicker'
 import { ANY_COOK, type CookOption } from '../cooks/cooks'
 import { pairingSuggestions } from '../sauces/sauces'
@@ -274,18 +275,24 @@ export function MealEditor({
 
   // v1.2.0: מנות הן תמיד מספר. ברירת המחדל: כמה שיוצא מהמאכל, אחרת כמה שחסר מהסוג
   // שלו (v2.17.0), אחרת כמספר הסועדים
+  /** מי נשאר בלי מאכל במנה שפוצלה */
+  const withoutDish = named ? leftOutNames(items, eaters, dinersList) : []
+
   const addFood = (food: FoodWithId) => {
     // v2.24.0: במנה שפוצלה ויש סועדים בלי מאכל, המאכל החדש הוא בשבילם (DESIGN §5.18)
-    const waiting = leftOut(
-      items.filter((i) => i.categories.some((c) => food.categories.includes(c))),
-      eaterIds,
-    )
+    const same = items.filter((i) => i.categories.some((c) => food.categories.includes(c)))
+    const waiting = leftOut(same, eaterIds)
+    const guests = named ? guestsLeftOut(same, eaters.guests) : 0
     addItem({
       foodId: food.id,
       name: food.name,
       categories: food.categories,
-      ...(waiting.length > 0
-        ? { servings: defaultServings(food, waiting.length), dinerIds: waiting }
+      ...(waiting.length + guests > 0
+        ? {
+            servings: defaultServings(food, waiting.length + guests),
+            dinerIds: waiting,
+            ...(guests > 0 && { guests }),
+          }
         : { servings: defaultServings(food, currentDiners, missingOf(food.categories)) }),
     })
   }
@@ -725,9 +732,9 @@ export function MealEditor({
                     ))}
                   </ul>
                 )}
-                {leftOut(items, eaterIds).length > 0 && (
+                {withoutDish.length > 0 && (
                   <p className="muted small" role="status">
-                    {he.diners.leftOut(dinerNames(leftOut(items, eaterIds), dinersList).join(', '))}
+                    {he.diners.leftOut(withoutDish.join(', '))}
                   </p>
                 )}
                 {!readOnly && <p className="muted small">{he.mealEditor.servingsHint}</p>}

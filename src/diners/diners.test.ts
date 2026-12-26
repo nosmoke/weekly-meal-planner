@@ -12,6 +12,7 @@ import {
   defaultEaters,
   eatersFields,
   eatersOf,
+  guestsLeftOut,
   leftOut,
   likedByAll,
   reassignSplits,
@@ -21,7 +22,7 @@ import {
   toggleDinerMeal,
   withKnownLikes,
 } from './diners'
-import { eatersLabel, itemForLabel } from './labels'
+import { eatersLabel, itemForLabel, leftOutNames } from './labels'
 import { assignSplit, chooseSplit } from './split'
 
 const counts: PlannerSettings = { ...DEFAULT_SETTINGS, mealDiners: { lunch: 2, dinner: 3 } }
@@ -161,6 +162,12 @@ describe('a dish split between diners', () => {
   it('finds diners without a dish, and undoes a split', () => {
     expect(leftOut([item('meat', ['a'])], ['a', 'b'])).toEqual(['b'])
     expect(leftOut([item('meat', ['a']), item('tofu', ['b'])], ['a', 'b'])).toEqual([])
+    // גם אורח שנשאר בלי מאכל
+    const split = [item('meat', ['a']), item('tofu', ['b'])]
+    expect(guestsLeftOut(split, 1)).toBe(1)
+    expect(guestsLeftOut([split[0], { ...split[1], guests: 1 }], 1)).toBe(0)
+    expect(guestsLeftOut([{ ...split[0], dinerIds: undefined }], 2)).toBe(0)
+    expect(leftOutNames([split[0]], { ids: ['a', 'b'], guests: 1 }, DINERS)).toHaveLength(2)
     const meal = { ids: ['a', 'b'], guests: 0 }
     const whole = setItemEaters(item('meat', ['a']), meal, meal)
     expect(whole.dinerIds).toBeUndefined()

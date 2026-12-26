@@ -38,11 +38,10 @@ import {
   eatersFields,
   eatersOf,
   eatersTotal,
-  leftOut,
   sameEaters,
   type Eaters,
 } from '../diners/diners'
-import { dinerNames, eatersLabel, itemForLabel } from '../diners/labels'
+import { eatersLabel, itemForLabel, leftOutNames } from '../diners/labels'
 import { EatersPicker } from './EatersPicker'
 import { neededCategories } from '../search/foodSearch'
 import {
@@ -560,7 +559,7 @@ export function RecommendDialog({
                           .length > 0
                       const gap = missing && cook !== undefined
                       // v2.24.0: משבצת ריקה, או סועדים בלי מאכל במנה שפוצלה (DESIGN §5.18)
-                      const waiting = dinerNames(leftOut(items, dinerIdsOf(t)), dinersList)
+                      const waiting = named ? leftOutNames(items, eatersAt(t), dinersList) : []
                       const dinersGap =
                         missing &&
                         !gap &&

@@ -192,6 +192,18 @@ export function leftOut(items: readonly MealItem[], ids: readonly string[]): str
   return [...out]
 }
 
+/** כמה אורחים נשארו בלי מאכל במנה שפוצלה, כמו `leftOut` */
+export function guestsLeftOut(items: readonly MealItem[], guests: number): number {
+  let missing = 0
+  for (const split of items.filter((i) => i.dinerIds)) {
+    const same = items.filter((o) => o.categories.some((c) => split.categories.includes(c)))
+    if (same.some((o) => !o.dinerIds)) continue
+    const served = same.reduce((sum, o) => sum + (o.guests ?? 0), 0)
+    missing = Math.max(missing, guests - served)
+  }
+  return missing
+}
+
 // ---------- ניהול הרשימה בהגדרות ----------
 
 export type DinersChange = Required<Pick<PlannerSettings, 'diners' | 'mealDiners'>>

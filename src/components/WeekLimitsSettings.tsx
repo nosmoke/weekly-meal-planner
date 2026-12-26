@@ -149,70 +149,72 @@ export function WeekLimitsSettings({ planner, role }: Props) {
     <SettingsCard id="week-limits" title={he.weekLimits.title} className="week-limits">
       <p className="muted">{he.weekLimits.hint}</p>
       {limits.length === 0 && !editing && <p className="muted small">{he.weekLimits.empty}</p>}
-      <ul className="member-list">
-        {limits.map((l) => (
-          <li key={l.id}>
-            {editing?.id === l.id ? (
-              form
-            ) : (
-              <>
-                <div className="member-main">
-                  <strong>{he.limits.shared(l.name, he.limits.weekMax(l.max))}</strong>
-                  <span className="muted small">{names(l.foods).join(', ')}</span>
-                </div>
-                {!readOnly && (
-                  <div className="member-actions">
-                    {confirming === l.id ? (
-                      <>
-                        <span className="small">{he.weekLimits.confirmRemove(l.name)}</span>
-                        <button
-                          type="button"
-                          className="button-danger small"
-                          disabled={busy}
-                          onClick={() => {
-                            setConfirming(undefined)
-                            void run(() => deleteWeekLimit(planner.id, l.id))
-                          }}
-                        >
-                          {he.weekLimits.yesRemove}
-                        </button>
-                        <button
-                          type="button"
-                          className="button-secondary small"
-                          onClick={() => setConfirming(undefined)}
-                        >
-                          {he.weekLimits.cancel}
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          className="button-secondary small"
-                          aria-label={he.weekLimits.editOf(l.name)}
-                          onClick={() =>
-                            open({ id: l.id, name: l.name, max: String(l.max), foods: l.foods })
-                          }
-                        >
-                          {he.weekLimits.edit}
-                        </button>
-                        <button
-                          type="button"
-                          className="button-secondary small"
-                          aria-label={he.weekLimits.removeOf(l.name)}
-                          onClick={() => setConfirming(l.id)}
-                        >
-                          {he.weekLimits.remove}
-                        </button>
-                      </>
-                    )}
+      {limits.length > 0 && (
+        <ul className="member-list">
+          {limits.map((l) => (
+            <li key={l.id}>
+              {editing?.id === l.id ? (
+                form
+              ) : (
+                <>
+                  <div className="member-main">
+                    <strong>{he.limits.shared(l.name, he.limits.weekMax(l.max))}</strong>
+                    <span className="muted small">{names(l.foods).join(', ')}</span>
                   </div>
-                )}
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
+                  {!readOnly && (
+                    <div className="member-actions">
+                      {confirming === l.id ? (
+                        <>
+                          <span className="small">{he.weekLimits.confirmRemove(l.name)}</span>
+                          <button
+                            type="button"
+                            className="button-danger small"
+                            disabled={busy}
+                            onClick={() => {
+                              setConfirming(undefined)
+                              void run(() => deleteWeekLimit(planner.id, l.id))
+                            }}
+                          >
+                            {he.weekLimits.yesRemove}
+                          </button>
+                          <button
+                            type="button"
+                            className="button-secondary small"
+                            onClick={() => setConfirming(undefined)}
+                          >
+                            {he.weekLimits.cancel}
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className="button-secondary small"
+                            aria-label={he.weekLimits.editOf(l.name)}
+                            onClick={() =>
+                              open({ id: l.id, name: l.name, max: String(l.max), foods: l.foods })
+                            }
+                          >
+                            {he.weekLimits.edit}
+                          </button>
+                          <button
+                            type="button"
+                            className="button-secondary small"
+                            aria-label={he.weekLimits.removeOf(l.name)}
+                            onClick={() => setConfirming(l.id)}
+                          >
+                            {he.weekLimits.remove}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       {editing && !editing.id && form}
       {!readOnly &&
         !editing &&

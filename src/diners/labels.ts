@@ -1,6 +1,6 @@
 import type { Diner, MealItem } from '../data/types'
 import { he } from '../i18n/he'
-import { eatersTotal, type Eaters } from './diners'
+import { eatersTotal, guestsLeftOut, leftOut, type Eaters } from './diners'
 
 export function dinerNames(ids: readonly string[], diners: readonly Diner[]): string[] {
   return diners.filter((d) => ids.includes(d.id)).map((d) => d.name)
@@ -26,4 +26,17 @@ export function itemForLabel(
   const names = dinerNames(item.dinerIds, diners)
   const all = [...names, ...(item.guests ? [he.diners.guestCount(item.guests)] : [])]
   return all.length > 0 ? he.diners.forWhom(all.join(', ')) : undefined
+}
+
+/** מי נשאר בלי מאכל במנה שפוצלה: שמות, ואורחים */
+export function leftOutNames(
+  items: readonly MealItem[],
+  eaters: Eaters,
+  diners: readonly Diner[] = [],
+): string[] {
+  const guests = guestsLeftOut(items, eaters.guests)
+  return [
+    ...dinerNames(leftOut(items, eaters.ids), diners),
+    ...(guests > 0 ? [he.diners.guestCount(guests)] : []),
+  ]
 }
