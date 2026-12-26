@@ -10,6 +10,7 @@ import {
 } from '../data/types'
 import { toExportFile } from '../foods/exchange'
 import { EMPTY_FILTER, filterFoods, type FoodFilter } from '../foods/filter'
+import { daysLabel, prepMealsLabel } from '../foods/limits'
 import { he } from '../i18n/he'
 import { RecipeLink } from './RecipeLink'
 import { FoodEditor } from './FoodEditor'
@@ -284,9 +285,15 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
                     <span className="food-meta">
                       {food.categories.map((c) => (
                         <span key={c} className={`tag tag-${c}`}>
-                          {c === 'protein' && food.meat ? he.protein.meatTag : he.categories[c]}
+                          {c === 'protein' && food.meat
+                            ? he.protein.meatTag
+                            : c === 'carb' && food.carbSize
+                              ? he.carb.tags[food.carbSize]
+                              : he.categories[c]}
                         </span>
                       ))}
+                      {daysLabel(food) && <span className="tag">{daysLabel(food)}</span>}
+                      {prepMealsLabel(food) && <span className="tag">{prepMealsLabel(food)}</span>}
                       {food.upgradeOnly && <span className="tag">{he.upgrades.tag}</span>}
                       {cooks.length > 1 && food.cooks?.length ? (
                         <span className="tag cook-tag">

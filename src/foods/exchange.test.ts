@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeName, parseImportFile, planImport, sanitizeFood, toExportFile } from './exchange'
+import {
+  normalizeName,
+  parseImportFile,
+  planImport,
+  sanitizeFood,
+  toExportFile,
+  toFoodFields,
+} from './exchange'
 import { SEED_FOODS } from './seed'
 
 describe('toExportFile and parseImportFile', () => {
@@ -67,6 +74,26 @@ describe('sanitizeFood', () => {
     expect(sanitizeFood({ ...base, categories: ['protein'] })?.meat).toBe(true)
     expect(sanitizeFood({ ...base, categories: ['carb'] })?.meat).toBeUndefined()
     expect(sanitizeFood({ ...base, categories: ['protein'], meat: 'yes' })?.meat).toBeUndefined()
+  })
+
+  it('keeps the carb size only on a carb, and valid days (v2.20.0)', () => {
+    const base = { name: 'אורז', mealTypes: ['dinner'], carbSize: 'large', allowedDays: [6, 5] }
+    const carb = sanitizeFood({ ...base, categories: ['carb'] })!
+    expect(carb).toMatchObject({ carbSize: 'large', allowedDays: [5, 6] })
+    const salad = sanitizeFood({
+      name: 'סלט',
+      categories: ['vegetable'],
+      mealTypes: ['lunch', 'dinner'],
+      prepMeals: ['dinner', 'breakfast'],
+    })!
+    expect(salad.prepMeals).toEqual(['dinner'])
+    expect(toFoodFields(salad)).toEqual(salad)
+    // עובר גם בייצוא
+    expect(toFoodFields(carb)).toEqual(carb)
+    expect(sanitizeFood({ ...base, categories: ['protein'] })?.carbSize).toBeUndefined()
+    const bad = sanitizeFood({ ...base, categories: ['carb'], carbSize: 'xl', allowedDays: [9] })!
+    expect(bad.carbSize).toBeUndefined()
+    expect(bad.allowedDays).toBeUndefined()
   })
 })
 
