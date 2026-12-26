@@ -9,13 +9,16 @@ import {
   type FoodWithId,
 } from '../data/foods'
 import {
+  CARB_SIZES,
   CATEGORIES,
   MEAL_TYPES,
+  type CarbSize,
   type Category,
   type MealType,
   type RecipeSource,
 } from '../data/types'
 import { normalizeName, toFoodFields } from '../foods/exchange'
+import { cleanDays, cleanPrepMeals } from '../foods/limits'
 import { he } from '../i18n/he'
 import { RECIPE_KINDS, RECIPE_LIMITS, safeUrl, sanitizeRecipe } from '../foods/recipe'
 import { RecipeLink } from './RecipeLink'
@@ -95,6 +98,11 @@ export function FoodEditor({
   // v2.19.0: חלבון שהוא בשר (DESIGN §5.1)
   const [meat, setMeat] = useState(food?.meat === true)
   const protein = categories.includes('protein')
+  // v2.20.0: גודל הפחמימה, והימים שמכינים בהם (DESIGN §5.1, §5.14)
+  const [carbSize, setCarbSize] = useState<CarbSize | ''>(food?.carbSize ?? '')
+  const carb = categories.includes('carb')
+  const [prepMeals, setPrepMeals] = useState<MealType[]>(food?.prepMeals ?? [])
+  const [allowedDays, setAllowedDays] = useState<string[]>((food?.allowedDays ?? []).map(String))
   const [created, setCreated] = useState<FoodWithId[]>([])
   const foodsWithNew = [...allFoods, ...created.filter((c) => !allFoods.some((f) => f.id === c.id))]
   const sauce = categories.includes('sauce')
@@ -189,6 +197,14 @@ export function FoodEditor({
     if (upgradeOnly) fields.upgradeOnly = true
     delete fields.meat
     if (meat && protein) fields.meat = true
+    delete fields.carbSize
+    if (carbSize && carb) fields.carbSize = carbSize
+    delete fields.allowedDays
+    const days = cleanDays(allowedDays.map(Number))
+    if (days) fields.allowedDays = days
+    delete fields.prepMeals
+    const onlyFor = cleanPrepMeals(prepMeals, fields.mealTypes)
+    if (onlyFor) fields.prepMeals = onlyFor
     // שדות אופציונליים: ריק מוחק את הערך הקודם
     delete fields.yieldServings
     delete fields.keepsDays
@@ -296,6 +312,22 @@ export function FoodEditor({
               {he.protein.meatFood}
             </label>
           )}
+          {carb && (
+            <label className="field">
+              <span>{he.carb.foodSize}</span>
+              <select
+                value={carbSize}
+                onChange={(e) => setCarbSize(e.target.value as CarbSize | '')}
+              >
+                <option value="">{he.carb.unset}</option>
+                {CARB_SIZES.map((s) => (
+                  <option key={s} value={s}>
+                    {he.carb.foodSizes[s]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
           {!upgradeOnly && (
             <ChipGroup
@@ -306,6 +338,19 @@ export function FoodEditor({
             />
           )}
           {touched && errors.mealTypes && <small className="error">{errors.mealTypes}</small>}
+          {!upgradeOnly && mealTypes.length > 1 && (
+            <div className="field">
+              <ChipGroup
+                label={he.limits.prepMeals}
+                options={mealOptions
+                  .filter((m) => mealTypes.includes(m))
+                  .map((m) => ({ value: m, label: he.mealTypes[m] }))}
+                selected={prepMeals.filter((m) => mealTypes.includes(m))}
+                onChange={setPrepMeals}
+              />
+              <small className="muted">{he.limits.prepMealsHint}</small>
+            </div>
+          )}
           <label className="checkbox">
             <input
               type="checkbox"
@@ -315,6 +360,16 @@ export function FoodEditor({
             {he.upgrades.only}
           </label>
           {upgradeOnly && <small className="muted">{he.upgrades.onlyHint}</small>}
+
+          <div className="field">
+            <ChipGroup
+              label={he.limits.foodDays}
+              options={he.weekDays.map((label, d) => ({ value: String(d), label }))}
+              selected={allowedDays}
+              onChange={setAllowedDays}
+            />
+            <small className="muted">{he.limits.foodDaysHint}</small>
+          </div>
 
           {cooks.length > 1 && (
             <div className="field">

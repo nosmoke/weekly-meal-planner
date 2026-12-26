@@ -92,16 +92,16 @@ describe('available meat (v2.21.0)', () => {
     expect([...plan.values()].flat().map((i) => i.foodId)).toEqual(['chicken', 'chicken'])
   })
 
-  it('offers unavailable meat only when it is searched for, after everything else', () => {
+  it('offers unavailable meat only when it is searched for', () => {
     const base = {
-      foods: [food('עוף צלוי', { meat: true }), food('עוף מן הצומח', { mealTypes: ['dinner'] })],
+      foods: [food('עוף צלוי', { meat: true }), food('עוף מן הצומח')],
       mealType: 'lunch' as const,
       excludeIds: [],
       needed: [],
       date,
-      availableMeat: new Set<string>(),
+      suits: (f: FoodWithId) => isAvailable(f, new Set()),
     }
-    expect(searchFoods({ ...base, search: '' })).toEqual([])
+    expect(searchFoods({ ...base, search: '' }).map((s) => s.food.id)).toEqual(['עוף מן הצומח'])
     expect(searchFoods({ ...base, search: 'עוף' }).map((s) => s.food.id)).toEqual([
       'עוף מן הצומח',
       'עוף צלוי',

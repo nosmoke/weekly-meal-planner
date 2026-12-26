@@ -52,22 +52,31 @@ export type WeekDay = 0 | 1 | 2 | 3 | 4 | 5 | 6
 export type ProteinKind = 'meat' | 'nonMeat'
 export const PROTEIN_KINDS: readonly ProteinKind[] = ['meat', 'nonMeat']
 
+/** v2.20.0: פחמימה קטנה או גדולה: במאכל, ובמשבצת של תבנית הארוחה (DESIGN §5.1) */
+export type CarbSize = 'small' | 'large'
+export const CARB_SIZES: readonly CarbSize[] = ['small', 'large']
+
 /**
  * משבצת בתבנית ארוחה: אחת מהקטגוריות האלה (DESIGN §5.1). v2.19.0: `protein` רק כשיש
  * בה 'protein', וקובע רק מה ההמלצה בוחרת. כל חלבון שמוסיפים ידנית ממלא את המשבצת.
+ * v2.20.0: `carb` אותו דבר, רק כשיש בה 'carb'.
  */
-export type MealSlot = { categories: Category[]; protein?: ProteinKind }
+export type MealSlot = { categories: Category[]; protein?: ProteinKind; carb?: CarbSize }
 
-/** v2.19.0: מאכל (או שאריות שלו) מתאים למשבצת: לפי הקטגוריות, ובחלבון גם לפי הבשר */
+/**
+ * v2.19.0: מאכל (או שאריות שלו) מתאים למשבצת: לפי הקטגוריות, ובחלבון גם לפי הבשר.
+ * v2.20.0: בפחמימה גם לפי הגודל. פחמימה בלי גודל מתאימה רק למשבצת של כל פחמימה.
+ */
 export function fitsSlot(
   slot: MealSlot,
   categories: readonly string[],
-  meat: boolean | undefined,
+  kind: Pick<Food, 'meat' | 'carbSize'> | undefined,
 ): boolean {
   return categories.some(
     (c) =>
       (slot.categories as readonly string[]).includes(c) &&
-      (c !== 'protein' || !slot.protein || (slot.protein === 'meat') === Boolean(meat)),
+      (c !== 'protein' || !slot.protein || (slot.protein === 'meat') === Boolean(kind?.meat)) &&
+      (c !== 'carb' || !slot.carb || slot.carb === kind?.carbSize),
   )
 }
 
@@ -108,6 +117,8 @@ export type PlannerSettings = {
   /** v1.2.0: מספר סועדים ברירת מחדל לכל ארוחה. מ-v1.4.0 נשמר לכל הארוחות */
   mealDiners?: Partial<Record<MealType, number>>
   mealTemplates?: MealTemplates
+  /** v2.20.0: ארוחות שההמלצה לא בוחרת להן מאכל שנכנס לתנור (DESIGN §5.14) */
+  noOvenMeals?: MealType[]
   /** v1.7.0: ימים קבועים בשבוע עם מעט זמן (0 = ראשון) */
   quickDays?: WeekDay[]
   /** v1.7.0: עד כמה דקות מאכל נחשב זריז. ברירת מחדל: 30 */
@@ -228,6 +239,15 @@ export type Food = {
   upgradeOnly?: true
   /** v2.19.0: חלבון שהוא בשר (עוף, בקר...). רק במאכל מסוג חלבון. חסר: חלבון שאינו בשר (DESIGN §5.1) */
   meat?: true
+  /** v2.20.0: פחמימה קטנה או גדולה. רק במאכל מסוג פחמימה. חסר: לא צוין (DESIGN §5.1) */
+  carbSize?: CarbSize
+  /** v2.20.0: מכינים רק בימים האלה (0 = ראשון), 1 עד 6 ימים. חסר: בכל יום (DESIGN §5.14) */
+  allowedDays?: WeekDay[]
+  /**
+   * v2.20.0: לאילו ארוחות מכינים את המאכל, מתוך `mealTypes`. בשאר הארוחות שלו רק שאריות,
+   * למשל סלט שמכינים לערב ואוכלים גם בצהריים. חסר: לכל הארוחות שלו (DESIGN §5.14)
+   */
+  prepMeals?: MealType[]
   /** v1.7.0: זמני הכנה ותנור (DESIGN §5.5) */
   prep?: {
     activeMinutes?: number
@@ -266,6 +286,8 @@ export type MealEntry = {
   skipped?: true
   /** v1.10.0: מי מבשל (uid), או 'any' = לא משנה. חסר: לפי settings.mealCooks */
   cook?: string
+  /** v2.20.0: הארוחה הזו בלי תנור, או כן עם תנור. חסר: לפי settings.noOvenMeals (DESIGN §5.14) */
+  noOven?: boolean
 }
 
 /** planners/{plannerId}/days/{YYYY-MM-DD} */

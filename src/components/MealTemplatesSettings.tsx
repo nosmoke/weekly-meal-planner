@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react'
 import { subscribeFoods, type FoodWithId } from '../data/foods'
 import { updatePlannerSettings } from '../data/planners'
 import {
+  CARB_SIZES,
   CATEGORIES,
+  MEAL_TYPES,
   PROTEIN_KINDS,
+  type CarbSize,
   type Category,
   type ProteinKind,
   type MealSlot,
@@ -13,6 +16,7 @@ import {
   type Role,
   canEditRole,
 } from '../data/types'
+import { usesOven } from '../foods/limits'
 import { he } from '../i18n/he'
 import { DEFAULT_MEAL_TEMPLATES, MAX_SLOTS, templateFor } from '../recommend/recommend'
 import { visibleMealTypes } from '../week/meals'
@@ -28,6 +32,19 @@ type Status = 'idle' | 'saving' | 'saved' | 'error'
 
 function sameSlots(a: MealSlot[], b: MealSlot[]): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
+}
+
+/** ההעדפות נשמרות רק במשבצת שיש בה הסוג שלהן, ו'any' הוא בלי השדה */
+function makeSlot(
+  categories: Category[],
+  protein: ProteinKind | 'any' | undefined,
+  carb: CarbSize | 'any' | undefined,
+): MealSlot {
+  return {
+    categories,
+    ...(protein && protein !== 'any' && categories.includes('protein') ? { protein } : {}),
+    ...(carb && carb !== 'any' && categories.includes('carb') ? { carb } : {}),
+  }
 }
 
 /** עריכת תבניות הארוחה שההמלצות נשענות עליהן (DESIGN §5.1). */
@@ -51,6 +68,13 @@ export function MealTemplatesSettings({ planner, role }: Props) {
     foods !== undefined &&
     !foods.some((f) => !f.archived && f.meat && f.categories.includes('protein'))
 
+  // v2.20.0: אותו דבר לגודל הפחמימה, וארוחות בלי תנור (DESIGN §5.14)
+  const noCarbFoods = (size: CarbSize) =>
+    foods !== undefined &&
+    !foods.some((f) => !f.archived && f.carbSize === size && f.categories.includes('carb'))
+  const noOvenFoods = foods !== undefined && !foods.some((f) => !f.archived && usesOven(f))
+  const [noOvenMeals, setNoOvenMeals] = useState<MealType[]>(planner.settings.noOvenMeals ?? [])
+
   const invalid = mealTypes.some((m) => templates[m].some((slot) => slot.categories.length === 0))
 
   const update = (mealType: MealType, slots: MealSlot[]) => {
@@ -66,12 +90,15 @@ export function MealTemplatesSettings({ planner, role }: Props) {
     for (const [m, slots] of Object.entries(templates) as [MealType, MealSlot[]][]) {
       if (!sameSlots(slots, DEFAULT_MEAL_TEMPLATES[m])) changed[m] = slots
     }
-    const { mealTemplates: _old, ...rest } = planner.settings
+    const { mealTemplates: _old, noOvenMeals: _oldNoOven, ...rest } = planner.settings
     try {
-      await updatePlannerSettings(
-        planner.id,
-        Object.keys(changed).length > 0 ? { ...rest, mealTemplates: changed } : rest,
-      )
+      await updatePlannerSettings(planner.id, {
+        ...rest,
+        ...(Object.keys(changed).length > 0 ? { mealTemplates: changed } : {}),
+        ...(noOvenMeals.length > 0
+          ? { noOvenMeals: MEAL_TYPES.filter((m) => noOvenMeals.includes(m)) }
+          : {}),
+      })
       setStatus('saved')
     } catch (error) {
       console.error(error)
@@ -90,6 +117,27 @@ export function MealTemplatesSettings({ planner, role }: Props) {
         return (
           <div key={mealType} className="template-meal" data-meal={mealType}>
             <h4>{he.mealTypes[mealType]}</h4>
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={noOvenMeals.includes(mealType)}
+                disabled={readOnly}
+                onChange={(e) => {
+                  setNoOvenMeals((list) =>
+                    e.target.checked ? [...list, mealType] : list.filter((m) => m !== mealType),
+                  )
+                  setStatus('idle')
+                }}
+              />
+              <span>
+                {he.limits.noOvenTemplate(he.mealTypes[mealType])}
+                {noOvenMeals.includes(mealType) && (
+                  <small className={noOvenFoods ? 'error block' : 'muted block'}>
+                    {noOvenFoods ? he.limits.noOvenFoods : he.limits.noOvenTemplateHint}
+                  </small>
+                )}
+              </span>
+            </label>
             {slots.length === 0 && <p className="muted small">{he.templates.empty}</p>}
             {slots.map((slot, index) => (
               <div key={index} className="template-slot">
@@ -102,11 +150,7 @@ export function MealTemplatesSettings({ planner, role }: Props) {
                     update(
                       mealType,
                       slots.map((s, i) =>
-                        i !== index
-                          ? s
-                          : s.protein && categories.includes('protein')
-                            ? { categories, protein: s.protein }
-                            : { categories },
+                        i === index ? makeSlot(categories, s.protein, s.carb) : s,
                       ),
                     )
                   }
@@ -122,11 +166,7 @@ export function MealTemplatesSettings({ planner, role }: Props) {
                         update(
                           mealType,
                           slots.map((s, i) =>
-                            i !== index
-                              ? s
-                              : value === 'any'
-                                ? { categories: s.categories }
-                                : { categories: s.categories, protein: value },
+                            i === index ? makeSlot(s.categories, value, s.carb) : s,
                           ),
                         )
                       }}
@@ -141,6 +181,35 @@ export function MealTemplatesSettings({ planner, role }: Props) {
                     {slot.protein && <small className="muted">{he.protein.slotHint}</small>}
                     {slot.protein === 'meat' && noMeatFoods && (
                       <small className="error">{he.protein.noMeatFoods}</small>
+                    )}
+                  </label>
+                )}
+                {slot.categories.includes('carb') && (
+                  <label className="field template-protein">
+                    <span>{he.carb.slotLabel(index + 1)}</span>
+                    <select
+                      value={slot.carb ?? 'any'}
+                      disabled={readOnly}
+                      onChange={(e) => {
+                        const value = e.target.value as CarbSize | 'any'
+                        update(
+                          mealType,
+                          slots.map((s, i) =>
+                            i === index ? makeSlot(s.categories, s.protein, value) : s,
+                          ),
+                        )
+                      }}
+                    >
+                      <option value="any">{he.carb.kinds.any}</option>
+                      {CARB_SIZES.map((k) => (
+                        <option key={k} value={k}>
+                          {he.carb.kinds[k]}
+                        </option>
+                      ))}
+                    </select>
+                    {slot.carb && <small className="muted">{he.carb.slotHint}</small>}
+                    {slot.carb && noCarbFoods(slot.carb) && (
+                      <small className="error">{he.carb.noFoods}</small>
                     )}
                   </label>
                 )}

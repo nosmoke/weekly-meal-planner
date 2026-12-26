@@ -10,6 +10,7 @@ import {
   type PlannerWithId,
   type Role,
 } from '../data/types'
+import { allowedOn, preparedFor } from '../foods/limits'
 import { he } from '../i18n/he'
 import { writeOrQueue } from '../net/offline'
 import { fulfilledAt } from '../requests/requests'
@@ -185,9 +186,14 @@ function RequestDialog({ plannerId, uid, start, dates, foods, mealTypes, onClose
   const results = useMemo(() => findFoods(foods, search), [foods, search])
   // ארוחות שהמאכל מתאים להן, מתוך הארוחות בלוח. מאכל בלי אף אחת: כל הארוחות בלוח
   const meals = useMemo(() => {
-    const fits = mealTypes.filter((m) => !food || food.mealTypes.includes(m))
+    const fits = mealTypes.filter(
+      (m) => !food || (food.mealTypes.includes(m) && preparedFor(food, m)),
+    )
     return fits.length > 0 ? fits : mealTypes
   }, [food, mealTypes])
+
+  // v2.20.0: רק ימים שמותר להכין בהם את המאכל. בשבוע תמיד יש יום כזה
+  const allowedDates = dates.filter((d) => !food || allowedOn(food, d))
 
   const save = async () => {
     if (!food) {
@@ -200,7 +206,7 @@ function RequestDialog({ plannerId, uid, start, dates, foods, mealTypes, onClose
         addRequest(plannerId, uid, {
           foodId: food.id,
           week: start,
-          ...(date ? { date } : {}),
+          ...(date && allowedDates.includes(date) ? { date } : {}),
           ...(mealType && meals.includes(mealType) ? { mealType } : {}),
         }),
       )
@@ -295,9 +301,12 @@ function RequestDialog({ plannerId, uid, start, dates, foods, mealTypes, onClose
       <div className="request-when">
         <label className="field">
           <span>{he.requests.day}</span>
-          <select value={date} onChange={(e) => setDate(e.target.value)}>
+          <select
+            value={allowedDates.includes(date) ? date : ''}
+            onChange={(e) => setDate(e.target.value)}
+          >
             <option value="">{he.requests.anyDay}</option>
-            {dates.map((d) => (
+            {allowedDates.map((d) => (
               <option key={d} value={d}>
                 {weekdayName(d)} {formatShort(d)}
               </option>

@@ -211,8 +211,10 @@ service cloud.firestore {
     // ---------- לוחות ----------
 
     function validSettings(s) {
+      // v2.20.0: רשימת הארוחות נוצרת פעם אחת ומועברת הלאה, כדי לחסוך ביטויים (מגבלה של 1,000 לבקשה)
+      let mealTypes = ['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'];
       return s is map
-        && s.keys().hasOnly(['weekStartDay', 'snacksEnabled', 'shownMeals', 'kosherSeparation', 'defaultDiners', 'mealDiners', 'mealTemplates', 'quickDays', 'quickMaxMinutes', 'dayCooks', 'mealCooks', 'guestCooks'])
+        && s.keys().hasOnly(['weekStartDay', 'snacksEnabled', 'shownMeals', 'kosherSeparation', 'defaultDiners', 'mealDiners', 'mealTemplates', 'noOvenMeals', 'quickDays', 'quickMaxMinutes', 'dayCooks', 'mealCooks', 'guestCooks'])
         && s.keys().hasAll(['weekStartDay', 'snacksEnabled', 'defaultDiners'])
         && isIntBetween(s.weekStartDay, 0, 6)
         && s.snacksEnabled is bool
@@ -220,21 +222,24 @@ service cloud.firestore {
         && (!('shownMeals' in s) || (s.shownMeals is list
           && s.shownMeals.size() >= 1 && s.shownMeals.size() <= 5
           && s.shownMeals.toSet().size() == s.shownMeals.size()
-          && s.shownMeals.hasOnly(['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'])))
+          && s.shownMeals.hasOnly(mealTypes)))
         // v2.4.0: הפרדת בשרי וחלבי ירדה. מתקבל רק בשביל לוחות שכבר שמרו אותו
         && (!('kosherSeparation' in s) || s.kosherSeparation is bool)
         && isIntBetween(s.defaultDiners, 1, 30)
         // v1.7.0: ימים קבועים עם מעט זמן, ומה נחשב זריז
         && (!('quickDays' in s) || (s.quickDays is list && s.quickDays.size() <= 7
           && s.quickDays.hasOnly([0, 1, 2, 3, 4, 5, 6])))
+        // v2.20.0: ארוחות בלי תנור
+        && (!('noOvenMeals' in s) || (s.noOvenMeals is list && s.noOvenMeals.size() <= 5
+          && s.noOvenMeals.hasOnly(mealTypes)))
         && (!('quickMaxMinutes' in s) || isIntBetween(s.quickMaxMinutes, 5, 240))
         && (!('dayCooks' in s) || validDayCooks(s.dayCooks))
         // v2.5.0: מבשלים בלי חשבון. הכללים לא יכולים לעבור על כל המבשלים, ולכן בודקים רק
         // שזו מפה ושאין יותר מ-30. כל מבשל חדש נבדק בנפרד כשחבר עוזב (leavesPlanner)
         && (!('guestCooks' in s) || (s.guestCooks is map && s.guestCooks.size() <= 30))
-        && (!('mealCooks' in s) || validMealCooks(s.mealCooks))
-        && (!('mealDiners' in s) || validMealDiners(s.mealDiners))
-        && (!('mealTemplates' in s) || validTemplates(s.mealTemplates));
+        && (!('mealCooks' in s) || validMealCooks(s.mealCooks, mealTypes))
+        && (!('mealDiners' in s) || validMealDiners(s.mealDiners, mealTypes))
+        && (!('mealTemplates' in s) || validTemplates(s.mealTemplates, mealTypes));
     }
 
     // v1.10.0: מי מבשל בכל יום בשבוע: מפתח '0' עד '6', ערך uid. לא בשימוש מ-v1.10.1
@@ -259,48 +264,49 @@ service cloud.firestore {
     // join הופך מספר לטקסט, ולכן כאן לא נבדק שהערך מחרוזת. זה לא מסוכן: מזהה לא
     // מוכר מוצג כ-"?", כמו מבשל שנמחק.
     function validCookIds(d) {
-      return d.size() == 0 || ('|' + d.values().join('|') + '|').matches('^[|]([^|]{1,128}[|])+$');
+      return d.size() == 0 || d.values().join('|').matches('^[^|]{1,128}([|][^|]{1,128})*$');
     }
 
     // v1.10.1: מי מבשל בכל ארוחה, לפי יום בשבוע: '0' עד '6' -> סוג ארוחה -> uid
     // v2.8.2: כל המבשלים של יום בבדיקה אחת (validCookIds)
-    function validCooksOfDay(d) {
+    function validCooksOfDay(d, mealTypes) {
       return d is map
-        && d.keys().hasOnly(['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'])
+        && d.keys().hasOnly(mealTypes)
         && validCookIds(d);
     }
 
-    function validCooksOfDayIfPresent(m, key) {
-      return !(key in m) || validCooksOfDay(m[key]);
+    function validCooksOfDayIfPresent(m, key, mealTypes) {
+      return !(key in m) || validCooksOfDay(m[key], mealTypes);
     }
 
-    function validMealCooks(m) {
+    function validMealCooks(m, mealTypes) {
       return m is map
         && m.keys().hasOnly(['0', '1', '2', '3', '4', '5', '6'])
-        && validCooksOfDayIfPresent(m, '0')
-        && validCooksOfDayIfPresent(m, '1')
-        && validCooksOfDayIfPresent(m, '2')
-        && validCooksOfDayIfPresent(m, '3')
-        && validCooksOfDayIfPresent(m, '4')
-        && validCooksOfDayIfPresent(m, '5')
-        && validCooksOfDayIfPresent(m, '6');
+        && validCooksOfDayIfPresent(m, '0', mealTypes)
+        && validCooksOfDayIfPresent(m, '1', mealTypes)
+        && validCooksOfDayIfPresent(m, '2', mealTypes)
+        && validCooksOfDayIfPresent(m, '3', mealTypes)
+        && validCooksOfDayIfPresent(m, '4', mealTypes)
+        && validCooksOfDayIfPresent(m, '5', mealTypes)
+        && validCooksOfDayIfPresent(m, '6', mealTypes);
     }
 
     // v1.2.0: מספר סועדים ברירת מחדל לכל ארוחה. v2.8.2: כל הערכים בבדיקה אחת, כדי לחסוך ביטויים
-    function validMealDiners(d) {
+    function validMealDiners(d, mealTypes) {
       return d is map
-        && d.keys().hasOnly(['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'])
+        && d.keys().hasOnly(mealTypes)
         && d.values().hasOnly([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]);
     }
 
     // תבניות ארוחה (DESIGN §5.1): לכל סוג ארוחה רשימה של עד 8 משבצות.
     function validTemplateList(t, key) {
-      return !(key in t) || (t[key] is list && t[key].size() <= 8);
+      let slots = t.get(key, []);
+      return slots is list && slots.size() <= 8;
     }
 
-    function validTemplates(t) {
+    function validTemplates(t, mealTypes) {
       return t is map
-        && t.keys().hasOnly(['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'])
+        && t.keys().hasOnly(mealTypes)
         && validTemplateList(t, 'breakfast')
         && validTemplateList(t, 'morningSnack')
         && validTemplateList(t, 'lunch')
@@ -369,7 +375,7 @@ service cloud.firestore {
     }
 
     function validFood(f) {
-      return f.keys().hasOnly(['name', 'categories', 'mealTypes', 'kosherType', 'tags', 'favorite', 'archived', 'yieldServings', 'keepsDays', 'pairsWith', 'upgrades', 'upgradeOnly', 'meat', 'prep', 'cooks', 'recipe', 'external', 'createdAt', 'updatedAt', 'updatedBy'])
+      return f.keys().hasOnly(['name', 'categories', 'mealTypes', 'kosherType', 'tags', 'favorite', 'archived', 'yieldServings', 'keepsDays', 'pairsWith', 'upgrades', 'upgradeOnly', 'meat', 'carbSize', 'allowedDays', 'prepMeals', 'prep', 'cooks', 'recipe', 'external', 'createdAt', 'updatedAt', 'updatedBy'])
         && f.keys().hasAll(['name', 'categories', 'mealTypes', 'createdAt', 'updatedAt', 'updatedBy'])
         && isShortString(f.name, 100)
         && f.categories is list && f.categories.size() >= 1 && f.categories.size() <= 8
@@ -382,6 +388,17 @@ service cloud.firestore {
         && (!('kosherType' in f) || f.kosherType in ['meat', 'dairy', 'parve'])
         // v2.19.0: חלבון שהוא בשר. רק true, ורק במאכל מסוג חלבון
         && (!('meat' in f) || (f.meat == true && 'protein' in f.categories))
+        // v2.20.0: גודל הפחמימה, רק במאכל מסוג פחמימה. וימים שמכינים בהם, 1 עד 6 ימים שונים
+        && (!('carbSize' in f) || (f.carbSize in ['small', 'large'] && 'carb' in f.categories))
+        && (!('allowedDays' in f) || (f.allowedDays is list
+          && f.allowedDays.size() >= 1 && f.allowedDays.size() <= 6
+          && f.allowedDays.toSet().size() == f.allowedDays.size()
+          && f.allowedDays.hasOnly([0, 1, 2, 3, 4, 5, 6])))
+        // v2.20.0: לאילו ארוחות מכינים, חלק מהארוחות של המאכל
+        && (!('prepMeals' in f) || (f.prepMeals is list
+          && f.prepMeals.size() >= 1 && f.prepMeals.size() < f.mealTypes.size()
+          && f.prepMeals.toSet().size() == f.prepMeals.size()
+          && f.prepMeals.hasOnly(f.mealTypes)))
         && (!('tags' in f) || (f.tags is list && f.tags.size() <= 20))
         && (!('favorite' in f) || f.favorite is bool)
         && (!('archived' in f) || f.archived is bool)
@@ -434,7 +451,7 @@ service cloud.firestore {
 
     function validMeal(m) {
       return m is map
-        && m.keys().hasOnly(['items', 'diners', 'note', 'source', 'serveTime', 'skipped', 'cook'])
+        && m.keys().hasOnly(['items', 'diners', 'note', 'source', 'serveTime', 'skipped', 'cook', 'noOven'])
         && m.keys().hasAll(['items', 'diners', 'source'])
         && m.items is list && m.items.size() <= 30
         && isIntBetween(m.diners, 1, 30)
@@ -443,6 +460,8 @@ service cloud.firestore {
         && (!('serveTime' in m) || (m.serveTime is string && m.serveTime.matches('^[0-2][0-9]:[0-5][0-9]$')))
         // v1.10.0: מי מבשל
         && (!('cook' in m) || isShortString(m.cook, 128))
+        // v2.20.0: בלי תנור, או כן עם תנור (גובר על הגדרות הלוח)
+        && (!('noOven' in m) || m.noOven is bool)
         // v1.2.0: ארוחה לא רלוונטית, בלי פריטים
         && (!('skipped' in m) || (m.skipped == true && m.items.size() == 0));
     }

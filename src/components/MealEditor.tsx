@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react'
 import { saveMeal } from '../data/days'
 import { createFood, type FoodWithId } from '../data/foods'
 import {
@@ -10,6 +17,7 @@ import {
   type MealType,
   type Category,
 } from '../data/types'
+import { allowedOn, daysLabel, preparedFor, prepMealsLabel, usesOven } from '../foods/limits'
 import { he } from '../i18n/he'
 import { RecipeLink } from './RecipeLink'
 import type { ISODate } from '../week/dates'
@@ -34,7 +42,7 @@ import { DEFAULT_SERVE_TIMES, advanceFor, formatTime, planSchedule } from '../pr
 import { ANY_COOK, type CookOption } from '../cooks/cooks'
 import { pairingSuggestions } from '../sauces/sauces'
 import { upgradeSuggestions } from '../upgrades/upgrades'
-import { isAvailable, isUnavailableItem, type AvailableMeat } from '../meat/meat'
+import { isAvailable, type AvailableMeat } from '../meat/meat'
 
 type Props = {
   plannerId: string
@@ -54,6 +62,8 @@ type Props = {
   defaultCook?: string
   /** v2.21.0: הבשר שזמין השבוע (DESIGN §5.15) */
   availableMeat?: AvailableMeat
+  /** v2.20.0: סוג הארוחה הזה בלי תנור, לפי הגדרות הלוח (DESIGN §5.14) */
+  defaultNoOven?: boolean
   /** v2.7.0: היום נעול: רואים את הארוחה, בלי לשנות ובלי תיבות להוספת אוכל */
   readOnly?: boolean
   onClose: () => void
@@ -76,6 +86,7 @@ export function MealEditor({
   cooks = [],
   defaultCook,
   availableMeat = null,
+  defaultNoOven = false,
   readOnly = false,
   onClose,
 }: Props) {
@@ -99,6 +110,18 @@ export function MealEditor({
   const [cookGap, setCookGap] = useState(false)
   const activeCook = cook === ANY_COOK ? undefined : cook || defaultCook
   const nameOf = (id: string) => cooks.find((c) => c.id === id)?.name ?? '?'
+
+  // v2.20.0: בלי תנור, ומאכלים שמכינים רק בחלק מהימים (DESIGN §5.14). v2.21.0: ובשר שזמין
+  // השבוע (§5.15)
+  const [noOven, setNoOven] = useState(entry?.noOven ?? defaultNoOven)
+  const suits = useCallback(
+    (food: FoodWithId) =>
+      allowedOn(food, date) &&
+      preparedFor(food, mealType) &&
+      !(noOven && usesOven(food)) &&
+      isAvailable(food, availableMeat),
+    [date, mealType, noOven, availableMeat],
+  )
 
   // חיפוש חכם (DESIGN §5.7, v1.9.0)
   const [chip, setChip] = useState<Category>()
@@ -126,19 +149,14 @@ export function MealEditor({
         usage,
         date,
         limit: 6,
-        availableMeat,
+        suits,
       }),
-    [allFoods, mealType, search, usedIds, needed, chip, usage, date, availableMeat],
+    [allFoods, mealType, search, usedIds, needed, chip, usage, date, suits],
   )
   const suggestions = results.map((r) => r.food)
-  // v2.21.0: הצעות (בלי חיפוש) רק מבשר שזמין השבוע
-  const offerable = useMemo(
-    () => allFoods.filter((f) => isAvailable(f, availableMeat)),
-    [allFoods, availableMeat],
-  )
   const recent = useMemo(
-    () => (search.trim() ? [] : recentFoods(offerable, usage, date, usedIds, 6)),
-    [offerable, usage, date, usedIds, search],
+    () => (search.trim() ? [] : recentFoods(allFoods.filter(suits), usage, date, usedIds, 6)),
+    [allFoods, usage, date, usedIds, search, suits],
   )
   // ההיסטוריה נטענת פעם אחת, להצעות ול"אחרונים"
   useEffect(() => {
@@ -160,15 +178,15 @@ export function MealEditor({
   const upgrades = useMemo(() => {
     const offered = new Set(leftovers.map((l) => l.foodId))
     return upgradeSuggestions(items, allFoods)
-      .filter((f) => !offered.has(f.id) && isAvailable(f, availableMeat))
+      .filter((f) => !offered.has(f.id) && suits(f))
       .slice(0, 6)
-  }, [items, allFoods, leftovers, availableMeat])
+  }, [items, allFoods, leftovers, suits])
   const pairings = useMemo(() => {
     const offered = new Set([...leftovers.map((l) => l.foodId), ...upgrades.map((f) => f.id)])
     return pairingSuggestions(items, allFoods, mealType)
-      .filter((f) => !offered.has(f.id) && isAvailable(f, availableMeat))
+      .filter((f) => !offered.has(f.id) && suits(f))
       .slice(0, 6)
-  }, [items, allFoods, mealType, leftovers, upgrades, availableMeat])
+  }, [items, allFoods, mealType, leftovers, upgrades, suits])
   const trimmedSearch = search.trim().replace(/\s+/g, ' ')
   const exactMatch = suggestions.some((f) => f.name === trimmedSearch)
 
@@ -300,6 +318,15 @@ export function MealEditor({
     return undefined
   }
 
+  /** v2.20.0: למה המאכל לא מתאים לארוחה הזו. רק הערה: מה שמוסיפים ידנית נשאר */
+  const limitNote = (food: FoodWithId | undefined): string | undefined => {
+    if (!food) return undefined
+    if (!isAvailable(food, availableMeat)) return he.meat.unavailable
+    if (!allowedOn(food, date)) return daysLabel(food)
+    if (!preparedFor(food, mealType)) return prepMealsLabel(food)
+    return noOven && usesOven(food) ? he.limits.needsOven : undefined
+  }
+
   const itemKey = (item: MealItem) => item.foodId ?? `free:${item.name}`
 
   const toggleLock = (item: MealItem) =>
@@ -330,6 +357,7 @@ export function MealEditor({
         maxMinutes: quickMinutes,
         cook: activeCook,
         availableMeat,
+        noOven,
       })
       setItems(next)
       setNoMatch(next.length === keep.length && !activeCook)
@@ -376,7 +404,7 @@ export function MealEditor({
       return
     }
     if (!dinersValid) return
-    if (items.length === 0 && !trimmedNote && !cook) {
+    if (items.length === 0 && !trimmedNote && !cook && noOven === defaultNoOven) {
       // ארוחה ריקה: מוחקים אם הייתה, אחרת אין מה לשמור
       if (entry) void persist(null)
       else onClose()
@@ -399,6 +427,7 @@ export function MealEditor({
       ...(trimmedNote ? { note: trimmedNote } : {}),
       ...(serveTime && serveTime !== DEFAULT_SERVE_TIMES[mealType] ? { serveTime } : {}),
       ...(cook ? { cook } : {}),
+      ...(noOven !== defaultNoOven ? { noOven } : {}),
     })
   }
 
@@ -492,15 +521,17 @@ export function MealEditor({
                           {item.leftoverFrom && (
                             <span className="tag">{he.mealEditor.leftoverTag}</span>
                           )}
-                          {isUnavailableItem(item, foodById, availableMeat) && (
-                            <span className="tag">{he.meat.unavailable}</span>
-                          )}
                           {(() => {
                             const recipe = item.foodId
                               ? foodById.get(item.foodId)?.recipe
                               : undefined
                             return recipe ? <RecipeLink recipe={recipe} /> : null
                           })()}
+                          {!item.leftoverFrom && limitNote(foodById.get(item.foodId ?? '')) && (
+                            <span className="tag limit-tag">
+                              {limitNote(foodById.get(item.foodId ?? ''))}
+                            </span>
+                          )}
                           {/* v2.6.0: ההערה מתחת לשם, כדי שכפתורי המנות לא יזוזו כשהיא משתנה */}
                           {servingsNote(item, index) && (
                             <small className="servings-note muted">
@@ -693,8 +724,8 @@ export function MealEditor({
                                     food.yieldServings
                                       ? he.search.servings(food.yieldServings)
                                       : '',
+                                    limitNote(food) ?? '',
                                     he.search.lastServed(daysAgo),
-                                    isAvailable(food, availableMeat) ? '' : he.meat.unavailable,
                                   ]
                                     .filter(Boolean)
                                     .join(' · ')}
@@ -744,6 +775,20 @@ export function MealEditor({
                 )}
               </label>
             </>
+          )}
+
+          {!skipped && (
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={noOven}
+                onChange={(e) => setNoOven(e.target.checked)}
+              />
+              <span>
+                {he.limits.noOven}
+                <small className="muted block">{he.limits.noOvenMealHint}</small>
+              </span>
+            </label>
           )}
 
           {!skipped && (cooks.length > 1 || cook) && (
