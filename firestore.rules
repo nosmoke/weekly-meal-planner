@@ -435,6 +435,18 @@ service cloud.firestore {
         && r.createdAt == request.time;
     }
 
+    // ---------- שבועות (v2.21.0, DESIGN §4.10) ----------
+
+    function validWeek(w, start) {
+      return w.keys().hasOnly(['week', 'meatFoodIds', 'updatedAt', 'updatedBy'])
+        && w.keys().hasAll(['week', 'meatFoodIds', 'updatedAt', 'updatedBy'])
+        && isDate(start)
+        && w.week == start
+        && w.meatFoodIds is list && w.meatFoodIds.size() <= 200
+        && w.updatedBy == request.auth.uid
+        && w.updatedAt == request.time;
+    }
+
     // ---------- ימים ותפריטים (DESIGN §4.4) ----------
 
     function validMeal(m) {
@@ -668,6 +680,13 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if canWrite(pid)
           || (canRequest(pid) && resource.data.requestedBy == request.auth.uid);
+      }
+
+      // v2.21.0: הבשר שזמין בכל שבוע (DESIGN §4.10). המזהה הוא תחילת השבוע
+      match /weeks/{start} {
+        allow read: if canRead(pid);
+        allow create, update: if canWrite(pid) && validWeek(request.resource.data, start);
+        allow delete: if canWrite(pid);
       }
 
       match /days/{date} {
