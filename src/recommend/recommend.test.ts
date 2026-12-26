@@ -821,14 +821,14 @@ describe('dishes with a weekly maximum (v2.23.0)', () => {
     ])
   })
 
-  it('counts leftovers too, and does not serve them beyond the maximum', () => {
-    const egg = [food('egg', 'ביצה', { maxPerWeek: 2, yieldServings: 6, keepsDays: 3 })]
-    const week = plan(egg).slice(0, 7)
-    expect(week.map((i) => i && [i.foodId, i.leftoverFrom])).toEqual([
-      ['egg', undefined],
-      ['egg', '2026-12-13'],
-      ...Array<undefined>(5).fill(undefined),
-    ])
+  it('does not count leftovers, and still serves them after the maximum', () => {
+    const cooked = (maxPerWeek: number) =>
+      plan([food('egg', 'ביצה', { maxPerWeek, yieldServings: 6, keepsDays: 3 })])
+        .slice(0, 7)
+        .map((i) => i && (i.leftoverFrom ?? 'cooked'))
+    const first = ['cooked', '2026-12-13', '2026-12-13']
+    expect(cooked(1)).toEqual([...first, ...Array<undefined>(4).fill(undefined)])
+    expect(cooked(2)).toEqual([...first, 'cooked', '2026-12-16', '2026-12-16', undefined])
   })
 
   it('saves the place of a dish that was requested for later in the week', () => {
