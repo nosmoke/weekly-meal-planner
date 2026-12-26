@@ -215,7 +215,7 @@ service cloud.firestore {
       let mealTypes = ['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'];
       // v2.22.0: אין בדיקה נפרדת לשדה חובה או למפה כשהגישה ממילא נכשלת ודוחה (s.weekStartDay
       // בלי השדה, או keys() על מה שאינו מפה)
-      return s.keys().hasOnly(['weekStartDay', 'snacksEnabled', 'shownMeals', 'kosherSeparation', 'defaultDiners', 'mealDiners', 'mealTemplates', 'noOvenMeals', 'mealTimes', 'quickDays', 'quickMaxMinutes', 'normalMaxMinutes', 'dayCooks', 'mealCooks', 'guestCooks'])
+      return s.keys().hasOnly(['weekStartDay', 'snacksEnabled', 'shownMeals', 'kosherSeparation', 'defaultDiners', 'mealDiners', 'diners', 'mealTemplates', 'noOvenMeals', 'mealTimes', 'quickDays', 'quickMaxMinutes', 'normalMaxMinutes', 'dayCooks', 'mealCooks', 'guestCooks'])
         && isIntBetween(s.weekStartDay, 0, 6)
         && s.snacksEnabled is bool
         // v2.10.0: אילו ארוחות מוצגות בלוח, 1 עד 5 סוגים שונים
@@ -226,6 +226,8 @@ service cloud.firestore {
         // v2.4.0: הפרדת בשרי וחלבי ירדה. מתקבל רק בשביל לוחות שכבר שמרו אותו
         && (!('kosherSeparation' in s) || s.kosherSeparation is bool)
         && isIntBetween(s.defaultDiners, 1, 30)
+        // v2.24.0: רשימת הסועדים. כמו במבשלים, הכללים לא יכולים לעבור על כל אחד
+        && (!('diners' in s) || (s.diners is list && s.diners.size() <= 30))
         // v1.7.0: ימים קבועים עם מעט זמן, ומה נחשב זריז
         && (!('quickDays' in s) || (s.quickDays is list && s.quickDays.size() <= 7
           && s.quickDays.hasOnly([0, 1, 2, 3, 4, 5, 6])))
@@ -385,7 +387,7 @@ service cloud.firestore {
     }
 
     function validFood(f) {
-      return f.keys().hasOnly(['name', 'categories', 'mealTypes', 'kosherType', 'tags', 'favorite', 'archived', 'yieldServings', 'keepsDays', 'pairsWith', 'upgrades', 'upgradeOnly', 'meat', 'carbSize', 'allowedDays', 'prepMeals', 'prep', 'cooks', 'recipe', 'external', 'createdAt', 'updatedAt', 'updatedBy'])
+      return f.keys().hasOnly(['name', 'categories', 'mealTypes', 'kosherType', 'tags', 'favorite', 'archived', 'yieldServings', 'keepsDays', 'pairsWith', 'upgrades', 'upgradeOnly', 'meat', 'carbSize', 'allowedDays', 'prepMeals', 'prep', 'cooks', 'likedBy', 'recipe', 'external', 'createdAt', 'updatedAt', 'updatedBy'])
         && f.keys().hasAll(['name', 'categories', 'mealTypes', 'createdAt', 'updatedAt', 'updatedBy'])
         && isShortString(f.name, 100)
         && f.categories is list && f.categories.size() >= 1 && f.categories.size() <= 8
@@ -421,6 +423,8 @@ service cloud.firestore {
         && (!('prep' in f) || validPrep(f.prep))
         // v1.10.0: מי יודע להכין
         && (!('cooks' in f) || (f.cooks is list && f.cooks.size() <= 30))
+        // v2.24.0: מי מהסועדים אוהב לאכול
+        && (!('likedBy' in f) || (f.likedBy is list && f.likedBy.size() <= 30))
         && (!('recipe' in f) || validRecipe(f.recipe))
         && (!('external' in f) || validExternal(f.external))
         && f.updatedBy == request.auth.uid
@@ -466,6 +470,8 @@ service cloud.firestore {
       return m.keys().hasOnly(mealKeys)
         && m.items is list && m.items.size() <= 30
         && isIntBetween(m.diners, 1, 30)
+        // v2.24.0: מי אוכל, מתוך רשימת הסועדים. לא יותר ממספר הסועדים
+        && (!('dinerIds' in m) || (m.dinerIds is list && m.dinerIds.size() <= m.diners))
         && m.source.matches('^(manual|recommended)$')
         && (!('note' in m) || (m.note is string && m.note.size() <= 200))
         && m.get('serveTime', '00:00').matches('^[0-2][0-9]:[0-5][0-9]$')
@@ -484,7 +490,7 @@ service cloud.firestore {
     }
 
     function validDay(d, date) {
-      let mealKeys = ['items', 'diners', 'note', 'source', 'serveTime', 'skipped', 'cook', 'noOven', 'time'];
+      let mealKeys = ['items', 'diners', 'dinerIds', 'note', 'source', 'serveTime', 'skipped', 'cook', 'noOven', 'time'];
       return d.keys().hasOnly(['date', 'meals', 'quick', 'locked', 'updatedAt', 'updatedBy'])
         && d.date == date
         // v1.7.0: יום עם מעט זמן

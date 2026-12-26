@@ -75,6 +75,12 @@ function fullSettings() {
     mealCooks: week,
     guestCooks: { g_kid: { name: 'ילד' } },
     mealDiners: { breakfast: 2, morningSnack: 1, lunch: 2, afternoonSnack: 1, dinner: 3 },
+    // v2.24.0: ורשימת סועדים
+    diners: Array.from({ length: 30 }, (_, i) => ({
+      id: `d_${i}`,
+      name: `סועד ${i}`,
+      meals: ['breakfast', 'lunch', 'dinner'],
+    })),
     quickDays: [1, 3],
     quickMaxMinutes: 30,
     // v2.22.0: וזמן לכל ארוחה
@@ -893,6 +899,35 @@ describe('planner subcollections', () => {
     await assertSucceeds(setDoc(dayRef, meal({ cook: 'alice' })))
     await assertFails(setDoc(dayRef, meal({ cook: '' })))
     await assertFails(setDoc(dayRef, meal({ cook: 'x'.repeat(129) })))
+  })
+
+  it('validates named diners in settings, foods and meals (v2.24.0)', async () => {
+    const db = as(env, bob)
+    const planner = doc(db, 'planners/p1')
+    const diners = (list: unknown) =>
+      updateDoc(planner, { 'settings.diners': list, updatedAt: serverTimestamp() })
+    await assertSucceeds(diners([{ id: 'd_1', name: 'נועה', meals: ['lunch'] }]))
+    await assertFails(diners('נועה'))
+    await assertFails(
+      diners(Array.from({ length: 31 }, (_, i) => ({ id: `d_${i}`, name: 'x', meals: [] }))),
+    )
+
+    const foodRef = doc(db, 'planners/p1/foods/liked')
+    await assertSucceeds(setDoc(foodRef, { ...food(bob.uid), likedBy: ['d_1', 'd_2'] }))
+    await assertFails(setDoc(foodRef, { ...food(bob.uid), likedBy: 'd_1' }))
+    await assertFails(
+      setDoc(foodRef, { ...food(bob.uid), likedBy: Array.from({ length: 31 }, (_, i) => `d${i}`) }),
+    )
+
+    const dayRef = doc(db, 'planners/p1/days/2026-12-08')
+    const meal = (extra: object) => ({
+      ...day(bob.uid),
+      meals: { dinner: { items: [], diners: 2, source: 'manual', ...extra } },
+    })
+    await assertSucceeds(setDoc(dayRef, meal({ dinerIds: ['d_1'] })))
+    await assertSucceeds(setDoc(dayRef, meal({ dinerIds: [] })))
+    await assertFails(setDoc(dayRef, meal({ dinerIds: 'd_1' })))
+    await assertFails(setDoc(dayRef, meal({ dinerIds: ['d_1', 'd_2', 'd_3'] })))
   })
 
   it('validates the preparation times (v1.7.0)', async () => {

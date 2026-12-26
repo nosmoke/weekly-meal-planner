@@ -1,6 +1,8 @@
 import { createPortal } from 'react-dom'
-import { dinersFor, type Day, type MealType, type PlannerSettings } from '../data/types'
+import { type Day, type MealType, type PlannerSettings } from '../data/types'
 import type { FoodWithId } from '../data/foods'
+import { defaultEaters, eatersOf, groupSize, sameEaters } from '../diners/diners'
+import { eatersLabel, itemForLabel } from '../diners/labels'
 import { he } from '../i18n/he'
 import type { ISODate } from '../week/dates'
 import { formatDayMonth, weekdayName } from '../week/format'
@@ -74,9 +76,10 @@ export function PrintWeek({
                                 {joined && '+ '}
                                 {item.name}
                                 {item.leftoverFrom && ` ${he.print.leftover}`}
-                                {item.servings && item.servings !== entry.diners
+                                {item.servings && item.servings !== groupSize(item, entry.diners)
                                   ? ` ${he.print.servings(item.servings)}`
                                   : null}
+                                {item.dinerIds && ` (${itemForLabel(item, settings.diners) ?? ''})`}
                               </li>
                             ),
                           )}
@@ -84,9 +87,16 @@ export function PrintWeek({
                       )
                     )}
                     {entry?.note && <p className="print-note">{entry.note}</p>}
-                    {entry && !entry.skipped && entry.diners !== dinersFor(settings, mealType) && (
-                      <p className="print-meta">{he.week.dinersBadge(entry.diners)}</p>
-                    )}
+                    {entry &&
+                      !entry.skipped &&
+                      !sameEaters(
+                        eatersOf(entry, settings, mealType),
+                        defaultEaters(settings, mealType),
+                      ) && (
+                        <p className="print-meta">
+                          {eatersLabel(eatersOf(entry, settings, mealType), settings.diners)}
+                        </p>
+                      )}
                     {cook && <p className="print-meta print-cook">{he.cooks.badge(cook)}</p>}
                   </td>
                 )

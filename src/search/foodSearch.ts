@@ -1,6 +1,6 @@
 import type { FoodWithId } from '../data/foods'
 import {
-  coverSlots,
+  coverItems,
   type Category,
   type MealItem,
   type MealSlot,
@@ -113,10 +113,10 @@ export function matchScore(name: string, search: string): number {
  */
 export function neededCategories(
   template: MealSlot[],
-  items: Pick<MealItem, 'categories'>[],
+  items: Pick<MealItem, 'categories' | 'dinerIds'>[],
 ): Category[] {
   const covered = new Set<number>()
-  for (const item of items) coverSlots(template, item.categories, covered)
+  coverItems(template, items, covered)
   const out: Category[] = []
   template.forEach((slot, i) => {
     if (covered.has(i)) return

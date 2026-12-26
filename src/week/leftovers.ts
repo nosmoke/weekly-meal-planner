@@ -5,6 +5,7 @@
  */
 import type { FoodWithId } from '../data/foods'
 import { MEAL_TYPES, type Category, type Day, type MealItem, type MealType } from '../data/types'
+import { groupSize } from '../diners/diners'
 import { addDays, type ISODate } from './dates'
 
 /** כמה ימים אחרי ההכנה עוד מציעים את השאריות, כשבמאכל לא כתוב אחרת */
@@ -83,8 +84,10 @@ export function leftoversFor(
         const food = byId.get(item.foodId)
         if (!food) continue
         // v1.2.0: מנות = כמה מכינים. מה שמעבר לסועדים נשאר
-        const prepared = plannedServings(item, food, meal.diners)
-        if (prepared <= meal.diners) continue
+        // v2.24.0: במנה שפוצלה, רק הסועדים שהמאכל בשבילם (DESIGN §5.18)
+        const eating = groupSize(item, meal.diners)
+        const prepared = plannedServings(item, food, eating)
+        if (prepared <= eating) continue
         // שאריות מוצעות רק לארוחות שהמאכל מתאים להן
         if (!food.mealTypes.includes(target.mealType)) continue
         // v2.8.0: כל מאכל נשמר כמה ימים שכתוב בו (keepsDays), ברירת מחדל יומיים
@@ -100,7 +103,7 @@ export function leftoversFor(
           name: food.name,
           categories: food.categories,
           from: day.date,
-          servings: (prev?.servings ?? 0) + prepared - meal.diners,
+          servings: (prev?.servings ?? 0) + prepared - eating,
         })
       }
     }

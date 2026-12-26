@@ -16,6 +16,7 @@ import { RecipeLink } from './RecipeLink'
 import { FoodEditor } from './FoodEditor'
 import { FoodImportDialog } from './FoodImportDialog'
 import { PaprikaImportDialog } from './PaprikaImportDialog'
+import { dinerNames } from '../diners/labels'
 import { cookOptions } from '../cooks/cooks'
 import { PAPRIKA_SHORTCUT_HASH } from '../foods/shortcut'
 
@@ -295,6 +296,16 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
                       {daysLabel(food) && <span className="tag">{daysLabel(food)}</span>}
                       {prepMealsLabel(food) && <span className="tag">{prepMealsLabel(food)}</span>}
                       {food.upgradeOnly && <span className="tag">{he.upgrades.tag}</span>}
+                      {dinerNames(food.likedBy ?? [], planner.settings.diners ?? []).length > 0 && (
+                        <span className="tag diners-tag">
+                          <span className="visually-hidden">{he.diners.foodTitle}: </span>
+                          {he.diners.foodTag(
+                            dinerNames(food.likedBy ?? [], planner.settings.diners ?? []).join(
+                              ', ',
+                            ),
+                          )}
+                        </span>
+                      )}
                       {cooks.length > 1 && food.cooks?.length ? (
                         <span className="tag cook-tag">
                           {he.cooks.badge(
@@ -337,6 +348,7 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
           allFoods={foods}
           shownMeals={shownMeals}
           cooks={cooks}
+          diners={planner.settings.diners}
           onClose={() => setEditing(undefined)}
         />
       )}

@@ -2,6 +2,7 @@ import type { FoodWithId } from '../data/foods'
 import type { Day, FoodRequestWithId } from '../data/types'
 import { MEAL_TYPES } from '../data/types'
 import { canCook } from '../cooks/cooks'
+import { likedByAll, likes } from '../diners/diners'
 import { isAvailable, type AvailableMeat } from '../meat/meat'
 import { allowedOn, preparedFor, usesOven } from '../foods/limits'
 import { targetKey, type PlanTarget, type Rng } from '../recommend/recommend'
@@ -63,7 +64,8 @@ export function fulfilledAt(
 }
 
 /** למה בקשה לא נכנסה להמלצה */
-export type UnplacedReason = 'missing' | 'noMeal' | 'prepMeal' | 'day' | 'oven' | 'cook' | 'meat'
+export type UnplacedReason =
+  'missing' | 'noMeal' | 'prepMeal' | 'day' | 'oven' | 'cook' | 'meat' | 'diners'
 
 export type RequestPlacement = {
   /** targetKey -> הבקשות שנכנסו לארוחה הזו */
@@ -91,6 +93,8 @@ export function placeRequests(
     /** v2.21.0: הבשר שזמין השבוע (DESIGN §5.15) */
     availableMeat?: AvailableMeat
     noOvenFor?: (target: PlanTarget) => boolean
+    /** v2.24.0: הסועדים בשמות בכל ארוחה (DESIGN §5.17) */
+    dinerIdsFor?: (target: PlanTarget) => string[]
     rng: Rng
   },
 ): RequestPlacement {
@@ -153,10 +157,21 @@ export function placeRequests(
       unplaced.push({ request, reason: 'cook' })
       continue
     }
+    // v2.24.0: לפחות אחד מהסועדים אוהב אותו, ועדיף שכולם. אם רק חלק: המנה תפוצל (§5.18)
+    const eatable = cookable.filter((t) => {
+      const ids = options.dinerIdsFor?.(t) ?? []
+      return ids.length === 0 || ids.some((id) => likes(food, id))
+    })
+    if (eatable.length === 0) {
+      unplaced.push({ request, reason: 'diners' })
+      continue
+    }
     const load = (t: PlanTarget) =>
-      (placed.get(targetKey(t))?.length ?? 0) * 100 + (perDay.get(t.date) ?? 0)
-    const least = Math.min(...cookable.map(load))
-    const best = cookable.filter((t) => load(t) === least)
+      (likedByAll(food, options.dinerIdsFor?.(t)) ? 0 : 100_000) +
+      (placed.get(targetKey(t))?.length ?? 0) * 100 +
+      (perDay.get(t.date) ?? 0)
+    const least = Math.min(...eatable.map(load))
+    const best = eatable.filter((t) => load(t) === least)
     const target = best[Math.min(best.length - 1, Math.floor(options.rng() * best.length))]
     const key = targetKey(target)
     placed.set(key, [...(placed.get(key) ?? []), request])

@@ -2,7 +2,6 @@ import { useEffect, useState, useMemo } from 'react'
 import { copyDays, subscribeDays } from '../data/days'
 import { subscribeFoods, type FoodWithId } from '../data/foods'
 import {
-  dinersFor,
   type Day,
   type FoodRequestWithId,
   type MealEntry,
@@ -57,6 +56,8 @@ import { downloadWeekIcs } from '../calendar/download'
 import type { StylePreference } from '../theme/styles'
 import { onShortcut, takePending } from '../shortcuts/shortcuts'
 import { onUndone, pushUndo } from '../shortcuts/undo'
+import { defaultEaters, eatersOf, groupSize, sameEaters, withKnownLikes } from '../diners/diners'
+import { eatersLabel, itemForLabel } from '../diners/labels'
 import { canonicalCook, cookFor, cookOptions, defaultCook } from '../cooks/cooks'
 import { TimeBadge } from './TimeBadge'
 import { MealIcon } from './MealIcon'
@@ -121,7 +122,12 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
   const [loadedMeat, setLoadedMeat] = useState<{ key: string; available: AvailableMeat }>()
   const availableMeat = loadedMeat?.key === rangeKey ? loadedMeat.available : null
   const days = loaded?.key === rangeKey && loadedMeat?.key === rangeKey ? loaded.days : undefined
-  const [foods, setFoods] = useState<FoodWithId[]>([])
+  const [allFoods, setFoods] = useState<FoodWithId[]>([])
+  // v2.24.0: בלי סועדים שנמחקו מהרשימה (DESIGN §5.17)
+  const foods = useMemo(
+    () => withKnownLikes(allFoods, planner.settings),
+    [allFoods, planner.settings],
+  )
   // v2.8.0: כמה ימים אחורה לטעון בשביל שאריות: הכי הרבה שמאכל במאגר נשמר
   const keep = useMemo(() => maxKeepDays(foods), [foods])
   const [error, setError] = useState(false)
@@ -706,9 +712,15 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                                     {i.name}
                                     {i.leftoverFrom && <LeftoverSticker />}
                                     {/* מנות מוצגות רק כשהן שונות ממספר הסועדים */}
-                                    {i.servings && i.servings !== entry.diners
+                                    {i.servings && i.servings !== groupSize(i, entry.diners)
                                       ? ` (${i.servings})`
                                       : null}
+                                    {i.dinerIds && (
+                                      <span className="muted small item-for">
+                                        {' '}
+                                        ({itemForLabel(i, planner.settings.diners)})
+                                      </span>
+                                    )}
                                   </span>
                                 ),
                               )}
@@ -720,8 +732,16 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                         </span>
                         {entry &&
                           !entry.skipped &&
-                          entry.diners !== dinersFor(planner.settings, mealType) && (
-                            <span className="tag">{he.week.dinersBadge(entry.diners)}</span>
+                          !sameEaters(
+                            eatersOf(entry, planner.settings, mealType),
+                            defaultEaters(planner.settings, mealType),
+                          ) && (
+                            <span className="tag diners-badge">
+                              {eatersLabel(
+                                eatersOf(entry, planner.settings, mealType),
+                                planner.settings.diners,
+                              )}
+                            </span>
                           )}
                         <TimeBadge level={mealBadge(date, mealType)} className="tag" />
                         {cooks.length > 1 && !entry?.skipped && cookOf(date, mealType, entry) && (
@@ -821,6 +841,12 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                         {joined && <span className="sauce-plus">+ </span>}
                         {i.name}
                         {i.leftoverFrom && <LeftoverSticker />}
+                        {i.dinerIds && (
+                          <span className="small item-for">
+                            {' '}
+                            ({itemForLabel(i, planner.settings.diners)})
+                          </span>
+                        )}
                       </span>
                     ))}
                     {entry?.note && <span className="meal-note">{entry.note}</span>}
@@ -924,7 +950,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
           mealType={editing.mealType}
           entry={withCanonicalCook(days?.[editing.date]?.meals[editing.mealType])}
           foods={foods}
-          defaultDiners={dinersFor(planner.settings, editing.mealType)}
+          settings={planner.settings}
           templates={planner.settings.mealTemplates}
           days={Object.values(days ?? {})}
           maxMinutesFor={(level) => maxMinutesOf(level, planner.settings)}
