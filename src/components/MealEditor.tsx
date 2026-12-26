@@ -20,8 +20,10 @@ import {
   type Category,
   type PlannerSettings,
   dinersFor,
+  type WeekDay,
 } from '../data/types'
 import { allowedOn, daysLabel, preparedFor, prepMealsLabel, usesOven } from '../foods/limits'
+import { reachedLabel, reachedWeekLimit, servedIn, type WeekLimitWithId } from '../foods/weekLimits'
 import { he } from '../i18n/he'
 import { RecipeLink } from './RecipeLink'
 import type { ISODate } from '../week/dates'
@@ -85,6 +87,9 @@ type Props = {
   defaultCook?: string
   /** v2.21.0: הבשר שזמין השבוע (DESIGN §5.15) */
   availableMeat?: AvailableMeat
+  /** v2.23.0: היום שבו מתחיל השבוע, לספירת הפעמים בשבוע (DESIGN §5.16) */
+  weekStartDay?: WeekDay
+  weekLimits?: readonly WeekLimitWithId[]
   /** v2.20.0: סוג הארוחה הזה בלי תנור, לפי הגדרות הלוח (DESIGN §5.14) */
   defaultNoOven?: boolean
   /** v2.7.0: היום נעול: רואים את הארוחה, בלי לשנות ובלי תיבות להוספת אוכל */
@@ -93,6 +98,7 @@ type Props = {
 }
 
 const NOTE_MAX = 200
+const NO_LIMITS: readonly WeekLimitWithId[] = []
 const ITEMS_MAX = 30
 
 export function MealEditor({
@@ -110,6 +116,8 @@ export function MealEditor({
   cooks = [],
   defaultCook,
   availableMeat = null,
+  weekStartDay = 0,
+  weekLimits = NO_LIMITS,
   defaultNoOven = false,
   readOnly = false,
   onClose,
@@ -147,6 +155,15 @@ export function MealEditor({
   // v2.20.0: בלי תנור, ומאכלים שמכינים רק בחלק מהימים (DESIGN §5.14). v2.21.0: ובשר שזמין
   // השבוע (§5.15)
   const [noOven, setNoOven] = useState(entry?.noOven ?? defaultNoOven)
+  // v2.23.0: מאכל שכבר בתפריט כמספר הפעמים שמותר בשבוע, בלי הארוחה הזו (DESIGN §5.16)
+  const week = useMemo(
+    () => ({ served: servedIn(days), weekStartDay, limits: weekLimits }),
+    [days, weekStartDay, weekLimits],
+  )
+  const weekReached = useCallback(
+    (food: FoodWithId) => reachedWeekLimit(food, { date, mealType }, week),
+    [date, mealType, week],
+  )
   // v2.22.0: כמה זמן יש לארוחה הזו (DESIGN §5.5)
   const [time, setTime] = useState<TimeLevel>(entry?.time ?? defaultTime)
   const suits = useCallback(
@@ -155,8 +172,9 @@ export function MealEditor({
       preparedFor(food, mealType) &&
       !(noOven && usesOven(food)) &&
       isAvailable(food, availableMeat) &&
-      likedByAll(food, eaterIds),
-    [date, mealType, noOven, availableMeat, eaterIds],
+      likedByAll(food, eaterIds) &&
+      !weekReached(food),
+    [date, mealType, noOven, availableMeat, eaterIds, weekReached],
   )
 
   // חיפוש חכם (DESIGN §5.7, v1.9.0)
@@ -388,7 +406,18 @@ export function MealEditor({
     if (!isAvailable(food, availableMeat)) return he.meat.unavailable
     if (!allowedOn(food, date)) return daysLabel(food)
     if (!preparedFor(food, mealType)) return prepMealsLabel(food)
-    return noOven && usesOven(food) ? he.limits.needsOven : undefined
+    return noOven && usesOven(food) ? he.limits.needsOven : weekNote(food)
+  }
+
+  /** v2.23.0: חלה גם על שאריות, כי סופרים מה אוכלים ולא מה מכינים */
+  const weekNote = (food: FoodWithId | undefined): string | undefined => {
+    const reached = food && weekReached(food)
+    return reached && reachedLabel(reached)
+  }
+
+  const itemNote = (item: MealItem): string | undefined => {
+    const food = foodById.get(item.foodId ?? '')
+    return item.leftoverFrom ? weekNote(food) : limitNote(food, item.dinerIds)
   }
 
   const itemKey = (item: MealItem) => item.foodId ?? `free:${item.name}`
@@ -422,6 +451,7 @@ export function MealEditor({
         maxMinutes: maxMinutesFor(time),
         cook: activeCook,
         availableMeat,
+        weekMaxReached: (food) => weekReached(food) !== undefined,
         noOven,
       })
       setItems(next)
@@ -604,12 +634,9 @@ export function MealEditor({
                               : undefined
                             return recipe ? <RecipeLink recipe={recipe} /> : null
                           })()}
-                          {!item.leftoverFrom &&
-                            limitNote(foodById.get(item.foodId ?? ''), item.dinerIds) && (
-                              <span className="tag limit-tag">
-                                {limitNote(foodById.get(item.foodId ?? ''), item.dinerIds)}
-                              </span>
-                            )}
+                          {itemNote(item) && (
+                            <span className="tag limit-tag">{itemNote(item)}</span>
+                          )}
                           {/* v2.24.0: בשביל מי המאכל, במנה שמפוצלת בין סועדים (DESIGN §5.18) */}
                           {named && eatersTotal(eaters) > 1 && !readOnly ? (
                             <button

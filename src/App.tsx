@@ -17,6 +17,7 @@ import { InstallCard } from './components/InstallCard'
 import { SessionErrorScreen } from './components/SessionErrorScreen'
 import { SettingsScreen } from './components/SettingsScreen'
 import { DinersSettings } from './components/DinersSettings'
+import { WeekLimitsSettings } from './components/WeekLimitsSettings'
 import { GuestCooksSettings } from './components/GuestCooksSettings'
 import { SharingSettings } from './components/SharingSettings'
 import { SignInScreen } from './components/SignInScreen'
@@ -421,6 +422,11 @@ function SignedInApp({ user, theme, style, background, signOut }: SignedInProps)
                   />
                   <MealTemplatesSettings
                     key={`templates-${session.planner.id}`}
+                    planner={session.planner}
+                    role={session.role}
+                  />
+                  <WeekLimitsSettings
+                    key={`week-limits-${session.planner.id}`}
                     planner={session.planner}
                     role={session.role}
                   />

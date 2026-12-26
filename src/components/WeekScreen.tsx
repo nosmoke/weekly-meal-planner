@@ -35,6 +35,7 @@ import {
 } from '../week/meals'
 import { ClearDialog } from './ClearDialog'
 import { CopyDialog } from './CopyDialog'
+import { weekLimitsOf } from '../foods/weekLimits'
 import { MealEditor } from './MealEditor'
 import { RecommendDialog } from './RecommendDialog'
 import type { PlanTarget } from '../recommend/recommend'
@@ -133,6 +134,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
   const [error, setError] = useState(false)
   const [editing, setEditing] = useState<Editing>()
   // v1.10.0: מי מבשל (DESIGN §5.8). הסינון מעמעם ארוחות של מבשלים אחרים
+  const weekLimits = useMemo(() => weekLimitsOf(planner.settings), [planner.settings])
   const cooks = useMemo(() => cookOptions(planner), [planner])
   // v2.5.0: חבר שחובר למבשל בלי חשבון מוצג כמבשל הזה, גם בארוחות שסומנו לפני החיבור
   const canonicalOrUndefined = (id: string | undefined) =>
@@ -965,6 +967,8 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
             defaultCook(planner.settings, dayOfWeek(editing.date), editing.mealType),
           )}
           availableMeat={availableMeat}
+          weekStartDay={planner.settings.weekStartDay}
+          weekLimits={weekLimits}
           defaultNoOven={isNoOven(planner.settings, editing.mealType)}
           readOnly={isLocked(editing.date)}
           onClose={() => setEditing(undefined)}

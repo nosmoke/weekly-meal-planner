@@ -93,6 +93,8 @@ function fullSettings() {
         ]),
       ),
     ),
+    // v2.23.0: ומגבלות משותפות
+    weekLimits: { l_egg: { name: 'ביצה', max: 3, foods: ['f1', 'f2'] } },
     // v2.20.0: גם תבנית לכל ארוחה
     mealTemplates: {
       breakfast: [{ categories: ['protein'] }],
@@ -810,6 +812,31 @@ describe('planner subcollections', () => {
     await assertFails(save({ mealTypes, prepMeals: mealTypes }))
     await assertFails(save({ mealTypes, prepMeals: [] }))
     await assertFails(save({ mealTypes, prepMeals: 'dinner' }))
+  })
+
+  it('accepts a weekly maximum only as a whole number from 1 to 20 (v2.23.0)', async () => {
+    const db = as(env, bob)
+    let n = 0
+    const save = (maxPerWeek: unknown) =>
+      setDoc(doc(db, `planners/p1/foods/w${n++}`), { ...food(bob.uid), maxPerWeek })
+    await assertSucceeds(save(1))
+    await assertSucceeds(save(20))
+    for (const bad of [0, 21, 2.5, '3', null]) await assertFails(save(bad))
+  })
+
+  it('lets an editor save shared weekly limits, up to 20 (v2.23.0)', async () => {
+    const save = (user: typeof bob, weekLimits: unknown) =>
+      updateDoc(doc(as(env, user), 'planners', 'p1'), {
+        'settings.weekLimits': weekLimits,
+        updatedAt: serverTimestamp(),
+      })
+    const limit = { name: 'ביצה', max: 3, foods: ['f1', 'f2'] }
+    const many = (n: number) =>
+      Object.fromEntries(Array.from({ length: n }, (_, i) => [`l_${i}`, limit]))
+    await assertSucceeds(save(bob, many(20)))
+    await assertFails(save(bob, many(21)))
+    await assertFails(save(bob, 'ביצה'))
+    await assertFails(save(carol, many(1)))
   })
 
   it('accepts noOven and time on a meal, also on a full day (v2.20.0, v2.22.0)', async () => {

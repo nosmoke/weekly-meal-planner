@@ -17,6 +17,7 @@ import { allowedOn, preparedFor, usesOven } from '../foods/limits'
 import { isQuick, planSchedule } from '../prep/prep'
 import { groupSize, likedByAll, likes } from '../diners/diners'
 import { assignSplit, chooseSplit, type SplitOption } from '../diners/split'
+import { addServed, reachedWeekLimit, type WeekContext } from '../foods/weekLimits'
 import { freshUpgradeIds } from '../upgrades/upgrades'
 import { canCook } from '../cooks/cooks'
 import { isAvailable, type AvailableMeat } from '../meat/meat'
@@ -145,6 +146,8 @@ export type RecommendInput = {
   cook?: string
   /** v2.21.0: הבשר שזמין השבוע (DESIGN §5.15). שאריות של בשר אחר עדיין נכנסות */
   availableMeat?: AvailableMeat
+  /** v2.23.0: המאכל כבר בתפריט כמספר הפעמים שמותר בשבוע. גם לא שאריות שלו (DESIGN §5.16) */
+  weekMaxReached?: (food: FoodWithId) => boolean
   /** v2.20.0: ארוחה בלי תנור: לא מאכלים שנכנסים לתנור. שאריות כן (DESIGN §5.14) */
   noOven?: boolean
 }
@@ -169,10 +172,15 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
   const { foods, mealType, date, template, usage, rng } = input
   const locked = input.locked ?? []
   // v2.12.1: שאריות רק מיום קודם, לא מארוחה מוקדמת יותר באותו יום (DESIGN §5.4)
-  const leftovers = (input.leftovers ?? []).filter((l) => l.from < date)
+  // v2.23.0: ורק של מאכלים שעוד לא הגיעו למספר הפעמים שמותר בשבוע
+  const byId = new Map(foods.map((f) => [f.id, f]))
+  const tooOften = (food: FoodWithId | undefined) =>
+    food !== undefined && (input.weekMaxReached?.(food) ?? false)
+  const leftovers = (input.leftovers ?? []).filter(
+    (l) => l.from < date && !tooOften(byId.get(l.foodId)),
+  )
   const chosenIds = new Set(locked.flatMap((i) => (i.foodId ? [i.foodId] : [])))
   // v2.8.0: שאריות של רוטב (DESIGN §5.11): מעדיפים מאכל שהולך איתן, ומצרפים אותן אליו
-  const byId = new Map(foods.map((f) => [f.id, f]))
   const sauceLeftovers = leftovers.flatMap((l) => {
     const sauce = byId.get(l.foodId)
     return sauce && isSauce(sauce) ? [{ leftover: l, sauce }] : []
@@ -230,6 +238,7 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
         (f.mealTypes.includes(mealType) || upgradeIds.has(f.id)) &&
         canCook(f, input.cook) &&
         isAvailable(f, input.availableMeat) &&
+        !tooOften(f) &&
         allowedOn(f, date) &&
         preparedFor(f, mealType) &&
         !(input.noOven && usesOven(f)) &&
@@ -429,7 +438,7 @@ export function recommendMany(
   targets: PlanTarget[],
   base: Omit<
     RecommendInput,
-    'mealType' | 'date' | 'template' | 'locked' | 'leftovers' | 'dinerIds'
+    'mealType' | 'date' | 'template' | 'locked' | 'leftovers' | 'dinerIds' | 'weekMaxReached'
   > & {
     templates: MealTemplates | undefined
     /** השאריות שזמינות לכל ארוחה, לפי מה ששמור */
@@ -446,10 +455,20 @@ export function recommendMany(
     noOvenFor?: (target: PlanTarget) => boolean
     /** v2.13.0: מאכלים מבוקשים לכל ארוחה (placeRequests). נכנסים כמו פריטים נעולים */
     requestedFor?: (target: PlanTarget) => string[]
+    /** v2.23.0: התפריט והמגבלות, לספירת הפעמים בשבוע (DESIGN §5.16) */
+    week?: WeekContext
   },
 ): Map<string, MealItem[]> {
   const usage: Usage = new Map([...base.usage].map(([k, v]) => [k, [...v]]))
   const result = new Map<string, MealItem[]>()
+  // v2.23.0: כל הבקשות נספרות מראש, כדי שמה שנבחר לפניהן לא יעבור את המותר בשבוע
+  const week = base.week && {
+    ...base.week,
+    served: new Map(base.week.served),
+  }
+  for (const t of week ? targets : []) {
+    for (const id of base.requestedFor?.(t) ?? []) addServed(week!.served, id, t)
+  }
   // שאריות שכבר שובצו בהמלצה הזו לא מוצעות שוב
   const used = new Map<string, number>()
   const usedKey = (foodId: string, from: string) => `${foodId}@${from}`
@@ -510,8 +529,11 @@ export function recommendMany(
       maxMinutes: base.maxMinutesFor?.({ date, mealType }),
       cook: base.cookFor?.({ date, mealType }),
       noOven: base.noOvenFor?.({ date, mealType }),
+      weekMaxReached: (f) =>
+        week !== undefined && reachedWeekLimit(f, { date, mealType }, week) !== undefined,
     })
     for (const item of items) {
+      if (item.foodId && week) addServed(week.served, item.foodId, { date, mealType })
       if (item.foodId && item.leftoverFrom) {
         const k = usedKey(item.foodId, item.leftoverFrom)
         used.set(k, (used.get(k) ?? 0) + (item.servings ?? 0))
