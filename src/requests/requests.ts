@@ -2,13 +2,9 @@ import type { FoodWithId } from '../data/foods'
 import type { Day, FoodRequestWithId } from '../data/types'
 import { MEAL_TYPES } from '../data/types'
 import { canCook } from '../cooks/cooks'
-<<<<<<< HEAD
 import { isAvailable, type AvailableMeat } from '../meat/meat'
 import { allowedOn, preparedFor, usesOven } from '../foods/limits'
 import { addServed, reachedWeekLimit, type WeekContext } from '../foods/weekLimits'
-=======
-import { allowedOn, preparedFor, usesOven } from '../foods/limits'
->>>>>>> origin/main
 import { targetKey, type PlanTarget, type Rng } from '../recommend/recommend'
 import { addDays, type ISODate } from '../week/dates'
 
@@ -68,12 +64,8 @@ export function fulfilledAt(
 }
 
 /** למה בקשה לא נכנסה להמלצה */
-<<<<<<< HEAD
 export type UnplacedReason =
   'missing' | 'noMeal' | 'prepMeal' | 'day' | 'oven' | 'cook' | 'meat' | 'weekMax'
-=======
-export type UnplacedReason = 'missing' | 'noMeal' | 'prepMeal' | 'day' | 'oven' | 'cook'
->>>>>>> origin/main
 
 export type RequestPlacement = {
   /** targetKey -> הבקשות שנכנסו לארוחה הזו */
@@ -98,13 +90,10 @@ export function placeRequests(
   foods: FoodWithId[],
   options: {
     cookFor?: (target: PlanTarget) => string | undefined
-<<<<<<< HEAD
     /** v2.21.0: הבשר שזמין השבוע (DESIGN §5.15) */
     availableMeat?: AvailableMeat
     /** v2.23.0: התפריט והמגבלות, למספר הפעמים בשבוע (DESIGN §5.16) */
     week?: WeekContext
-=======
->>>>>>> origin/main
     noOvenFor?: (target: PlanTarget) => boolean
     rng: Rng
   },
@@ -146,16 +135,12 @@ export function placeRequests(
       unplaced.push({ request, reason: 'noMeal' })
       continue
     }
-<<<<<<< HEAD
     const inWeek = fits.filter((t) => !week || !reachedWeekLimit(food, t, week))
     if (inWeek.length === 0) {
       unplaced.push({ request, reason: 'weekMax' })
       continue
     }
     const prepared = inWeek.filter((t) => preparedFor(food, t.mealType))
-=======
-    const prepared = fits.filter((t) => preparedFor(food, t.mealType))
->>>>>>> origin/main
     if (prepared.length === 0) {
       unplaced.push({ request, reason: 'prepMeal' })
       continue

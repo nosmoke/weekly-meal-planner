@@ -125,13 +125,9 @@ export type PlannerSettings = {
   mealTemplates?: MealTemplates
   /** v2.20.0: ארוחות שההמלצה לא בוחרת להן מאכל שנכנס לתנור (DESIGN §5.14) */
   noOvenMeals?: MealType[]
-<<<<<<< HEAD
   /** v2.22.0: כמה זמן יש לכל ארוחה בכל יום בשבוע: '0-dinner' = ראשון בערב. חסר: רגיל (DESIGN §5.5) */
   mealTimes?: MealTimes
   /** v1.7.0: ימים שלמים עם מעט זמן. מ-v2.22.0 נקרא רק כשאין `mealTimes`, ונמחק בשמירת ההגדרות */
-=======
-  /** v1.7.0: ימים קבועים בשבוע עם מעט זמן (0 = ראשון) */
->>>>>>> origin/main
   quickDays?: WeekDay[]
   /** v1.7.0: עד כמה דקות מכינים מאכל בארוחה עם מעט זמן. ברירת מחדל: 30 */
   quickMaxMinutes?: number
@@ -267,11 +263,8 @@ export type Food = {
    * למשל סלט שמכינים לערב ואוכלים גם בצהריים. חסר: לכל הארוחות שלו (DESIGN §5.14)
    */
   prepMeals?: MealType[]
-<<<<<<< HEAD
   /** v2.23.0: עד כמה פעמים בשבוע אוכלים אותו, כולל שאריות (1–20). חסר: בלי הגבלה (DESIGN §5.16) */
   maxPerWeek?: number
-=======
->>>>>>> origin/main
   /** v1.7.0: זמני הכנה ותנור (DESIGN §5.5) */
   prep?: {
     activeMinutes?: number
@@ -312,11 +305,8 @@ export type MealEntry = {
   cook?: string
   /** v2.20.0: הארוחה הזו בלי תנור, או כן עם תנור. חסר: לפי settings.noOvenMeals (DESIGN §5.14) */
   noOven?: boolean
-<<<<<<< HEAD
   /** v2.22.0: כמה זמן יש להכין את הארוחה הזו. חסר: לפי היום והגדרות הלוח (DESIGN §5.5) */
   time?: TimeLevel
-=======
->>>>>>> origin/main
 }
 
 /** planners/{plannerId}/days/{YYYY-MM-DD} */

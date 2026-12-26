@@ -19,11 +19,8 @@ import {
 } from '../data/types'
 import { normalizeName, toFoodFields } from '../foods/exchange'
 import { cleanDays, cleanPrepMeals } from '../foods/limits'
-<<<<<<< HEAD
 import { MAX_PER_WEEK, weekLimitLabels, type WeekLimitWithId } from '../foods/weekLimits'
 import { FoodsPicker, type PickerLabels } from './FoodsPicker'
-=======
->>>>>>> origin/main
 import { he } from '../i18n/he'
 import { RECIPE_KINDS, RECIPE_LIMITS, safeUrl, sanitizeRecipe } from '../foods/recipe'
 import { RecipeLink } from './RecipeLink'
@@ -111,11 +108,8 @@ export function FoodEditor({
   const carb = categories.includes('carb')
   const [prepMeals, setPrepMeals] = useState<MealType[]>(food?.prepMeals ?? [])
   const [allowedDays, setAllowedDays] = useState<string[]>((food?.allowedDays ?? []).map(String))
-<<<<<<< HEAD
   // v2.23.0: עד כמה פעמים בשבוע (DESIGN §5.16)
   const [weekMaxText, setWeekMaxText] = useState(str(food?.maxPerWeek))
-=======
->>>>>>> origin/main
   const [created, setCreated] = useState<FoodWithId[]>([])
   const foodsWithNew = [...allFoods, ...created.filter((c) => !allFoods.some((f) => f.id === c.id))]
   const sauce = categories.includes('sauce')
@@ -222,11 +216,8 @@ export function FoodEditor({
     delete fields.prepMeals
     const onlyFor = cleanPrepMeals(prepMeals, fields.mealTypes)
     if (onlyFor) fields.prepMeals = onlyFor
-<<<<<<< HEAD
     delete fields.maxPerWeek
     if (weekMaxText.trim()) fields.maxPerWeek = Number(weekMaxText)
-=======
->>>>>>> origin/main
     // שדות אופציונליים: ריק מוחק את הערך הקודם
     delete fields.yieldServings
     delete fields.keepsDays
@@ -393,7 +384,6 @@ export function FoodEditor({
             <small className="muted">{he.limits.foodDaysHint}</small>
           </div>
 
-<<<<<<< HEAD
           <label className="field">
             <span>{he.limits.foodWeekMax}</span>
             <input
@@ -415,8 +405,6 @@ export function FoodEditor({
               </p>
             ))}
 
-=======
->>>>>>> origin/main
           {cooks.length > 1 && (
             <div className="field">
               <ChipGroup

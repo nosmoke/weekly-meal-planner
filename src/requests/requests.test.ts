@@ -199,7 +199,6 @@ describe('requests with day and oven limits (v2.20.0)', () => {
     expect([...place(req('d', 'salad'), salad).placed.keys()][0]).toMatch(/:dinner$/)
   })
 })
-<<<<<<< HEAD
 
 describe('requests for a dish with a weekly maximum (v2.23.0)', () => {
   const limits = [{ name: 'ביצה', max: 2, foods: ['omelette', 'shakshuka'] }]
@@ -242,5 +241,3 @@ describe('requests for a dish with a weekly maximum (v2.23.0)', () => {
     expect(unplaced.map((u) => [u.request.id, u.reason])).toEqual([['r2', 'weekMax']])
   })
 })
-=======
->>>>>>> origin/main

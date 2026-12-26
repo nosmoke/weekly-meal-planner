@@ -940,12 +940,9 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
           defaultCook={canonicalOrUndefined(
             defaultCook(planner.settings, dayOfWeek(editing.date), editing.mealType),
           )}
-<<<<<<< HEAD
           availableMeat={availableMeat}
           weekStartDay={planner.settings.weekStartDay}
           weekLimits={weekLimits}
-=======
->>>>>>> origin/main
           defaultNoOven={isNoOven(planner.settings, editing.mealType)}
           readOnly={isLocked(editing.date)}
           onClose={() => setEditing(undefined)}

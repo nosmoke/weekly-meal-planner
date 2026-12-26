@@ -14,10 +14,7 @@ import {
   type TimeLevel,
 } from '../data/types'
 import { isNoOven } from '../foods/limits'
-<<<<<<< HEAD
 import { servedIn, weekLimitsOf } from '../foods/weekLimits'
-=======
->>>>>>> origin/main
 import { he } from '../i18n/he'
 import { loadUsage } from '../recommend/history'
 import {
@@ -116,7 +113,6 @@ export function RecommendDialog({
   const cookOf = (t: PlanTarget) => cookFor(t.date, t.mealType, entryOf(t), settings)
   // v2.20.0: ארוחה בלי תנור (DESIGN §5.14)
   const noOvenOf = (t: PlanTarget) => isNoOven(settings, t.mealType, entryOf(t))
-<<<<<<< HEAD
   // v2.22.0: כמה זמן יש לכל ארוחה. מתחיל ממה שכבר נקבע, וניתן לשינוי בטבלה (DESIGN §5.5)
   const dayOf = (t: PlanTarget) => days.find((d) => d.date === t.date)
   const [times, setTimes] = useState<Record<string, TimeLevel>>(() =>
@@ -128,8 +124,6 @@ export function RecommendDialog({
   /** נשמר בארוחה רק כשהוא שונה מברירת המחדל שלה */
   const timeEntry = (t: PlanTarget) =>
     timeOf(t) === inheritedTime(t.date, t.mealType, dayOf(t), settings) ? {} : { time: timeOf(t) }
-=======
->>>>>>> origin/main
   const nameOf = (id: string) => cooks.find((c) => c.id === id)?.name ?? '?'
   const dinersOf = (t: PlanTarget) => dinersCount(diners[targetKey(t)])
   const dinersValid = targets.every((t) => dinersOf(t) !== undefined)
@@ -179,11 +173,8 @@ export function RecommendDialog({
         leftoversFor: (t) => leftoversFor(t, days, foods),
         maxMinutesFor: (t) => maxMinutesOf(timeOf(t), settings),
         cookFor: cookOf,
-<<<<<<< HEAD
         availableMeat,
         week,
-=======
->>>>>>> origin/main
         noOvenFor: noOvenOf,
         requestedFor: (t) => requestedFoodIds(placement, t),
       }),
@@ -230,10 +221,7 @@ export function RecommendDialog({
             source: 'recommended' as const,
             ...(entryOf(t)?.cook ? { cook: entryOf(t)!.cook } : {}),
             ...(entryOf(t)?.noOven !== undefined ? { noOven: entryOf(t)!.noOven } : {}),
-<<<<<<< HEAD
             ...timeEntry(t),
-=======
->>>>>>> origin/main
           },
         })),
         // v2.22.0: ארוחה שהזמן שלה השתנה ולא נמצא לה מאכל: שומרים רק את הזמן
@@ -524,10 +512,7 @@ export function RecommendDialog({
                                     </span>
                                   )
                                 })}
-<<<<<<< HEAD
                                 <TimeBadge level={timeOf(t)} className="tag" />
-=======
->>>>>>> origin/main
                                 {noOvenOf(t) && <span className="tag">{he.limits.noOven}</span>}
                                 {n !== dinersFor(settings, t.mealType) && (
                                   <span className="tag">{he.week.dinersBadge(n)}</span>

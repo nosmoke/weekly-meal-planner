@@ -21,10 +21,7 @@ import {
   type WeekDay,
 } from '../data/types'
 import { allowedOn, daysLabel, preparedFor, prepMealsLabel, usesOven } from '../foods/limits'
-<<<<<<< HEAD
 import { reachedLabel, reachedWeekLimit, servedIn, type WeekLimitWithId } from '../foods/weekLimits'
-=======
->>>>>>> origin/main
 import { he } from '../i18n/he'
 import { RecipeLink } from './RecipeLink'
 import type { ISODate } from '../week/dates'
@@ -69,14 +66,11 @@ type Props = {
   /** v1.10.0: חברי הלוח, לבחירת מבשל, והמבשל הקבוע של הארוחה ביום הזה (DESIGN §5.8) */
   cooks?: CookOption[]
   defaultCook?: string
-<<<<<<< HEAD
   /** v2.21.0: הבשר שזמין השבוע (DESIGN §5.15) */
   availableMeat?: AvailableMeat
   /** v2.23.0: היום שבו מתחיל השבוע, לספירת הפעמים בשבוע (DESIGN §5.16) */
   weekStartDay?: WeekDay
   weekLimits?: readonly WeekLimitWithId[]
-=======
->>>>>>> origin/main
   /** v2.20.0: סוג הארוחה הזה בלי תנור, לפי הגדרות הלוח (DESIGN §5.14) */
   defaultNoOven?: boolean
   /** v2.7.0: היום נעול: רואים את הארוחה, בלי לשנות ובלי תיבות להוספת אוכל */
@@ -102,12 +96,9 @@ export function MealEditor({
   defaultTime = 'normal',
   cooks = [],
   defaultCook,
-<<<<<<< HEAD
   availableMeat = null,
   weekStartDay = 0,
   weekLimits = NO_LIMITS,
-=======
->>>>>>> origin/main
   defaultNoOven = false,
   readOnly = false,
   onClose,
@@ -133,7 +124,6 @@ export function MealEditor({
   const activeCook = cook === ANY_COOK ? undefined : cook || defaultCook
   const nameOf = (id: string) => cooks.find((c) => c.id === id)?.name ?? '?'
 
-<<<<<<< HEAD
   // v2.20.0: בלי תנור, ומאכלים שמכינים רק בחלק מהימים (DESIGN §5.14). v2.21.0: ובשר שזמין
   // השבוע (§5.15)
   const [noOven, setNoOven] = useState(entry?.noOven ?? defaultNoOven)
@@ -156,14 +146,6 @@ export function MealEditor({
       isAvailable(food, availableMeat) &&
       !weekReached(food),
     [date, mealType, noOven, availableMeat, weekReached],
-=======
-  // v2.20.0: בלי תנור, ומאכלים שמכינים רק בחלק מהימים (DESIGN §5.14)
-  const [noOven, setNoOven] = useState(entry?.noOven ?? defaultNoOven)
-  const suits = useCallback(
-    (food: FoodWithId) =>
-      allowedOn(food, date) && preparedFor(food, mealType) && !(noOven && usesOven(food)),
-    [date, mealType, noOven],
->>>>>>> origin/main
   )
 
   // חיפוש חכם (DESIGN §5.7, v1.9.0)
@@ -364,7 +346,6 @@ export function MealEditor({
   /** v2.20.0: למה המאכל לא מתאים לארוחה הזו. רק הערה: מה שמוסיפים ידנית נשאר */
   const limitNote = (food: FoodWithId | undefined): string | undefined => {
     if (!food) return undefined
-<<<<<<< HEAD
     if (!isAvailable(food, availableMeat)) return he.meat.unavailable
     if (!allowedOn(food, date)) return daysLabel(food)
     if (!preparedFor(food, mealType)) return prepMealsLabel(food)
@@ -380,11 +361,6 @@ export function MealEditor({
   const itemNote = (item: MealItem): string | undefined => {
     const food = foodById.get(item.foodId ?? '')
     return item.leftoverFrom ? weekNote(food) : limitNote(food)
-=======
-    if (!allowedOn(food, date)) return daysLabel(food)
-    if (!preparedFor(food, mealType)) return prepMealsLabel(food)
-    return noOven && usesOven(food) ? he.limits.needsOven : undefined
->>>>>>> origin/main
   }
 
   const itemKey = (item: MealItem) => item.foodId ?? `free:${item.name}`
@@ -416,11 +392,8 @@ export function MealEditor({
         diners: dinersValid ? dinersNumber : defaultDiners,
         maxMinutes: maxMinutesFor(time),
         cook: activeCook,
-<<<<<<< HEAD
         availableMeat,
         weekMaxReached: (food) => weekReached(food) !== undefined,
-=======
->>>>>>> origin/main
         noOven,
       })
       setItems(next)
@@ -468,7 +441,6 @@ export function MealEditor({
       return
     }
     if (!dinersValid) return
-<<<<<<< HEAD
     if (
       items.length === 0 &&
       !trimmedNote &&
@@ -476,9 +448,6 @@ export function MealEditor({
       noOven === defaultNoOven &&
       time === defaultTime
     ) {
-=======
-    if (items.length === 0 && !trimmedNote && !cook && noOven === defaultNoOven) {
->>>>>>> origin/main
       // ארוחה ריקה: מוחקים אם הייתה, אחרת אין מה לשמור
       if (entry) void persist(null)
       else onClose()
@@ -502,10 +471,7 @@ export function MealEditor({
       ...(serveTime && serveTime !== DEFAULT_SERVE_TIMES[mealType] ? { serveTime } : {}),
       ...(cook ? { cook } : {}),
       ...(noOven !== defaultNoOven ? { noOven } : {}),
-<<<<<<< HEAD
       ...(time !== defaultTime ? { time } : {}),
-=======
->>>>>>> origin/main
     })
   }
 
@@ -605,15 +571,8 @@ export function MealEditor({
                               : undefined
                             return recipe ? <RecipeLink recipe={recipe} /> : null
                           })()}
-<<<<<<< HEAD
                           {itemNote(item) && (
                             <span className="tag limit-tag">{itemNote(item)}</span>
-=======
-                          {!item.leftoverFrom && limitNote(foodById.get(item.foodId ?? '')) && (
-                            <span className="tag limit-tag">
-                              {limitNote(foodById.get(item.foodId ?? ''))}
-                            </span>
->>>>>>> origin/main
                           )}
                           {/* v2.6.0: ההערה מתחת לשם, כדי שכפתורי המנות לא יזוזו כשהיא משתנה */}
                           {servingsNote(item, index) && (
@@ -861,7 +820,6 @@ export function MealEditor({
           )}
 
           {!skipped && (
-<<<<<<< HEAD
             <label className="field">
               <span>{he.time.meal}</span>
               <select value={time} onChange={(e) => setTime(e.target.value as TimeLevel)}>
@@ -876,8 +834,6 @@ export function MealEditor({
           )}
 
           {!skipped && (
-=======
->>>>>>> origin/main
             <label className="checkbox">
               <input
                 type="checkbox"

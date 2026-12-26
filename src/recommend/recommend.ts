@@ -13,10 +13,7 @@ import { addDays, daysBetween, type ISODate } from '../week/dates'
 import { defaultServings, keepDays, leftoverItem, type Leftover } from '../week/leftovers'
 import { goesWith, isSauce } from '../sauces/sauces'
 import { allowedOn, preparedFor, usesOven } from '../foods/limits'
-<<<<<<< HEAD
 import { addServed, reachedWeekLimit, type WeekContext } from '../foods/weekLimits'
-=======
->>>>>>> origin/main
 import { isQuick } from '../prep/prep'
 import { freshUpgradeIds } from '../upgrades/upgrades'
 import { canCook } from '../cooks/cooks'
@@ -139,13 +136,10 @@ export type RecommendInput = {
   maxMinutes?: number
   /** v1.10.0: מי מבשל. רק מאכלים שהוא יודע להכין (DESIGN §5.8) */
   cook?: string
-<<<<<<< HEAD
   /** v2.21.0: הבשר שזמין השבוע (DESIGN §5.15). שאריות של בשר אחר עדיין נכנסות */
   availableMeat?: AvailableMeat
   /** v2.23.0: המאכל כבר בתפריט כמספר הפעמים שמותר בשבוע. גם לא שאריות שלו (DESIGN §5.16) */
   weekMaxReached?: (food: FoodWithId) => boolean
-=======
->>>>>>> origin/main
   /** v2.20.0: ארוחה בלי תנור: לא מאכלים שנכנסים לתנור. שאריות כן (DESIGN §5.14) */
   noOven?: boolean
 }
@@ -241,11 +235,8 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
         !chosenIds.has(f.id) &&
         (f.mealTypes.includes(mealType) || upgradeIds.has(f.id)) &&
         canCook(f, input.cook) &&
-<<<<<<< HEAD
         isAvailable(f, input.availableMeat) &&
         !tooOften(f) &&
-=======
->>>>>>> origin/main
         allowedOn(f, date) &&
         preparedFor(f, mealType) &&
         !(input.noOven && usesOven(f)) &&
@@ -382,11 +373,8 @@ export function recommendMany(
       maxMinutes: base.maxMinutesFor?.({ date, mealType }),
       cook: base.cookFor?.({ date, mealType }),
       noOven: base.noOvenFor?.({ date, mealType }),
-<<<<<<< HEAD
       weekMaxReached: (f) =>
         week !== undefined && reachedWeekLimit(f, { date, mealType }, week) !== undefined,
-=======
->>>>>>> origin/main
     })
     for (const item of items) {
       if (item.foodId && week) addServed(week.served, item.foodId, { date, mealType })
