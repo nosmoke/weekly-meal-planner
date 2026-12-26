@@ -44,6 +44,7 @@ import { DEFAULT_SERVE_TIMES, advanceFor, formatTime, planSchedule } from '../pr
 import { ANY_COOK, type CookOption } from '../cooks/cooks'
 import { pairingSuggestions } from '../sauces/sauces'
 import { upgradeSuggestions } from '../upgrades/upgrades'
+import { isAvailable, type AvailableMeat } from '../meat/meat'
 
 type Props = {
   plannerId: string
@@ -63,6 +64,8 @@ type Props = {
   /** v1.10.0: חברי הלוח, לבחירת מבשל, והמבשל הקבוע של הארוחה ביום הזה (DESIGN §5.8) */
   cooks?: CookOption[]
   defaultCook?: string
+  /** v2.21.0: הבשר שזמין השבוע (DESIGN §5.15) */
+  availableMeat?: AvailableMeat
   /** v2.20.0: סוג הארוחה הזה בלי תנור, לפי הגדרות הלוח (DESIGN §5.14) */
   defaultNoOven?: boolean
   /** v2.7.0: היום נעול: רואים את הארוחה, בלי לשנות ובלי תיבות להוספת אוכל */
@@ -87,6 +90,7 @@ export function MealEditor({
   defaultTime = 'normal',
   cooks = [],
   defaultCook,
+  availableMeat = null,
   defaultNoOven = false,
   readOnly = false,
   onClose,
@@ -112,14 +116,18 @@ export function MealEditor({
   const activeCook = cook === ANY_COOK ? undefined : cook || defaultCook
   const nameOf = (id: string) => cooks.find((c) => c.id === id)?.name ?? '?'
 
-  // v2.20.0: בלי תנור, ומאכלים שמכינים רק בחלק מהימים (DESIGN §5.14)
+  // v2.20.0: בלי תנור, ומאכלים שמכינים רק בחלק מהימים (DESIGN §5.14). v2.21.0: ובשר שזמין
+  // השבוע (§5.15)
   const [noOven, setNoOven] = useState(entry?.noOven ?? defaultNoOven)
   // v2.22.0: כמה זמן יש לארוחה הזו (DESIGN §5.5)
   const [time, setTime] = useState<TimeLevel>(entry?.time ?? defaultTime)
   const suits = useCallback(
     (food: FoodWithId) =>
-      allowedOn(food, date) && preparedFor(food, mealType) && !(noOven && usesOven(food)),
-    [date, mealType, noOven],
+      allowedOn(food, date) &&
+      preparedFor(food, mealType) &&
+      !(noOven && usesOven(food)) &&
+      isAvailable(food, availableMeat),
+    [date, mealType, noOven, availableMeat],
   )
 
   // חיפוש חכם (DESIGN §5.7, v1.9.0)
@@ -320,6 +328,7 @@ export function MealEditor({
   /** v2.20.0: למה המאכל לא מתאים לארוחה הזו. רק הערה: מה שמוסיפים ידנית נשאר */
   const limitNote = (food: FoodWithId | undefined): string | undefined => {
     if (!food) return undefined
+    if (!isAvailable(food, availableMeat)) return he.meat.unavailable
     if (!allowedOn(food, date)) return daysLabel(food)
     if (!preparedFor(food, mealType)) return prepMealsLabel(food)
     return noOven && usesOven(food) ? he.limits.needsOven : undefined
@@ -354,6 +363,7 @@ export function MealEditor({
         diners: dinersValid ? dinersNumber : defaultDiners,
         maxMinutes: maxMinutesFor(time),
         cook: activeCook,
+        availableMeat,
         noOven,
       })
       setItems(next)
