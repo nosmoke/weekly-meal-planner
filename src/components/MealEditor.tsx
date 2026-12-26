@@ -71,7 +71,7 @@ type Props = {
   defaultCook?: string
   /** v2.21.0: הבשר שזמין השבוע (DESIGN §5.15) */
   availableMeat?: AvailableMeat
-  /** v2.23.0: היום שבו מתחיל השבוע, לספירת הפעמים בשבוע (DESIGN §5.17) */
+  /** v2.23.0: היום שבו מתחיל השבוע, לספירת הפעמים בשבוע (DESIGN §5.16) */
   weekStartDay?: WeekDay
   /** v2.20.0: סוג הארוחה הזה בלי תנור, לפי הגדרות הלוח (DESIGN §5.14) */
   defaultNoOven?: boolean
@@ -126,7 +126,7 @@ export function MealEditor({
   // v2.20.0: בלי תנור, ומאכלים שמכינים רק בחלק מהימים (DESIGN §5.14). v2.21.0: ובשר שזמין
   // השבוע (§5.15)
   const [noOven, setNoOven] = useState(entry?.noOven ?? defaultNoOven)
-  // v2.23.0: כמה פעמים כל מאכל בתפריט, בלי הארוחה הזו (DESIGN §5.17)
+  // v2.23.0: כמה פעמים כל מאכל בתפריט, בלי הארוחה הזו (DESIGN §5.16)
   const served = useMemo(() => usageFromDays(days, [{ date, mealType }]), [days, date, mealType])
   const weekMaxReached = useCallback(
     (food: FoodWithId) => reachedWeekMax(food, served.get(food.id), date, weekStartDay),

@@ -199,3 +199,22 @@ describe('requests with day and oven limits (v2.20.0)', () => {
     expect([...place(req('d', 'salad'), salad).placed.keys()][0]).toMatch(/:dinner$/)
   })
 })
+
+describe('requests for a dish with a weekly maximum (v2.23.0)', () => {
+  const foods = [food('egg', { maxPerWeek: 2 })]
+  const days = (served: string[], ...dates: string[]) =>
+    placeRequests(
+      TARGETS,
+      dates.map((date, i) => req(`r${i}`, 'egg', { date })),
+      foods,
+      { rng: seededRng(1), served: new Map([['egg', served]]) },
+    )
+
+  it('counts the menu and the other requests, and says why the rest did not fit', () => {
+    const { placed, unplaced } = days(['2026-12-13'], '2026-12-15', '2026-12-16')
+    expect(placed.size).toBe(1)
+    expect(unplaced.map((u) => [u.request.id, u.reason])).toEqual([['r1', 'weekMax']])
+    // מה שהיה בשבוע שעבר לא נספר
+    expect(days(['2026-12-12'], '2026-12-15', '2026-12-16').unplaced).toEqual([])
+  })
+})

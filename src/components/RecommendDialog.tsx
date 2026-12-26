@@ -133,7 +133,7 @@ export function RecommendDialog({
     })
 
   const roll = (history: Usage) => {
-    // v2.23.0: מה כבר בתפריט, למספר הפעמים שמותר בשבוע (DESIGN §5.17)
+    // v2.23.0: מה כבר בתפריט, למספר הפעמים שמותר בשבוע (DESIGN §5.16)
     const served = usageFromDays(days, targets)
     const weekStartDay = settings.weekStartDay
     const placement = placeRequests(active, usedRequests, foods, {

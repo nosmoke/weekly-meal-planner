@@ -91,7 +91,7 @@ export function placeRequests(
     cookFor?: (target: PlanTarget) => string | undefined
     /** v2.21.0: הבשר שזמין השבוע (DESIGN §5.15) */
     availableMeat?: AvailableMeat
-    /** v2.23.0: מה כבר בתפריט, ויום תחילת השבוע, למספר הפעמים בשבוע (DESIGN §5.17) */
+    /** v2.23.0: מה כבר בתפריט, ויום תחילת השבוע, למספר הפעמים בשבוע (DESIGN §5.16) */
     served?: Usage
     weekStartDay?: WeekDay
     noOvenFor?: (target: PlanTarget) => boolean

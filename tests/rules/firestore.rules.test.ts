@@ -767,6 +767,16 @@ describe('planner subcollections', () => {
     await assertFails(save({ mealTypes, prepMeals: 'dinner' }))
   })
 
+  it('accepts a weekly maximum only as a whole number from 1 to 20 (v2.23.0)', async () => {
+    const db = as(env, bob)
+    let n = 0
+    const save = (maxPerWeek: unknown) =>
+      setDoc(doc(db, `planners/p1/foods/w${n++}`), { ...food(bob.uid), maxPerWeek })
+    await assertSucceeds(save(1))
+    await assertSucceeds(save(20))
+    for (const bad of [0, 21, 2.5, '3', null]) await assertFails(save(bad))
+  })
+
   it('accepts noOven on a meal only as a boolean, also on a full day (v2.20.0)', async () => {
     const db = as(env, bob)
     const save = (noOven: unknown) => {

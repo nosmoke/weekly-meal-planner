@@ -103,7 +103,7 @@ export function FoodEditor({
   const carb = categories.includes('carb')
   const [prepMeals, setPrepMeals] = useState<MealType[]>(food?.prepMeals ?? [])
   const [allowedDays, setAllowedDays] = useState<string[]>((food?.allowedDays ?? []).map(String))
-  // v2.23.0: עד כמה פעמים בשבוע (DESIGN §5.17)
+  // v2.23.0: עד כמה פעמים בשבוע (DESIGN §5.16)
   const [weekMaxText, setWeekMaxText] = useState(str(food?.maxPerWeek))
   const [created, setCreated] = useState<FoodWithId[]>([])
   const foodsWithNew = [...allFoods, ...created.filter((c) => !allFoods.some((f) => f.id === c.id))]

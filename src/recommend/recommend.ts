@@ -138,7 +138,7 @@ export type RecommendInput = {
   cook?: string
   /** v2.21.0: הבשר שזמין השבוע (DESIGN §5.15). שאריות של בשר אחר עדיין נכנסות */
   availableMeat?: AvailableMeat
-  /** v2.23.0: המאכל כבר בתפריט כמספר הפעמים שמותר בשבוע. גם לא שאריות שלו (DESIGN §5.17) */
+  /** v2.23.0: המאכל כבר בתפריט כמספר הפעמים שמותר בשבוע. גם לא שאריות שלו (DESIGN §5.16) */
   weekMaxReached?: (food: FoodWithId) => boolean
   /** v2.20.0: ארוחה בלי תנור: לא מאכלים שנכנסים לתנור. שאריות כן (DESIGN §5.14) */
   noOven?: boolean
@@ -310,7 +310,7 @@ export function recommendMany(
     noOvenFor?: (target: PlanTarget) => boolean
     /** v2.13.0: מאכלים מבוקשים לכל ארוחה (placeRequests). נכנסים כמו פריטים נעולים */
     requestedFor?: (target: PlanTarget) => string[]
-    /** v2.23.0: מה כבר בתפריט, כולל שאריות, לספירת הפעמים בשבוע (DESIGN §5.17) */
+    /** v2.23.0: מה כבר בתפריט, כולל שאריות, לספירת הפעמים בשבוע (DESIGN §5.16) */
     served?: Usage
     /** v2.23.0: היום שבו מתחיל השבוע בלוח. ברירת מחדל: ראשון */
     weekStartDay?: WeekDay

@@ -662,3 +662,64 @@ describe('dishes prepared only for some of their meals (v2.20.0)', () => {
     expect(nextLunch).toEqual([['salad', '2026-12-15']])
   })
 })
+
+describe('dishes with a weekly maximum (v2.23.0)', () => {
+  const slot = [{ categories: ['protein' as const] }]
+  // ראשון 13 עד שבת 19, ועוד ראשון ושני של השבוע הבא
+  const targets = Array.from({ length: 9 }, (_, i) => ({
+    date: `2026-12-${13 + i}`,
+    mealType: 'dinner' as const,
+  }))
+  const plan = (foods: FoodWithId[], extra: Partial<Parameters<typeof recommendMany>[1]> = {}) => {
+    const result = recommendMany(targets, {
+      foods,
+      usage: new Map(),
+      rng: seededRng(1),
+      templates: { dinner: slot },
+      diners: 2,
+      ...extra,
+    })
+    return targets.map((t) => result.get(targetKey(t))![0])
+  }
+
+  it('stops at the maximum, and starts counting again in the next week', () => {
+    const chosen = plan([food('egg', 'ביצה', { maxPerWeek: 3 })]).map((i) => i?.foodId ?? '-')
+    expect(chosen).toEqual(['egg', 'egg', 'egg', '-', '-', '-', '-', 'egg', 'egg'])
+  })
+
+  it('counts what is already in the menu, also later in the week', () => {
+    const egg = [food('egg', 'ביצה', { maxPerWeek: 3 })]
+    const served = new Map([['egg', ['2026-12-18', '2026-12-19']]])
+    expect(plan(egg, { served }).map((i) => i?.foodId ?? '-')).toEqual([
+      'egg',
+      ...Array<string>(6).fill('-'),
+      'egg',
+      'egg',
+    ])
+  })
+
+  it('counts leftovers too, and does not serve them beyond the maximum', () => {
+    const egg = [food('egg', 'ביצה', { maxPerWeek: 2, yieldServings: 6, keepsDays: 3 })]
+    const week = plan(egg).slice(0, 7)
+    expect(week.map((i) => i && [i.foodId, i.leftoverFrom])).toEqual([
+      ['egg', undefined],
+      ['egg', '2026-12-13'],
+      ...Array<undefined>(5).fill(undefined),
+    ])
+  })
+
+  it('saves the place of a dish that was requested for later in the week', () => {
+    const chosen = plan([food('egg', 'ביצה', { maxPerWeek: 1 }), food('tofu', 'טופו')], {
+      requestedFor: (t) => (t.date === '2026-12-18' ? ['egg'] : []),
+    }).slice(0, 7)
+    expect(chosen.map((i) => i.foodId)).toEqual([...Array<string>(5).fill('tofu'), 'egg', 'tofu'])
+  })
+
+  it('keeps a locked item, and does not pick the dish for one meal beyond the maximum', () => {
+    const egg = food('egg', 'ביצה', { maxPerWeek: 1 })
+    const full = { foods: [egg], template: slot, weekMaxReached: () => true }
+    expect(recommendMeal(input(full))).toEqual([])
+    const item: MealItem = { foodId: 'egg', name: 'ביצה', categories: ['protein'] }
+    expect(recommendMeal(input({ ...full, locked: [item] }))).toEqual([item])
+  })
+})

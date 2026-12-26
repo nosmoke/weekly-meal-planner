@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { allowedOn, cleanDays, cleanPrepMeals, daysLabel, isNoOven, preparedFor } from './limits'
+import {
+  allowedOn,
+  cleanDays,
+  cleanMaxPerWeek,
+  cleanPrepMeals,
+  daysLabel,
+  isNoOven,
+  preparedFor,
+  reachedWeekMax,
+  timesInWeek,
+  weekMaxLabel,
+} from './limits'
 
 // 2026-12-18 הוא יום שישי
 describe('allowed days (v2.20.0)', () => {
@@ -46,5 +57,32 @@ describe('meals a dish is prepared for (v2.20.0)', () => {
     expect(cleanPrepMeals(['breakfast'], ['lunch', 'dinner'])).toBeUndefined()
     expect(cleanPrepMeals(['lunch', 'dinner'], ['lunch', 'dinner'])).toBeUndefined()
     expect(cleanPrepMeals('dinner', ['lunch', 'dinner'])).toBeUndefined()
+  })
+})
+
+describe('times a week (v2.23.0)', () => {
+  it('counts meals in the week of the date, by the day the week starts', () => {
+    // ראשון עד שבת: 13 עד 19 בדצמבר
+    const dates = ['2026-12-12', '2026-12-13', '2026-12-16', '2026-12-16', '2026-12-20']
+    expect(timesInWeek(dates, '2026-12-17', 0)).toBe(3)
+    expect(timesInWeek(dates, '2026-12-17', 6)).toBe(4)
+    expect(timesInWeek(undefined, '2026-12-17', 0)).toBe(0)
+    expect(reachedWeekMax({ maxPerWeek: 3 }, dates, '2026-12-17', 0)).toBe(true)
+    expect(reachedWeekMax({ maxPerWeek: 4 }, dates, '2026-12-17', 0)).toBe(false)
+    expect(reachedWeekMax({}, dates, '2026-12-17', 0)).toBe(false)
+  })
+
+  it('accepts only whole numbers from 1 to 20', () => {
+    expect([1, 20, 0, 21, 1.5, '3'].map(cleanMaxPerWeek)).toEqual([
+      1,
+      20,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ])
+    expect(weekMaxLabel({ maxPerWeek: 1 })).toBe('עד פעם בשבוע')
+    expect(weekMaxLabel({ maxPerWeek: 3 })).toBe('עד 3 פעמים בשבוע')
+    expect(weekMaxLabel({})).toBeUndefined()
   })
 })
