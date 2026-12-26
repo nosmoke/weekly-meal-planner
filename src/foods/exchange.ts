@@ -2,8 +2,16 @@ import { sanitizePrep } from '../prep/prep'
 /**
  * ייצוא וייבוא של מאגר מאכלים כקובץ JSON (DESIGN §4.3). פונקציות טהורות, בלי Firestore.
  */
-import { CATEGORIES, MEAL_TYPES, type Category, type Food, type MealType } from '../data/types'
+import {
+  CARB_SIZES,
+  CATEGORIES,
+  MEAL_TYPES,
+  type Category,
+  type Food,
+  type MealType,
+} from '../data/types'
 import { safeUrl, sanitizeRecipe } from './recipe'
+import { cleanDays, cleanPrepMeals } from './limits'
 import { MAX_KEEP_DAYS } from '../week/leftovers'
 
 function sanitizeExternal(raw: unknown): Food['external'] {
@@ -28,6 +36,9 @@ export type FoodFields = Pick<Food, 'name' | 'categories' | 'mealTypes'> &
       | 'keepsDays'
       | 'upgradeOnly'
       | 'meat'
+      | 'carbSize'
+      | 'allowedDays'
+      | 'prepMeals'
       | 'prep'
       | 'recipe'
       | 'external'
@@ -58,6 +69,9 @@ const FIELD_KEYS = [
   'keepsDays',
   'upgradeOnly',
   'meat',
+  'carbSize',
+  'allowedDays',
+  'prepMeals',
   'prep',
   'recipe',
   'external',
@@ -114,6 +128,13 @@ export function sanitizeFood(raw: unknown): FoodFields | undefined {
   }
   // v2.19.0: חלבון שהוא בשר. רק במאכל מסוג חלבון
   if (raw.meat === true && categories.includes('protein')) food.meat = true
+  // v2.20.0: גודל הפחמימה, והימים שמכינים בהם
+  const carbSize = CARB_SIZES.find((s) => s === raw.carbSize)
+  if (carbSize && categories.includes('carb')) food.carbSize = carbSize
+  const allowedDays = cleanDays(raw.allowedDays)
+  if (allowedDays) food.allowedDays = allowedDays
+  const prepMeals = cleanPrepMeals(raw.prepMeals, food.mealTypes)
+  if (prepMeals) food.prepMeals = prepMeals
   if (typeof raw.favorite === 'boolean') food.favorite = raw.favorite
   if (typeof raw.archived === 'boolean') food.archived = raw.archived
   if (

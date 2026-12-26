@@ -11,6 +11,7 @@ import {
   type MealItem,
   type PlannerSettings,
 } from '../data/types'
+import { isNoOven } from '../foods/limits'
 import { he } from '../i18n/he'
 import { loadUsage } from '../recommend/history'
 import {
@@ -102,6 +103,8 @@ export function RecommendDialog({
   // v1.10.0: מי מבשל: מה שנקבע בארוחה, ואם לא, ברירת המחדל (DESIGN §5.8)
   const entryOf = (t: PlanTarget) => days.find((d) => d.date === t.date)?.meals[t.mealType]
   const cookOf = (t: PlanTarget) => cookFor(t.date, t.mealType, entryOf(t), settings)
+  // v2.20.0: ארוחה בלי תנור (DESIGN §5.14)
+  const noOvenOf = (t: PlanTarget) => isNoOven(settings, t.mealType, entryOf(t))
   const nameOf = (id: string) => cooks.find((c) => c.id === id)?.name ?? '?'
   const dinersOf = (t: PlanTarget) => dinersCount(diners[targetKey(t)])
   const dinersValid = targets.every((t) => dinersOf(t) !== undefined)
@@ -127,6 +130,7 @@ export function RecommendDialog({
   const roll = (history: Usage) => {
     const placement = placeRequests(active, usedRequests, foods, {
       cookFor: cookOf,
+      noOvenFor: noOvenOf,
       rng: Math.random,
     })
     setDraft({
@@ -147,6 +151,7 @@ export function RecommendDialog({
             settings,
           ),
         cookFor: cookOf,
+        noOvenFor: noOvenOf,
         requestedFor: (t) => requestedFoodIds(placement, t),
       }),
     })
@@ -191,6 +196,7 @@ export function RecommendDialog({
             diners: dinersOf(t)!,
             source: 'recommended' as const,
             ...(entryOf(t)?.cook ? { cook: entryOf(t)!.cook } : {}),
+            ...(entryOf(t)?.noOven !== undefined ? { noOven: entryOf(t)!.noOven } : {}),
           },
         })),
         // ארוחות שסומנו כלא רלוונטיות נשמרות ככאלה
@@ -442,6 +448,7 @@ export function RecommendDialog({
                                     </span>
                                   )
                                 })}
+                                {noOvenOf(t) && <span className="tag">{he.limits.noOven}</span>}
                                 {n !== dinersFor(settings, t.mealType) && (
                                   <span className="tag">{he.week.dinersBadge(n)}</span>
                                 )}

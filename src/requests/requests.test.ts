@@ -170,3 +170,32 @@ describe('recommendMany with requests', () => {
     expect(items.map((i) => i.categories[0]).sort()).toEqual(['carb', 'protein', 'vegetable'])
   })
 })
+
+describe('requests with day and oven limits (v2.20.0)', () => {
+  const oven = { prep: { oven: { tempC: 180, minutes: 40 } } }
+  const place = (request: FoodRequestWithId, foods: FoodWithId[], seed = 1) =>
+    placeRequests(TARGETS, [request], foods, {
+      rng: seededRng(seed),
+      noOvenFor: (t) => t.mealType === 'dinner',
+    })
+
+  it('places a dish only on its days, and an oven dish only where there is an oven', () => {
+    const foods = [food('roast', { ...oven, allowedDays: [5, 6] })]
+    for (let seed = 1; seed <= 20; seed++) {
+      const [key] = [...place(req('a', 'roast'), foods, seed).placed.keys()]
+      expect(['2026-12-18:lunch', '2026-12-19:lunch']).toContain(key)
+    }
+  })
+
+  it('says why a request did not fit', () => {
+    const foods = [food('roast', { ...oven, allowedDays: [5, 6] })]
+    const reason = (r: FoodRequestWithId) => place(r, foods).unplaced.map((u) => u.reason)
+    expect(reason(req('a', 'roast', { date: '2026-12-15' }))).toEqual(['day'])
+    expect(reason(req('b', 'roast', { mealType: 'dinner' }))).toEqual(['oven'])
+    const salad = [food('salad', { prepMeals: ['dinner'] })]
+    expect(place(req('c', 'salad', { mealType: 'lunch' }), salad).unplaced[0].reason).toBe(
+      'prepMeal',
+    )
+    expect([...place(req('d', 'salad'), salad).placed.keys()][0]).toMatch(/:dinner$/)
+  })
+})

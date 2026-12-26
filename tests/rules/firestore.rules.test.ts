@@ -468,6 +468,18 @@ describe('planners: update and delete', () => {
     )
   })
 
+  it('validates the no-oven meals (v2.20.0)', async () => {
+    const save = (extra: object) =>
+      updateDoc(doc(as(env, bob), 'planners', 'p1'), {
+        settings: { ...settings, ...extra },
+        updatedAt: serverTimestamp(),
+      })
+    await assertSucceeds(save({ noOvenMeals: ['breakfast', 'dinner'] }))
+    await assertFails(save({ noOvenMeals: ['brunch'] }))
+    await assertFails(save({ noOvenMeals: 'dinner' }))
+    await assertFails(save({ noOvenMeals: true }))
+  })
+
   // באג v2.8.1: טבלה מלאה של מבשלים עברה את מגבלת 1,000 הביטויים, והשמירה נדחתה
   it('saves a full week of cooks with every other setting (v2.8.2)', async () => {
     const save = (extra: object) =>
@@ -496,7 +508,15 @@ describe('planners: update and delete', () => {
         mealDiners: { breakfast: 2, morningSnack: 1, lunch: 2, afternoonSnack: 1, dinner: 3 },
         quickDays: [1, 3],
         quickMaxMinutes: 30,
-        mealTemplates: { lunch: [{ categories: ['protein'] }] },
+        // v2.20.0: גם תבנית לכל ארוחה
+        mealTemplates: {
+          breakfast: [{ categories: ['protein'] }],
+          morningSnack: [{ categories: ['fruit'] }],
+          lunch: [{ categories: ['protein'], protein: 'meat' }],
+          afternoonSnack: [{ categories: ['fruit'] }],
+          dinner: [{ categories: ['carb'], carb: 'small' }],
+        },
+        noOvenMeals: ['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'],
         kosherSeparation: false,
       }),
     )
@@ -718,6 +738,63 @@ describe('planner subcollections', () => {
     await assertFails(
       setDoc(doc(as(env, carol), 'planners/p1/foods/m-viewer'), { ...food(carol.uid), meat: true }),
     )
+  })
+
+  it('validates the carb size and the allowed days (v2.20.0)', async () => {
+    const db = as(env, bob)
+    let n = 0
+    const save = (extra: object) =>
+      setDoc(doc(db, `planners/p1/foods/c${n++}`), {
+        ...food(bob.uid),
+        categories: ['carb'],
+        ...extra,
+      })
+    await assertSucceeds(save({ carbSize: 'small' }))
+    await assertSucceeds(save({ carbSize: 'large', allowedDays: [5, 6] }))
+    await assertFails(save({ carbSize: 'medium' }))
+    await assertFails(save({ categories: ['protein'], carbSize: 'small' }))
+    await assertFails(save({ allowedDays: [] }))
+    await assertFails(save({ allowedDays: [7] }))
+    await assertFails(save({ allowedDays: [5, 5] }))
+    await assertFails(save({ allowedDays: [0, 1, 2, 3, 4, 5, 6] }))
+    await assertFails(save({ allowedDays: 'friday' }))
+    // לאילו ארוחות מכינים: רק חלק מהארוחות של המאכל
+    const mealTypes = ['lunch', 'dinner']
+    await assertSucceeds(save({ mealTypes, prepMeals: ['dinner'] }))
+    await assertFails(save({ mealTypes, prepMeals: ['breakfast'] }))
+    await assertFails(save({ mealTypes, prepMeals: mealTypes }))
+    await assertFails(save({ mealTypes, prepMeals: [] }))
+    await assertFails(save({ mealTypes, prepMeals: 'dinner' }))
+  })
+
+  it('accepts noOven on a meal only as a boolean, also on a full day (v2.20.0)', async () => {
+    const db = as(env, bob)
+    const save = (noOven: unknown) => {
+      const meal = {
+        items: [],
+        diners: 2,
+        source: 'manual',
+        note: 'הערה',
+        serveTime: '19:00',
+        cook: 'any',
+        noOven,
+      }
+      return setDoc(doc(db, 'planners/p1/days/2026-12-10'), {
+        date: '2026-12-10',
+        meals: {
+          breakfast: meal,
+          morningSnack: meal,
+          lunch: meal,
+          afternoonSnack: meal,
+          dinner: meal,
+        },
+        updatedAt: serverTimestamp(),
+        updatedBy: bob.uid,
+      })
+    }
+    await assertSucceeds(save(true))
+    await assertSucceeds(save(false))
+    await assertFails(save('yes'))
   })
 
   it('validates where the recipe is, and the Paprika id', async () => {

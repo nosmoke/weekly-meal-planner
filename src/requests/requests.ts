@@ -2,6 +2,7 @@ import type { FoodWithId } from '../data/foods'
 import type { Day, FoodRequestWithId } from '../data/types'
 import { MEAL_TYPES } from '../data/types'
 import { canCook } from '../cooks/cooks'
+import { allowedOn, preparedFor, usesOven } from '../foods/limits'
 import { targetKey, type PlanTarget, type Rng } from '../recommend/recommend'
 import { addDays, type ISODate } from '../week/dates'
 
@@ -61,7 +62,7 @@ export function fulfilledAt(
 }
 
 /** למה בקשה לא נכנסה להמלצה */
-export type UnplacedReason = 'missing' | 'noMeal' | 'cook'
+export type UnplacedReason = 'missing' | 'noMeal' | 'prepMeal' | 'day' | 'oven' | 'cook'
 
 export type RequestPlacement = {
   /** targetKey -> הבקשות שנכנסו לארוחה הזו */
@@ -77,14 +78,18 @@ function specificity(r: FoodRequestWithId): number {
 /**
  * משבץ את הבקשות בארוחות שממליצים עליהן, לפני ההגרלה הרגילה. כל בקשה נכנסת לארוחה
  * שמתאימה ליום ולארוחה שביקשו (אם ביקשו), שהמאכל מתאים לה (אם לא ביקשו ארוחה),
- * ושהמבשל יודע להכין. מבין המתאימות: זו שיש בה הכי מעט בקשות, ואז היום שיש בו
+ * שמכינים אותו לארוחה הזו ובאותו יום, שלא חסר בה תנור (v2.20.0), ושהמבשל יודע להכין. מבין המתאימות: זו שיש בה הכי מעט בקשות, ואז היום שיש בו
  * הכי מעט, ובהגרלה. שתי בקשות לאותו מאכל נכנסות פעם אחת, אם המקום מתאים לשתיהן.
  */
 export function placeRequests(
   targets: PlanTarget[],
   requests: FoodRequestWithId[],
   foods: FoodWithId[],
-  options: { cookFor?: (target: PlanTarget) => string | undefined; rng: Rng },
+  options: {
+    cookFor?: (target: PlanTarget) => string | undefined
+    noOvenFor?: (target: PlanTarget) => boolean
+    rng: Rng
+  },
 ): RequestPlacement {
   const byId = new Map(foods.map((f) => [f.id, f]))
   const placed = new Map<string, FoodRequestWithId[]>()
@@ -116,7 +121,22 @@ export function placeRequests(
       unplaced.push({ request, reason: 'noMeal' })
       continue
     }
-    const cookable = fits.filter(
+    const prepared = fits.filter((t) => preparedFor(food, t.mealType))
+    if (prepared.length === 0) {
+      unplaced.push({ request, reason: 'prepMeal' })
+      continue
+    }
+    const onDay = prepared.filter((t) => allowedOn(food, t.date))
+    if (onDay.length === 0) {
+      unplaced.push({ request, reason: 'day' })
+      continue
+    }
+    const withOven = onDay.filter((t) => !(usesOven(food) && options.noOvenFor?.(t)))
+    if (withOven.length === 0) {
+      unplaced.push({ request, reason: 'oven' })
+      continue
+    }
+    const cookable = withOven.filter(
       (t) =>
         canCook(food, options.cookFor?.(t)) &&
         // מאכל לא חוזר באותה ארוחה

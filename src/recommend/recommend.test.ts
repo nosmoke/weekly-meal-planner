@@ -545,3 +545,120 @@ describe('meat and non-meat protein (v2.19.0)', () => {
     expect(lunch[0]).toMatchObject({ foodId: 'chicken', leftoverFrom: '2026-12-07' })
   })
 })
+
+describe('small and large carbs (v2.20.0)', () => {
+  const foods: FoodWithId[] = [
+    food('rice', 'אורז', { categories: ['carb'], carbSize: 'large' }),
+    food('bread', 'לחם', { categories: ['carb'], carbSize: 'small' }),
+    food('pasta', 'פסטה', { categories: ['carb'] }),
+  ]
+  const pick = (carb: 'small' | 'large' | undefined, seed: number, list = foods) =>
+    ids(
+      recommendMeal(
+        input({
+          foods: list,
+          rng: seededRng(seed),
+          template: [{ categories: ['carb'], ...(carb ? { carb } : {}) }],
+        }),
+      ),
+    )
+
+  it('picks only the size the slot asks for, and any carb when it does not say', () => {
+    const any = new Set<string | undefined>()
+    for (let seed = 1; seed <= 40; seed++) {
+      expect(pick('large', seed)).toEqual(['rice'])
+      expect(pick('small', seed)).toEqual(['bread'])
+      any.add(pick(undefined, seed)[0])
+    }
+    expect(any).toEqual(new Set(['rice', 'bread', 'pasta']))
+  })
+
+  it('leaves the slot empty when no carb is marked with that size', () => {
+    expect(pick('small', 1, [foods[0], foods[2]])).toEqual([])
+  })
+
+  it('does not fill a small carb slot through a dish picked for its protein', () => {
+    const items = recommendMeal(
+      input({
+        foods: [
+          food('pie', 'פשטידה', { categories: ['protein', 'carb'], carbSize: 'large' }),
+          foods[1],
+        ],
+        template: [{ categories: ['protein'] }, { categories: ['carb'], carb: 'small' }],
+      }),
+    )
+    expect(ids(items)).toEqual(['bread'])
+  })
+})
+
+describe('no-oven meals and allowed days (v2.20.0)', () => {
+  const oven = { prep: { oven: { tempC: 180, minutes: 40 } } }
+  const protein = [{ categories: ['protein' as const] }]
+
+  it('never picks an oven dish for a no-oven meal, even when nothing else fits', () => {
+    const roast = food('roast', 'צלי', { ...oven, favorite: true })
+    for (let seed = 1; seed <= 20; seed++) {
+      const items = recommendMeal(
+        input({
+          foods: [roast, food('tofu', 'טופו')],
+          template: protein,
+          noOven: true,
+          rng: seededRng(seed),
+        }),
+      )
+      expect(ids(items)).toEqual(['tofu'])
+    }
+    expect(recommendMeal(input({ foods: [roast], template: protein, noOven: true }))).toEqual([])
+    expect(ids(recommendMeal(input({ foods: [roast], template: protein })))).toEqual(['roast'])
+  })
+
+  it('picks a dish only on its days, and serves its leftovers in a no-oven meal after them', () => {
+    // חמישי, שישי ושבת. הצלי רק בשישי, בתנור, ומספיק ליומיים
+    const roast = food('roast', 'צלי', { ...oven, allowedDays: [5], yieldServings: 4 })
+    const targets = ['2026-12-17', '2026-12-18', '2026-12-19'].map((date) => ({
+      date,
+      mealType: 'dinner' as const,
+    }))
+    const plan = recommendMany(targets, {
+      foods: [roast],
+      usage: new Map(),
+      rng: seededRng(1),
+      templates: { dinner: protein },
+      diners: 2,
+      noOvenFor: (t) => t.date !== '2026-12-18',
+    })
+    const [thursday, friday, saturday] = targets.map((t) => plan.get(targetKey(t))!)
+    expect(thursday).toEqual([])
+    expect(friday.map((i) => [i.foodId, i.leftoverFrom])).toEqual([['roast', undefined]])
+    expect(saturday.map((i) => [i.foodId, i.leftoverFrom])).toEqual([['roast', '2026-12-18']])
+  })
+})
+
+describe('dishes prepared only for some of their meals (v2.20.0)', () => {
+  it('prepares the salad for dinner only, and serves its leftovers at lunch', () => {
+    const salad = food('salad', 'סלט ירקות', {
+      categories: ['vegetable'],
+      prepMeals: ['dinner'],
+      yieldServings: 4,
+    })
+    const slot = [{ categories: ['vegetable' as const] }]
+    const targets = [
+      { date: '2026-12-15', mealType: 'lunch' as const },
+      { date: '2026-12-15', mealType: 'dinner' as const },
+      { date: '2026-12-16', mealType: 'lunch' as const },
+    ]
+    const plan = recommendMany(targets, {
+      foods: [salad],
+      usage: new Map(),
+      rng: seededRng(1),
+      templates: { lunch: slot, dinner: slot },
+      diners: 2,
+    })
+    const [lunch, dinner, nextLunch] = targets.map((t) =>
+      plan.get(targetKey(t))!.map((i) => [i.foodId, i.leftoverFrom]),
+    )
+    expect(lunch).toEqual([])
+    expect(dinner).toEqual([['salad', undefined]])
+    expect(nextLunch).toEqual([['salad', '2026-12-15']])
+  })
+})

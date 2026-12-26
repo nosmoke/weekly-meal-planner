@@ -139,6 +139,8 @@ export type SearchInput = {
   usage?: Map<string, ISODate[]>
   date: ISODate
   limit?: number
+  /** v2.20.0: מאכל שלא מתאים לארוחה הזו (יום, תנור) מוצע רק כשמחפשים אותו (DESIGN §5.14) */
+  suits?: (food: FoodWithId) => boolean
 }
 
 export type Suggestion = {
@@ -163,7 +165,7 @@ export function searchFoods(input: SearchInput): Suggestion[] {
     if (input.category && !food.categories.includes(input.category)) return []
     const match = matchScore(food.name, input.search)
     if (match === 0) return []
-    const fits = food.mealTypes.includes(mealType)
+    const fits = food.mealTypes.includes(mealType) && (input.suits?.(food) ?? true)
     // בלי טקסט מציעים רק מה שמתאים לארוחה
     if (!typed && !fits) return []
     const neededIndex = food.categories.reduce(

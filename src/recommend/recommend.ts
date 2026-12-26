@@ -12,6 +12,7 @@ import {
 import { addDays, daysBetween, type ISODate } from '../week/dates'
 import { defaultServings, keepDays, leftoverItem, type Leftover } from '../week/leftovers'
 import { goesWith, isSauce } from '../sauces/sauces'
+import { allowedOn, preparedFor, usesOven } from '../foods/limits'
 import { isQuick } from '../prep/prep'
 import { freshUpgradeIds } from '../upgrades/upgrades'
 import { canCook } from '../cooks/cooks'
@@ -133,7 +134,12 @@ export type RecommendInput = {
   maxMinutes?: number
   /** v1.10.0: מי מבשל. רק מאכלים שהוא יודע להכין (DESIGN §5.8) */
   cook?: string
+  /** v2.20.0: ארוחה בלי תנור: לא מאכלים שנכנסים לתנור. שאריות כן (DESIGN §5.14) */
+  noOven?: boolean
 }
+
+/** מה שקובע אם מאכל מתאים להעדפה של משבצת (fitsSlot) */
+type FoodKind = Pick<FoodWithId, 'meat' | 'carbSize'>
 
 /** v2.8.0: כמה פעמים מאכל שהולך עם שאריות של רוטב מועדף על מאכל אחר באותה משבצת */
 export const SAUCE_BOOST = 4
@@ -173,12 +179,13 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
   }
 
   // v2.19.0: מאכל שבוחרים למשבצת לא ממלא בסוגים האחרים שלו משבצת חלבון שלא מתאימה
-  // לו, למשל פשטידת בשר במשבצת הפחמימה של ארוחה שהחלבון בה לא בשר (DESIGN §5.2)
+  // לו, למשל פשטידת בשר במשבצת הפחמימה של ארוחה שהחלבון בה לא בשר (DESIGN §5.2).
+  // v2.20.0: וכך גם משבצת פחמימה שרוצה גודל אחר
   const clashes = (
     index: number,
     slot: MealSlot,
     categories: readonly Category[],
-    meat: boolean | undefined,
+    kind: FoodKind | undefined,
   ) => {
     const covered = new Set(coveredBy).add(index)
     for (const category of categories) {
@@ -186,7 +193,7 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
       const other = template.findIndex((s, i) => !covered.has(i) && s.categories.includes(category))
       if (other < 0) continue
       covered.add(other)
-      if (category === 'protein' && !fitsSlot(template[other], ['protein'], meat)) return true
+      if (!fitsSlot(template[other], [category], kind)) return true
     }
     return false
   }
@@ -194,8 +201,8 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
     index: number,
     slot: MealSlot,
     categories: readonly Category[],
-    meat: boolean | undefined,
-  ) => fitsSlot(slot, categories, meat) && !clashes(index, slot, categories, meat)
+    kind: FoodKind | undefined,
+  ) => fitsSlot(slot, categories, kind) && !clashes(index, slot, categories, kind)
 
   const picked: MealItem[] = []
   template.forEach((slot, index) => {
@@ -203,7 +210,7 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
     // שדרוגים של מנות שכבר בארוחה, לפי מה שנבחר עד עכשיו
     const upgradeIds = freshUpgradeIds([...locked, ...picked], foods)
     const leftover = leftovers.find(
-      (l) => !chosenIds.has(l.foodId) && fits(index, slot, l.categories, byId.get(l.foodId)?.meat),
+      (l) => !chosenIds.has(l.foodId) && fits(index, slot, l.categories, byId.get(l.foodId)),
     )
     if (leftover) {
       chosenIds.add(leftover.foodId)
@@ -217,7 +224,10 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
         !chosenIds.has(f.id) &&
         (f.mealTypes.includes(mealType) || upgradeIds.has(f.id)) &&
         canCook(f, input.cook) &&
-        fits(index, slot, f.categories, f.meat),
+        allowedOn(f, date) &&
+        preparedFor(f, mealType) &&
+        !(input.noOven && usesOven(f)) &&
+        fits(index, slot, f.categories, f),
     )
     // ביום עם מעט זמן רק מאכלים זריזים, אלא אם אין כאלה למשבצת
     const max = input.maxMinutes
@@ -280,6 +290,8 @@ export function recommendMany(
     maxMinutesFor?: (target: PlanTarget) => number | undefined
     /** v1.10.0: מי מבשל בכל ארוחה */
     cookFor?: (target: PlanTarget) => string | undefined
+    /** v2.20.0: האם הארוחה בלי תנור */
+    noOvenFor?: (target: PlanTarget) => boolean
     /** v2.13.0: מאכלים מבוקשים לכל ארוחה (placeRequests). נכנסים כמו פריטים נעולים */
     requestedFor?: (target: PlanTarget) => string[]
   },
@@ -334,6 +346,7 @@ export function recommendMany(
       diners: base.dinersFor?.({ date, mealType }) ?? base.diners,
       maxMinutes: base.maxMinutesFor?.({ date, mealType }),
       cook: base.cookFor?.({ date, mealType }),
+      noOven: base.noOvenFor?.({ date, mealType }),
     })
     for (const item of items) {
       if (item.foodId && item.leftoverFrom) {

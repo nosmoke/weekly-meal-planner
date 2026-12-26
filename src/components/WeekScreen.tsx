@@ -12,6 +12,7 @@ import {
   type Role,
   canEditRole,
 } from '../data/types'
+import { isNoOven } from '../foods/limits'
 import { he } from '../i18n/he'
 import { addDays, dayOfWeek, startOfWeek, today, weekDates, type ISODate } from '../week/dates'
 import { isDayLocked, isPastWeek } from '../week/lock'
@@ -865,6 +866,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
           defaultCook={canonicalOrUndefined(
             defaultCook(planner.settings, dayOfWeek(editing.date), editing.mealType),
           )}
+          defaultNoOven={isNoOven(planner.settings, editing.mealType)}
           readOnly={isLocked(editing.date)}
           onClose={() => setEditing(undefined)}
         />
