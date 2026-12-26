@@ -104,6 +104,12 @@ export function coverSlots(
  */
 export type MealTemplates = Partial<Record<MealType, MealSlot[]>>
 
+/** v2.22.0: כמה זמן יש להכין ארוחה: מעט, רגיל או הרבה (DESIGN §5.5) */
+export const TIME_LEVELS = ['little', 'normal', 'lots'] as const
+export type TimeLevel = (typeof TIME_LEVELS)[number]
+/** "יום-ארוחה", למשל '0-dinner' = ראשון בערב. מפה שטוחה, בשביל מגבלת הביטויים בכללים */
+export type MealTimes = Partial<Record<`${WeekDay}-${MealType}`, TimeLevel>>
+
 export type PlannerSettings = {
   weekStartDay: WeekDay
   /** עד v2.9: ארוחות ביניים כן או לא. מ-v2.10 נשמר לפי `shownMeals`, בשביל גרסאות ישנות */
@@ -119,17 +125,26 @@ export type PlannerSettings = {
   mealTemplates?: MealTemplates
   /** v2.20.0: ארוחות שההמלצה לא בוחרת להן מאכל שנכנס לתנור (DESIGN §5.14) */
   noOvenMeals?: MealType[]
-  /** v1.7.0: ימים קבועים בשבוע עם מעט זמן (0 = ראשון) */
+  /** v2.22.0: כמה זמן יש לכל ארוחה בכל יום בשבוע: '0-dinner' = ראשון בערב. חסר: רגיל (DESIGN §5.5) */
+  mealTimes?: MealTimes
+  /** v1.7.0: ימים שלמים עם מעט זמן. מ-v2.22.0 נקרא רק כשאין `mealTimes`, ונמחק בשמירת ההגדרות */
   quickDays?: WeekDay[]
-  /** v1.7.0: עד כמה דקות מאכל נחשב זריז. ברירת מחדל: 30 */
+  /** v1.7.0: עד כמה דקות מכינים מאכל בארוחה עם מעט זמן. ברירת מחדל: 30 */
   quickMaxMinutes?: number
+  /** v2.22.0: עד כמה דקות מכינים מאכל בארוחה עם זמן רגיל. ברירת מחדל: 60 */
+  normalMaxMinutes?: number
   /** v1.10.0: לא בשימוש מ-v1.10.1. נשאר בכללים רק בשביל לוחות שכבר שמרו אותו */
   dayCooks?: Partial<Record<`${WeekDay}`, string>>
   /** v1.10.1: מי מבשל בדרך כלל בכל ארוחה, לפי יום בשבוע ('0' = ראשון) -> סוג ארוחה -> uid (DESIGN §5.8) */
   mealCooks?: Partial<Record<`${WeekDay}`, Partial<Record<MealType, string>>>>
   /** v2.5.0: מבשלים בלי חשבון, לפי מזהה (DESIGN §5.8) */
   guestCooks?: Record<string, GuestCook>
+  /** v2.23.0: מגבלות משותפות לכמה מאכלים, לפי מזהה (DESIGN §5.16) */
+  weekLimits?: Record<string, WeekLimit>
 }
+
+/** v2.23.0: כל המאכלים האלה יחד עד `max` פעמים בשבוע, למשל "ביצה": חביתה ושקשוקה */
+export type WeekLimit = { name: string; max: number; foods: string[] }
 
 /** v2.5.0: מבשל בלי חשבון. `uid`: החשבון שחובר אליו, אם חובר */
 export type GuestCook = { name: string; uid?: string }
@@ -290,13 +305,15 @@ export type MealEntry = {
   cook?: string
   /** v2.20.0: הארוחה הזו בלי תנור, או כן עם תנור. חסר: לפי settings.noOvenMeals (DESIGN §5.14) */
   noOven?: boolean
+  /** v2.22.0: כמה זמן יש להכין את הארוחה הזו. חסר: לפי היום והגדרות הלוח (DESIGN §5.5) */
+  time?: TimeLevel
 }
 
 /** planners/{plannerId}/days/{YYYY-MM-DD} */
 export type Day = {
   date: string
   meals: Partial<Record<MealType, MealEntry>>
-  /** v1.7.0: יום עם מעט זמן */
+  /** v1.7.0: מעט זמן בכל הארוחות של היום. ארוחה יכולה לקבוע אחרת (`MealEntry.time`) */
   quick?: true
   /**
    * v2.7.0: יום נעול. אי אפשר לשנות את הארוחות עד שפותחים.
@@ -346,6 +363,9 @@ export const DEFAULT_SETTINGS: PlannerSettings = {
 export const LIMITS = {
   guestCookNameMax: 40,
   guestCooksMax: 30,
+  weekLimitNameMax: 40,
+  weekLimitsMax: 20,
+  weekLimitFoodsMax: 50,
   plannerNameMax: 60,
   dinersMin: 1,
   dinersMax: 30,

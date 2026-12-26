@@ -3,6 +3,7 @@ import type { FoodWithId } from '../data/foods'
 import type { Day } from '../data/types'
 import {
   defaultFocusDate,
+  keepTimes,
   mealCount,
   planWeekCopy,
   suggestFoods,
@@ -124,5 +125,22 @@ describe('defaultFocusDate', () => {
     const dates = ['2026-12-06', '2026-12-07', '2026-12-08']
     expect(defaultFocusDate(dates, '2026-12-07')).toBe('2026-12-07')
     expect(defaultFocusDate(dates, '2026-12-20')).toBe('2026-12-06')
+  })
+})
+
+describe('keepTimes (v2.22.0)', () => {
+  it('copies the meals without their time, and keeps the time of the target', () => {
+    const meal = { items: [], diners: 4, source: 'manual' as const, cook: 'any' }
+    expect(
+      keepTimes(
+        { lunch: { ...meal, time: 'little' }, dinner: { ...meal, time: 'little' } },
+        { breakfast: { ...meal, time: 'lots' }, dinner: { ...meal, diners: 1, time: 'normal' } },
+      ),
+    ).toEqual({
+      breakfast: { items: [], diners: 4, source: 'manual', time: 'lots' },
+      lunch: meal,
+      dinner: { ...meal, time: 'normal' },
+    })
+    expect(keepTimes({ lunch: meal })).toEqual({ lunch: meal })
   })
 })

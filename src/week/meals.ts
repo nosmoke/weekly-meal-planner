@@ -1,5 +1,5 @@
 import type { FoodWithId } from '../data/foods'
-import type { Day, MealItem, MealType } from '../data/types'
+import { MEAL_TYPES, type Day, type MealItem, type MealType } from '../data/types'
 import { normalizeName } from '../foods/exchange'
 import { addDays, daysBetween, type ISODate } from './dates'
 
@@ -27,6 +27,26 @@ export function suggestFoods(
     )
     .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'he'))
     .slice(0, limit)
+}
+
+/**
+ * v2.22.0: הארוחות שמעתיקים, בלי הזמן שנקבע להן במקור ועם מה שנקבע ביעד: כמה זמן יש
+ * שייך ליום ולא לתפריט (DESIGN §5.5).
+ */
+export function keepTimes(source: Day['meals'], target: Day['meals'] = {}): Day['meals'] {
+  const out: Day['meals'] = {}
+  for (const mealType of MEAL_TYPES) {
+    const from = source[mealType]
+    const at = target[mealType]
+    const time = at?.time ? { time: at.time } : {}
+    if (from) {
+      const { time: _old, ...entry } = from
+      out[mealType] = { ...entry, ...time }
+    } else if (at?.time) {
+      out[mealType] = { items: [], diners: at.diners, source: 'manual', ...time }
+    }
+  }
+  return out
 }
 
 /** העתקת שבוע: כל אחד משבעת ימי היעד מקבל את הארוחות של היום המקביל במקור (או ריק). */

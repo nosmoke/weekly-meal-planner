@@ -11,7 +11,8 @@ import {
   type MealType,
 } from '../data/types'
 import { safeUrl, sanitizeRecipe } from './recipe'
-import { cleanDays, cleanMaxPerWeek, cleanPrepMeals } from './limits'
+import { cleanDays, cleanPrepMeals } from './limits'
+import { cleanMaxPerWeek } from './weekLimits'
 import { MAX_KEEP_DAYS } from '../week/leftovers'
 
 function sanitizeExternal(raw: unknown): Food['external'] {

@@ -5,30 +5,33 @@ import {
   dinersFor,
   LIMITS,
   MEAL_TYPES,
+  TIME_LEVELS,
   type Day,
   type FoodRequestWithId,
   type MealEntry,
   type MealItem,
   type PlannerSettings,
+  type TimeLevel,
 } from '../data/types'
 import { isNoOven } from '../foods/limits'
+import { servedIn, weekLimitsOf } from '../foods/weekLimits'
 import { he } from '../i18n/he'
 import { loadUsage } from '../recommend/history'
 import {
   recommendMany,
   targetKey,
   templateFor,
-  usageFromDays,
   type PlanTarget,
   type Usage,
 } from '../recommend/recommend'
 import type { ISODate } from '../week/dates'
 import { formatDayTitle, formatShort, weekdayName } from '../week/format'
 import { Modal } from './Modal'
+import { TimeBadge } from './TimeBadge'
 import { writeOrQueue } from '../net/offline'
 import { pushUndo, snapshotOf } from '../shortcuts/undo'
 import { leftoversFor } from '../week/leftovers'
-import { quickLimit } from '../prep/prep'
+import { inheritedTime, maxMinutesOf, mealTime } from '../prep/prep'
 import { cookFor, type CookOption } from '../cooks/cooks'
 import { neededCategories } from '../search/foodSearch'
 import {
@@ -110,6 +113,17 @@ export function RecommendDialog({
   const cookOf = (t: PlanTarget) => cookFor(t.date, t.mealType, entryOf(t), settings)
   // v2.20.0: ארוחה בלי תנור (DESIGN §5.14)
   const noOvenOf = (t: PlanTarget) => isNoOven(settings, t.mealType, entryOf(t))
+  // v2.22.0: כמה זמן יש לכל ארוחה. מתחיל ממה שכבר נקבע, וניתן לשינוי בטבלה (DESIGN §5.5)
+  const dayOf = (t: PlanTarget) => days.find((d) => d.date === t.date)
+  const [times, setTimes] = useState<Record<string, TimeLevel>>(() =>
+    Object.fromEntries(
+      targets.map((t) => [targetKey(t), mealTime(t.date, t.mealType, dayOf(t), settings)]),
+    ),
+  )
+  const timeOf = (t: PlanTarget): TimeLevel => times[targetKey(t)] ?? 'normal'
+  /** נשמר בארוחה רק כשהוא שונה מברירת המחדל שלה */
+  const timeEntry = (t: PlanTarget) =>
+    timeOf(t) === inheritedTime(t.date, t.mealType, dayOf(t), settings) ? {} : { time: timeOf(t) }
   const nameOf = (id: string) => cooks.find((c) => c.id === id)?.name ?? '?'
   const dinersOf = (t: PlanTarget) => dinersCount(diners[targetKey(t)])
   const dinersValid = targets.every((t) => dinersOf(t) !== undefined)
@@ -134,15 +148,17 @@ export function RecommendDialog({
 
   const roll = (history: Usage) => {
     // v2.23.0: מה כבר בתפריט, למספר הפעמים שמותר בשבוע (DESIGN §5.16)
-    const served = usageFromDays(days, targets)
-    const weekStartDay = settings.weekStartDay
+    const week = {
+      served: servedIn(days),
+      weekStartDay: settings.weekStartDay,
+      limits: weekLimitsOf(settings),
+    }
     const placement = placeRequests(active, usedRequests, foods, {
       cookFor: cookOf,
       noOvenFor: noOvenOf,
       rng: Math.random,
       availableMeat,
-      served,
-      weekStartDay,
+      week,
     })
     setDraft({
       key: targetsKey,
@@ -155,16 +171,10 @@ export function RecommendDialog({
         diners: settings.defaultDiners,
         dinersFor: (t) => dinersOf(t) ?? dinersFor(settings, t.mealType),
         leftoversFor: (t) => leftoversFor(t, days, foods),
-        maxMinutesFor: (t) =>
-          quickLimit(
-            t.date,
-            days.find((d) => d.date === t.date),
-            settings,
-          ),
+        maxMinutesFor: (t) => maxMinutesOf(timeOf(t), settings),
         cookFor: cookOf,
         availableMeat,
-        served,
-        weekStartDay,
+        week,
         noOvenFor: noOvenOf,
         requestedFor: (t) => requestedFoodIds(placement, t),
       }),
@@ -211,8 +221,22 @@ export function RecommendDialog({
             source: 'recommended' as const,
             ...(entryOf(t)?.cook ? { cook: entryOf(t)!.cook } : {}),
             ...(entryOf(t)?.noOven !== undefined ? { noOven: entryOf(t)!.noOven } : {}),
+            ...timeEntry(t),
           },
         })),
+        // v2.22.0: ארוחה שהזמן שלה השתנה ולא נמצא לה מאכל: שומרים רק את הזמן
+        ...active
+          .filter(
+            (t) =>
+              !filled.includes(t) && timeOf(t) !== mealTime(t.date, t.mealType, dayOf(t), settings),
+          )
+          .map((t) => {
+            const { time: _old, ...entry } = entryOf(t) ?? {
+              items: [],
+              source: 'manual' as const,
+            }
+            return { ...t, entry: { ...entry, diners: dinersOf(t)!, ...timeEntry(t) } }
+          }),
         // ארוחות שסומנו כלא רלוונטיות נשמרות ככאלה
         ...skipped.map((t) => ({
           ...t,
@@ -362,6 +386,23 @@ export function RecommendDialog({
                               ✕
                             </button>
                           </div>
+                          <select
+                            className="time-select"
+                            data-time={timeOf(t)}
+                            aria-label={he.time.cell(he.mealTypes[m], formatDayTitle(date))}
+                            value={timeOf(t)}
+                            disabled={n === 0}
+                            onChange={(e) => {
+                              const time = e.target.value as TimeLevel
+                              setTimes((all) => ({ ...all, [targetKey(t)]: time }))
+                            }}
+                          >
+                            {TIME_LEVELS.map((level) => (
+                              <option key={level} value={level}>
+                                {he.time.levels[level]}
+                              </option>
+                            ))}
+                          </select>
                         </td>
                       )
                     })}
@@ -471,6 +512,7 @@ export function RecommendDialog({
                                     </span>
                                   )
                                 })}
+                                <TimeBadge level={timeOf(t)} className="tag" />
                                 {noOvenOf(t) && <span className="tag">{he.limits.noOven}</span>}
                                 {n !== dinersFor(settings, t.mealType) && (
                                   <span className="tag">{he.week.dinersBadge(n)}</span>

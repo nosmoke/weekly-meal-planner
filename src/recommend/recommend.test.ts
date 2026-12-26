@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FoodWithId } from '../data/foods'
 import type { Day, Food, MealItem } from '../data/types'
+import type { Served } from '../foods/weekLimits'
 import {
   DEFAULT_MEAL_TEMPLATES,
   recommendMany,
@@ -677,6 +678,7 @@ describe('dishes with a weekly maximum (v2.23.0)', () => {
       rng: seededRng(1),
       templates: { dinner: slot },
       diners: 2,
+      week: { served: new Map(), weekStartDay: 0, limits: [] },
       ...extra,
     })
     return targets.map((t) => result.get(targetKey(t))![0])
@@ -689,8 +691,11 @@ describe('dishes with a weekly maximum (v2.23.0)', () => {
 
   it('counts what is already in the menu, also later in the week', () => {
     const egg = [food('egg', 'ביצה', { maxPerWeek: 3 })]
-    const served = new Map([['egg', ['2026-12-18', '2026-12-19']]])
-    expect(plan(egg, { served }).map((i) => i?.foodId ?? '-')).toEqual([
+    const served: Served = new Map([
+      ['egg', ['2026-12-18', '2026-12-19'].map((date) => ({ date, mealType: 'lunch' as const }))],
+    ])
+    const week = { served, weekStartDay: 0 as const, limits: [] }
+    expect(plan(egg, { week }).map((i) => i?.foodId ?? '-')).toEqual([
       'egg',
       ...Array<string>(6).fill('-'),
       'egg',
@@ -713,6 +718,20 @@ describe('dishes with a weekly maximum (v2.23.0)', () => {
       requestedFor: (t) => (t.date === '2026-12-18' ? ['egg'] : []),
     }).slice(0, 7)
     expect(chosen.map((i) => i.foodId)).toEqual([...Array<string>(5).fill('tofu'), 'egg', 'tofu'])
+  })
+
+  it('counts the dishes of a shared limit together', () => {
+    const eggs = [food('omelette', 'חביתה'), food('shakshuka', 'שקשוקה', { maxPerWeek: 1 })]
+    const limits = [{ name: 'ביצה', max: 3, foods: ['omelette', 'shakshuka'] }]
+    for (let seed = 1; seed <= 20; seed++) {
+      const week = plan(eggs, {
+        rng: seededRng(seed),
+        week: { served: new Map(), weekStartDay: 0, limits },
+      }).slice(0, 7)
+      const chosen = week.flatMap((i) => (i ? [i.foodId] : []))
+      expect(chosen).toHaveLength(3)
+      expect(chosen.filter((id) => id === 'shakshuka').length).toBeLessThanOrEqual(1)
+    }
   })
 
   it('keeps a locked item, and does not pick the dish for one meal beyond the maximum', () => {

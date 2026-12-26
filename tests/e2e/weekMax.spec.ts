@@ -25,10 +25,15 @@ async function setUp(page: Page, max: string) {
   await templates.getByRole('button', { name: 'שמירה' }).click()
   await expect(templates.getByText('נשמר')).toBeVisible()
 
+  await addFood(page, 'ביצה עלומה', max)
+}
+
+/** מאכל לערב, מסוג "אחר" */
+async function addFood(page: Page, name: string, max = '') {
   await goTo(page, '#/foods')
   await page.getByRole('button', { name: 'הוספת מאכל' }).click()
   const editor = page.getByRole('dialog')
-  await editor.getByLabel('שם').fill('ביצה עלומה')
+  await editor.getByLabel('שם').fill(name)
   await editor.getByRole('group', { name: 'קטגוריות' }).getByText('אחר', { exact: true }).click()
   await editor
     .getByRole('group', { name: 'מתאים לארוחות' })
@@ -106,5 +111,70 @@ test(
     await expect(editor).toBeHidden()
     await expect(row).toBeVisible()
     await expect(row).not.toContainText('בשבוע')
+  },
+)
+
+test(
+  'dishes of a shared weekly limit are counted together',
+  { tag: '@v2.23.0' },
+  async ({ page }) => {
+    await setUp(page, '')
+    await addFood(page, 'מאפה ביצים')
+
+    await goTo(page, '#/settings')
+    const card = page.locator('.settings-card.week-limits')
+    await card.getByRole('button', { name: 'הוספת מגבלה' }).click()
+    await card.getByLabel('שם המגבלה').fill('ביצה')
+    await card.getByLabel('עד כמה פעמים בשבוע, יחד').fill('3')
+    const search = card.getByLabel('הוספת מאכל למגבלה')
+    await search.fill('ביצה עלומה')
+    await card.getByRole('button', { name: '+ ביצה עלומה' }).click()
+    // מגבלה משותפת צריכה לפחות שני מאכלים
+    await card.getByRole('button', { name: 'שמירה' }).click()
+    await expect(card.getByText('בחרו לפחות שני מאכלים.')).toBeVisible()
+    await search.fill('מאפה ביצים')
+    await card.getByRole('button', { name: '+ מאפה ביצים' }).click()
+    await card.getByRole('button', { name: 'שמירה' }).click()
+    const saved = card.locator('.member-list li')
+    await expect(saved).toContainText('ביצה: עד 3 פעמים בשבוע')
+    await expect(saved).toContainText('ביצה עלומה, מאפה ביצים')
+
+    // שמירה של הגדרות הלוח לא מוחקת את המגבלה
+    const board = page.locator('.settings-card').first()
+    await board.getByRole('button', { name: 'שמירה' }).click()
+    await expect(board.getByText('נשמר')).toBeVisible()
+    await goTo(page, '#/foods')
+    await expect(foodRow(page, 'מאפה ביצים')).toContainText('ביצה: עד 3 פעמים בשבוע')
+
+    await goTo(page, '#/')
+    await page.getByRole('button', { name: 'השבוע הבא' }).click()
+    await page.getByRole('button', { name: 'המלצה לשבוע' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('button', { name: 'להמלצה' }).click()
+    const eggs = dialog.locator('.plan-preview dd', { hasText: /ביצה עלומה|מאפה ביצים/ })
+    for (let i = 0; i < 3; i++) {
+      await expect(eggs).toHaveCount(3)
+      await dialog.getByRole('button', { name: 'הגרלה מחדש' }).click()
+    }
+    await dialog.getByRole('button', { name: 'שמירת ההמלצה' }).click()
+    await expect(dialog).toBeHidden()
+
+    // ארוחה נוספת באותו שבוע: שני המאכלים מסומנים
+    await page.locator('.day').nth(6).locator('.meal-row').filter({ hasText: 'ערב' }).click()
+    for (const name of ['ביצה עלומה', 'מאפה ביצים']) {
+      await dialog.getByLabel('חיפוש במאגר או שם חופשי').fill(name)
+      await expect(dialog.locator('.suggestions button', { hasText: name }).first()).toContainText(
+        'ביצה: כבר 3 פעמים השבוע',
+      )
+    }
+    await dialog.getByRole('button', { name: 'ביטול' }).click()
+
+    await goTo(page, '#/settings')
+    await card.getByRole('button', { name: 'עריכת המגבלה ביצה' }).click()
+    await expect(card.getByLabel('עד כמה פעמים בשבוע, יחד')).toHaveValue('3')
+    await card.getByRole('button', { name: 'ביטול' }).click()
+    await card.getByRole('button', { name: 'מחיקת המגבלה ביצה' }).click()
+    await card.getByRole('button', { name: 'כן, למחוק' }).click()
+    await expect(card.getByText('אין עדיין מגבלות משותפות.')).toBeVisible()
   },
 )

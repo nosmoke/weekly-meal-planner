@@ -10,7 +10,8 @@ import {
 } from '../data/types'
 import { toExportFile } from '../foods/exchange'
 import { EMPTY_FILTER, filterFoods, type FoodFilter } from '../foods/filter'
-import { daysLabel, prepMealsLabel, weekMaxLabel } from '../foods/limits'
+import { daysLabel, prepMealsLabel } from '../foods/limits'
+import { weekLimitLabels, weekLimitsOf } from '../foods/weekLimits'
 import { he } from '../i18n/he'
 import { RecipeLink } from './RecipeLink'
 import { FoodEditor } from './FoodEditor'
@@ -63,6 +64,7 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
 
   const canEdit = canEditRole(role)
   const shownMeals = visibleMealTypes(planner.settings)
+  const weekLimits = useMemo(() => weekLimitsOf(planner.settings), [planner.settings])
   const [foods, setFoods] = useState<FoodWithId[]>()
   const [error, setError] = useState(false)
   const [filter, setFilter] = useState<FoodFilter>(EMPTY_FILTER)
@@ -294,7 +296,11 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
                       ))}
                       {daysLabel(food) && <span className="tag">{daysLabel(food)}</span>}
                       {prepMealsLabel(food) && <span className="tag">{prepMealsLabel(food)}</span>}
-                      {weekMaxLabel(food) && <span className="tag">{weekMaxLabel(food)}</span>}
+                      {weekLimitLabels(food, weekLimits).map((label) => (
+                        <span key={label} className="tag">
+                          {label}
+                        </span>
+                      ))}
                       {food.upgradeOnly && <span className="tag">{he.upgrades.tag}</span>}
                       {cooks.length > 1 && food.cooks?.length ? (
                         <span className="tag cook-tag">
@@ -338,6 +344,7 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
           allFoods={foods}
           shownMeals={shownMeals}
           cooks={cooks}
+          weekLimits={weekLimits}
           onClose={() => setEditing(undefined)}
         />
       )}
