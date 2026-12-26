@@ -127,7 +127,7 @@ export function MealEditor({
   // v2.20.0: בלי תנור, ומאכלים שמכינים רק בחלק מהימים (DESIGN §5.14). v2.21.0: ובשר שזמין
   // השבוע (§5.15)
   const [noOven, setNoOven] = useState(entry?.noOven ?? defaultNoOven)
-  // v2.23.0: מאכל שכבר בתפריט כמספר הפעמים שמותר בשבוע, בלי הארוחה הזו (DESIGN §5.16)
+  // v2.23.0: מאכל שכבר מכינים כמספר הפעמים שמותר בשבוע, בלי הארוחה הזו (DESIGN §5.16)
   const week = useMemo(
     () => ({ served: servedIn(days), weekStartDay, limits: weekLimits }),
     [days, weekStartDay, weekLimits],
@@ -349,18 +349,9 @@ export function MealEditor({
     if (!isAvailable(food, availableMeat)) return he.meat.unavailable
     if (!allowedOn(food, date)) return daysLabel(food)
     if (!preparedFor(food, mealType)) return prepMealsLabel(food)
-    return noOven && usesOven(food) ? he.limits.needsOven : weekNote(food)
-  }
-
-  /** v2.23.0: חלה גם על שאריות, כי סופרים מה אוכלים ולא מה מכינים */
-  const weekNote = (food: FoodWithId | undefined): string | undefined => {
-    const reached = food && weekReached(food)
+    if (noOven && usesOven(food)) return he.limits.needsOven
+    const reached = weekReached(food)
     return reached && reachedLabel(reached)
-  }
-
-  const itemNote = (item: MealItem): string | undefined => {
-    const food = foodById.get(item.foodId ?? '')
-    return item.leftoverFrom ? weekNote(food) : limitNote(food)
   }
 
   const itemKey = (item: MealItem) => item.foodId ?? `free:${item.name}`
@@ -571,8 +562,10 @@ export function MealEditor({
                               : undefined
                             return recipe ? <RecipeLink recipe={recipe} /> : null
                           })()}
-                          {itemNote(item) && (
-                            <span className="tag limit-tag">{itemNote(item)}</span>
+                          {!item.leftoverFrom && limitNote(foodById.get(item.foodId ?? '')) && (
+                            <span className="tag limit-tag">
+                              {limitNote(foodById.get(item.foodId ?? ''))}
+                            </span>
                           )}
                           {/* v2.6.0: ההערה מתחת לשם, כדי שכפתורי המנות לא יזוזו כשהיא משתנה */}
                           {servingsNote(item, index) && (

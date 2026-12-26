@@ -4,8 +4,8 @@ import { he } from '../i18n/he'
 import { startOfWeek, type ISODate } from '../week/dates'
 
 /**
- * v2.23.0: עד כמה פעמים בשבוע אוכלים מאכל, או כמה מאכלים יחד (DESIGN §5.16). זו מגבלה על
- * מה שאוכלים ולא על מה שמכינים, ולכן גם שאריות נספרות. הכול כאן טהור.
+ * v2.23.0: עד כמה פעמים בשבוע מכינים מאכל, או כמה מאכלים יחד (DESIGN §5.16). זו מגבלה על
+ * מה שמכינים, ולכן שאריות לא נספרות ולא מוגבלות. הכול כאן טהור.
  */
 
 /** הגבול העליון למספר הפעמים בשבוע */
@@ -34,20 +34,20 @@ export function weekLimitsOf(settings: Pick<PlannerSettings, 'weekLimits'>): Wee
 
 type MealRef = { date: ISODate; mealType: MealType }
 
-/** מה בתפריט: foodId -> הארוחות שהוא בהן */
+/** מה מכינים: foodId -> הארוחות שמכינים אותו בהן, בלי שאריות */
 export type Served = Map<string, MealRef[]>
 
 export function addServed(served: Served, foodId: string, { date, mealType }: MealRef): void {
   served.set(foodId, [...(served.get(foodId) ?? []), { date, mealType }])
 }
 
-/** כל מה שבתפריט בימים האלה, כולל שאריות */
+/** כל מה שמכינים בימים האלה, בלי שאריות */
 export function servedIn(days: Iterable<Day>): Served {
   const served: Served = new Map()
   for (const day of days) {
     for (const [mealType, entry] of Object.entries(day.meals)) {
       for (const item of entry?.items ?? []) {
-        if (item.foodId) {
+        if (item.foodId && !item.leftoverFrom) {
           addServed(served, item.foodId, { date: day.date, mealType: mealType as MealType })
         }
       }
@@ -67,7 +67,7 @@ export type WeekContext = {
 export type ReachedLimit = { max: number; count: number; name?: string }
 
 /**
- * המגבלה הראשונה שכבר מוצתה בשאר הארוחות של אותו שבוע, או undefined כשאפשר לאכול את
+ * המגבלה הראשונה שכבר מוצתה בשאר הארוחות של אותו שבוע, או undefined כשאפשר להכין את
  * המאכל בארוחה הזו. ארוחה עם שני מאכלים מאותה מגבלה נספרת פעם אחת, והארוחה עצמה לא נספרת.
  */
 export function reachedWeekLimit(

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { goTo, GUY, resetEmulators, signInToWeek } from './helpers'
 
-// v2.23.0: עד כמה פעמים בשבוע אוכלים מאכל (DESIGN §5.16)
+// v2.23.0: עד כמה פעמים בשבוע מכינים מאכל (DESIGN §5.16)
 
 test.beforeEach(resetEmulators)
 
@@ -12,7 +12,7 @@ function foodRow(page: Page, name: string) {
 }
 
 /** ערב עם משבצת אחת, מסוג שאין במאגר הבסיסי, ומאכל אחד שמתאים לה */
-async function setUp(page: Page, max: string) {
+async function setUp(page: Page, max: string, yieldServings = '') {
   await signInToWeek(page, GUY.email, GUY.name)
   await goTo(page, '#/settings')
   const dinner = page.locator('.template-meal[data-meal="dinner"]')
@@ -25,11 +25,11 @@ async function setUp(page: Page, max: string) {
   await templates.getByRole('button', { name: 'שמירה' }).click()
   await expect(templates.getByText('נשמר')).toBeVisible()
 
-  await addFood(page, 'ביצה עלומה', max)
+  await addFood(page, 'ביצה עלומה', max, yieldServings)
 }
 
 /** מאכל לערב, מסוג "אחר" */
-async function addFood(page: Page, name: string, max = '') {
+async function addFood(page: Page, name: string, max = '', yieldServings = '') {
   await goTo(page, '#/foods')
   await page.getByRole('button', { name: 'הוספת מאכל' }).click()
   const editor = page.getByRole('dialog')
@@ -40,6 +40,7 @@ async function addFood(page: Page, name: string, max = '') {
     .getByText('ערב', { exact: true })
     .click()
   await editor.getByLabel(FIELD).fill(max)
+  await editor.getByLabel('כמה מנות יוצאות מהכנה אחת').fill(yieldServings)
   await editor.getByRole('button', { name: 'שמירה' }).click()
   await expect(editor).toBeHidden()
 }
@@ -91,6 +92,36 @@ test(
     await expect(dialog.locator('.limit-tag')).toHaveCount(0)
   },
 )
+
+test('leftovers do not count toward the weekly maximum', { tag: '@v2.23.0' }, async ({ page }) => {
+  await setUp(page, '1', '50')
+  await goTo(page, '#/')
+  await page.getByRole('button', { name: 'השבוע הבא' }).click()
+  await page.getByRole('button', { name: 'המלצה לשבוע' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'להמלצה' }).click()
+  // מכינים פעם אחת, והשאריות טובות ליומיים
+  const eggs = dialog.locator('.plan-preview dd', { hasText: 'ביצה עלומה' })
+  await expect(eggs).toHaveCount(3)
+  await expect(eggs.filter({ hasText: 'שאריות' })).toHaveCount(2)
+  await dialog.getByRole('button', { name: 'שמירת ההמלצה' }).click()
+  await expect(dialog).toBeHidden()
+
+  // הארוחה של השאריות: בלי הערה, אף שהמאכל כבר הוכן השבוע
+  const dinner = (day: number) =>
+    page.locator('.day').nth(day).locator('.meal-row').filter({ hasText: 'ערב' })
+  await dinner(1).click()
+  await expect(dialog.locator('.meal-items .meal-item-name')).toContainText('ביצה עלומה')
+  await expect(dialog.locator('.limit-tag')).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'ביטול' }).click()
+
+  // הכנה נוספת באותו שבוע: עם הערה
+  await dinner(6).click()
+  await dialog.getByLabel('חיפוש במאגר או שם חופשי').fill('ביצה עלומה')
+  await expect(
+    dialog.locator('.suggestions button', { hasText: 'ביצה עלומה' }).first(),
+  ).toContainText('כבר בתפריט השבוע')
+})
 
 test(
   'the weekly maximum is validated, saved and can be cleared',

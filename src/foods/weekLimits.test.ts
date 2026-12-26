@@ -52,6 +52,17 @@ describe('times a week (v2.23.0)', () => {
     expect(reachedWeekLimit({ id: 'omelette', maxPerWeek: 2 }, meal, context())).toBeUndefined()
   })
 
+  it('counts only what is cooked, not leftovers', () => {
+    const leftovers = day('2026-12-14', { dinner: ['omelette'] })
+    leftovers.meals.dinner!.items[0].leftoverFrom = '2026-12-13'
+    const served = servedIn([...DAYS, leftovers])
+    expect(served).toEqual(servedIn(DAYS))
+    const limits = [{ ...EGG, max: 4 }]
+    expect(
+      reachedWeekLimit({ id: 'omelette', maxPerWeek: 3 }, THURSDAY, context({ served, limits })),
+    ).toBeUndefined()
+  })
+
   it('counts the dishes of a shared limit together, and a meal with two of them once', () => {
     const limits = [EGG]
     expect(reachedWeekLimit({ id: 'shakshuka' }, THURSDAY, context({ limits }))).toEqual({
