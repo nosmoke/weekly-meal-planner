@@ -809,6 +809,7 @@ export const he = {
     noOvenFoods:
       'אף מאכל במאגר לא מסומן "נכנס לתנור", ולכן זה עוד לא ישפיע. מסמנים בעורך המאכל, תחת "זמני הכנה".',
     needsOven: 'נכנס לתנור',
+<<<<<<< HEAD
     foodWeekMax: 'עד כמה פעמים בשבוע',
     foodWeekMaxHint:
       'ריק: בלי הגבלה. נספרת כל ארוחה שהמאכל בה, גם שאריות. ההמלצות לא יעברו את המספר.',
@@ -817,6 +818,8 @@ export const he = {
     weekMaxReached: (n: number) => (n === 1 ? 'כבר בתפריט השבוע' : `כבר ${n} פעמים השבוע`),
     countedIn: (limit: string) => `נספר יחד עם מאכלים אחרים. ${limit}`,
     shared: (name: string, text: string) => `${name}: ${text}`,
+=======
+>>>>>>> origin/main
   },
   templates: {
     title: 'תבניות ארוחה',

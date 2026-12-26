@@ -1,7 +1,11 @@
 {
   "name": "weekly-meal-planner",
   "private": true,
+<<<<<<< HEAD
   "version": "2.23.0",
+=======
+  "version": "2.20.0",
+>>>>>>> origin/main
   "type": "module",
   "scripts": {
     "dev": "vite",

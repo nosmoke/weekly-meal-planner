@@ -663,6 +663,7 @@ describe('dishes prepared only for some of their meals (v2.20.0)', () => {
     expect(nextLunch).toEqual([['salad', '2026-12-15']])
   })
 })
+<<<<<<< HEAD
 
 describe('dishes with a weekly maximum (v2.23.0)', () => {
   const slot = [{ categories: ['protein' as const] }]
@@ -742,3 +743,5 @@ describe('dishes with a weekly maximum (v2.23.0)', () => {
     expect(recommendMeal(input({ ...full, locked: [item] }))).toEqual([item])
   })
 })
+=======
+>>>>>>> origin/main

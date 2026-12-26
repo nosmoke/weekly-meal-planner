@@ -11,7 +11,10 @@ import {
 import { toExportFile } from '../foods/exchange'
 import { EMPTY_FILTER, filterFoods, type FoodFilter } from '../foods/filter'
 import { daysLabel, prepMealsLabel } from '../foods/limits'
+<<<<<<< HEAD
 import { weekLimitLabels, weekLimitsOf } from '../foods/weekLimits'
+=======
+>>>>>>> origin/main
 import { he } from '../i18n/he'
 import { RecipeLink } from './RecipeLink'
 import { FoodEditor } from './FoodEditor'
@@ -292,6 +295,7 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
                             : c === 'carb' && food.carbSize
                               ? he.carb.tags[food.carbSize]
                               : he.categories[c]}
+<<<<<<< HEAD
                         </span>
                       ))}
                       {daysLabel(food) && <span className="tag">{daysLabel(food)}</span>}
@@ -299,8 +303,12 @@ export function FoodsScreen({ uid, planner, role, planners }: Props) {
                       {weekLimitLabels(food, weekLimits).map((label) => (
                         <span key={label} className="tag">
                           {label}
+=======
+>>>>>>> origin/main
                         </span>
                       ))}
+                      {daysLabel(food) && <span className="tag">{daysLabel(food)}</span>}
+                      {prepMealsLabel(food) && <span className="tag">{prepMealsLabel(food)}</span>}
                       {food.upgradeOnly && <span className="tag">{he.upgrades.tag}</span>}
                       {cooks.length > 1 && food.cooks?.length ? (
                         <span className="tag cook-tag">

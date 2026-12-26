@@ -95,6 +95,7 @@ describe('sanitizeFood', () => {
     expect(bad.carbSize).toBeUndefined()
     expect(bad.allowedDays).toBeUndefined()
   })
+<<<<<<< HEAD
 })
 
 describe('weekly maximum in a file (v2.23.0)', () => {
@@ -105,6 +106,8 @@ describe('weekly maximum in a file (v2.23.0)', () => {
     expect(toFoodFields(egg)).toEqual(egg)
     expect(sanitizeFood({ ...base, maxPerWeek: 0 })).not.toHaveProperty('maxPerWeek')
   })
+=======
+>>>>>>> origin/main
 })
 
 describe('planImport', () => {
