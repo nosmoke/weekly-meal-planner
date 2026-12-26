@@ -4643,3 +4643,117 @@ kbd {
 .sign-in-email .sign-in-buttons p {
   margin: 0;
 }
+
+/* v2.24.0: סועדים בשמות (DESIGN §5.17, §5.18) */
+.field[hidden] {
+  display: none;
+}
+
+.eaters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.eaters .chip[aria-pressed='true'] {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-primary-text);
+}
+
+.eaters-guests {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+}
+
+.stepper output {
+  min-inline-size: 1.25rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.stepper .icon-button {
+  min-inline-size: 2rem;
+  padding: 0.375rem;
+}
+
+.eaters-cell {
+  max-inline-size: 7rem;
+  min-block-size: 2rem;
+  padding: 0.25rem 0.5rem;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.eaters-cell[aria-expanded='true'] {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}
+
+.diners-plan td.skipped .eaters-cell {
+  opacity: 0.6;
+}
+
+.diners-plan tbody tr.eaters-row {
+  border-top: 0;
+}
+
+.diners-plan .eaters-row td {
+  padding: 0.5rem;
+  text-align: start;
+  background: var(--color-bg);
+  border-radius: var(--radius-sm);
+}
+
+.eaters-row .eaters {
+  margin-block-start: 0.375rem;
+}
+
+.meal-items li:has(.eaters) {
+  flex-wrap: wrap;
+}
+
+.meal-items .eaters {
+  flex-basis: 100%;
+}
+
+.item-who {
+  text-align: start;
+}
+
+.diners-settings .guest-add,
+.diners-settings .meal-cooks + .field {
+  margin-block-start: 0.75rem;
+}
+
+.diners-settings .guest-add .form-actions {
+  margin-block-start: 0.5rem;
+}
+
+.plan-preview dd .tag {
+  margin-inline-start: 0.375rem;
+}
+
+.diners-table th[scope='col'],
+.diners-table td {
+  text-align: center;
+}
+
+@media (max-width: 30rem) {
+  .eaters-cell {
+    max-inline-size: 4.75rem;
+    padding-inline: 0.3rem;
+  }
+}

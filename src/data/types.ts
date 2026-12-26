@@ -99,6 +99,35 @@ export function coverSlots(
 }
 
 /**
+ * v2.24.0: מסמן את המשבצות שכל הפריטים מכסים. מנה שפוצלה בין סועדים (`MealItem.dinerIds`)
+ * היא כמה מאכלים באותה משבצת: מאכל לסועדים אחרים מאותו סוג לא תופס משבצת נוספת (DESIGN §5.18)
+ */
+export function coverItems(
+  template: readonly MealSlot[],
+  items: readonly Pick<MealItem, 'categories' | 'dinerIds'>[],
+  covered: Set<number>,
+): void {
+  items.forEach((item, index) => {
+    const ids = item.dinerIds
+    const shared = (category: Category) =>
+      ids !== undefined &&
+      items
+        .slice(0, index)
+        .some(
+          (o) =>
+            o.dinerIds !== undefined &&
+            o.categories.includes(category) &&
+            !o.dinerIds.some((id) => ids.includes(id)),
+        )
+    coverSlots(
+      template,
+      item.categories.filter((c) => !shared(c)),
+      covered,
+    )
+  })
+}
+
+/**
  * תבנית לכל סוג ארוחה. נשמר כרשימת מפות ולא כרשימה של רשימות, כי Firestore
  * לא שומר מערך בתוך מערך.
  */
@@ -122,6 +151,11 @@ export type PlannerSettings = {
   defaultDiners: number
   /** v1.2.0: מספר סועדים ברירת מחדל לכל ארוחה. מ-v1.4.0 נשמר לכל הארוחות */
   mealDiners?: Partial<Record<MealType, number>>
+  /**
+   * v2.24.0: רשימת הסועדים, עד 30 (DESIGN §5.17). `mealDiners` נשאר מספר הסועדים הכולל
+   * בכל ארוחה, גם עם סועדים בלי שם
+   */
+  diners?: Diner[]
   mealTemplates?: MealTemplates
   /** v2.20.0: ארוחות שההמלצה לא בוחרת להן מאכל שנכנס לתנור (DESIGN §5.14) */
   noOvenMeals?: MealType[]
@@ -149,9 +183,20 @@ export type WeekLimit = { name: string; max: number; foods: string[] }
 /** v2.5.0: מבשל בלי חשבון. `uid`: החשבון שחובר אליו, אם חובר */
 export type GuestCook = { name: string; uid?: string }
 
-/** כמה סועדים בדרך כלל בארוחה הזו */
+/**
+ * v2.24.0: סועד בשם (DESIGN §5.17). `meals`: הארוחות שהוא אוכל בהן בדרך כלל, לברירת המחדל
+ * של כל ארוחה. המזהה קבוע, ומופיע ב-`Food.likedBy` וב-`MealEntry.dinerIds`
+ */
+export type Diner = { id: string; name: string; meals: MealType[] }
+
+/**
+ * כמה סועדים בדרך כלל בארוחה הזו. v2.24.0: בלוח עם רשימת סועדים, לא פחות ממי שמסומן
+ * לארוחה, ו-0 כשאף אחד לא אוכל בה בדרך כלל
+ */
 export function dinersFor(settings: PlannerSettings, mealType: MealType): number {
-  return settings.mealDiners?.[mealType] ?? settings.defaultDiners
+  const count = settings.mealDiners?.[mealType]
+  if (!settings.diners?.length) return count ?? settings.defaultDiners
+  return Math.max(count ?? 0, settings.diners.filter((d) => d.meals.includes(mealType)).length)
 }
 
 /**
@@ -274,6 +319,8 @@ export type Food = {
   }
   /** v1.10.0: מי מחברי הלוח יודע להכין (uid). ריק או חסר: כל אחד */
   cooks?: string[]
+  /** v2.24.0: מי מהסועדים אוהב לאכול (מזהים, עד 30). ריק או חסר: כולם (DESIGN §5.17) */
+  likedBy?: string[]
   /** v1.4: איפה המתכון */
   recipe?: RecipeSource
   /** v1.4: מקור חיצוני, למשל פפריקה */
@@ -290,11 +337,24 @@ export type MealItem = {
   servings?: number
   /** v1.1: הפריט הוא שאריות מהכנה בתאריך הזה (DESIGN §5.4) */
   leftoverFrom?: string
+  /**
+   * v2.24.0: מנה שפוצלה: המאכל הזה רק לסועדים האלה, ולאחרים יש מאכל אחר מאותו סוג
+   * (DESIGN §5.18). חסר: לכל הסועדים בארוחה
+   */
+  dinerIds?: string[]
+  /** v2.24.0: במנה שפוצלה: כמה סועדים בלי שם אוכלים את המאכל הזה */
+  guests?: number
 }
 
 export type MealEntry = {
   items: MealItem[]
+  /** כמה סועדים, כולל סועדים בלי שם */
   diners: number
+  /**
+   * v2.24.0: מי מהסועדים שברשימה אוכל (DESIGN §5.17). חסר: ארוחה שנשמרה לפני שהייתה
+   * רשימה, וידוע רק המספר. מה שמעבר לרשימה ב-`diners`: סועדים בלי שם
+   */
+  dinerIds?: string[]
   note?: string
   source: 'manual' | 'recommended'
   /** v1.7: שעת הגשה רצויה, "HH:MM" */
@@ -369,6 +429,7 @@ export const LIMITS = {
   plannerNameMax: 60,
   dinersMin: 1,
   dinersMax: 30,
+  dinerNameMax: 40,
 } as const
 
 /** v1.8.0: כמה דקות לפני תחילת ההכנה מגיעה ההתראה, ומתי מזכירים בערב הכנה מוקדמת ללילה או לבוקר */

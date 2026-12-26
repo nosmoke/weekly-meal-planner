@@ -1,5 +1,6 @@
 import type { FoodWithId } from '../data/foods'
 import {
+  coverItems,
   coverSlots,
   fitsSlot,
   type Category,
@@ -13,8 +14,10 @@ import { addDays, daysBetween, type ISODate } from '../week/dates'
 import { defaultServings, keepDays, leftoverItem, type Leftover } from '../week/leftovers'
 import { goesWith, isSauce } from '../sauces/sauces'
 import { allowedOn, preparedFor, usesOven } from '../foods/limits'
+import { isQuick, planSchedule } from '../prep/prep'
+import { groupSize, likedByAll, likes } from '../diners/diners'
+import { assignSplit, chooseSplit, type SplitOption } from '../diners/split'
 import { addServed, reachedWeekLimit, type WeekContext } from '../foods/weekLimits'
-import { isQuick } from '../prep/prep'
 import { freshUpgradeIds } from '../upgrades/upgrades'
 import { canCook } from '../cooks/cooks'
 import { isAvailable, type AvailableMeat } from '../meat/meat'
@@ -132,6 +135,11 @@ export type RecommendInput = {
   leftovers?: Leftover[]
   /** מספר הסועדים, לכמות השאריות שנלקחת */
   diners?: number
+  /**
+   * v2.24.0: הסועדים בשמות שאוכלים בארוחה, מתוך `diners`. רק מאכלים שכולם אוהבים, או מנה
+   * אחת שמפוצלת ביניהם (DESIGN §5.17, §5.18)
+   */
+  dinerIds?: string[]
   /** לפי הזמן שיש לארוחה: מעדיפים מאכלים שמוכנים עד כמה דקות. חסר: בלי הגבלה (DESIGN §5.5) */
   maxMinutes?: number
   /** v1.10.0: מי מבשל. רק מאכלים שהוא יודע להכין (DESIGN §5.8) */
@@ -156,6 +164,9 @@ export const SAUCE_BOOST = 4
  */
 export const UPGRADE_BOOST = 4
 
+/** v2.24.0: כמה פעמים שאריות מועדפות על הכנה חדשה כשמפצלים מנה (DESIGN §5.18) */
+const LEFTOVER_SPLIT_BOOST = 10
+
 /** המלצה לארוחה אחת. מחזירה את הפריטים הנעולים ואחריהם את מה שנבחר. */
 export function recommendMeal(input: RecommendInput): MealItem[] {
   const { foods, mealType, date, template, usage, rng } = input
@@ -173,7 +184,7 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
 
   // כל פריט נעול מכסה משבצת לכל סוג שלו (v2.17.2)
   const coveredBy = new Set<number>()
-  for (const item of locked) coverSlots(template, item.categories, coveredBy)
+  coverItems(template, locked, coveredBy)
   // מה שנבחר למשבצת מכסה אותה, ובסוגים האחרים שלו גם משבצות בהמשך (v2.17.2)
   const cover = (index: number, slot: MealSlot, categories: readonly Category[]) => {
     coveredBy.add(index)
@@ -210,21 +221,12 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
     kind: FoodKind | undefined,
   ) => fitsSlot(slot, categories, kind) && !clashes(index, slot, categories, kind)
 
-  const picked: MealItem[] = []
-  template.forEach((slot, index) => {
-    if (coveredBy.has(index)) return
-    // שדרוגים של מנות שכבר בארוחה, לפי מה שנבחר עד עכשיו
-    const upgradeIds = freshUpgradeIds([...locked, ...picked], foods)
-    const leftover = leftovers.find(
-      (l) => !chosenIds.has(l.foodId) && fits(index, slot, l.categories, byId.get(l.foodId)),
-    )
-    if (leftover) {
-      chosenIds.add(leftover.foodId)
-      cover(index, slot, leftover.categories)
-      picked.push(leftoverItem(leftover, input.diners ?? 2))
-      return
-    }
-    const all = foods.filter(
+  const eaters = input.dinerIds ?? []
+  const chosen: { index: number; item: MealItem }[] = []
+  const items = () => [...locked, ...chosen.map((c) => c.item)]
+  // שדרוגים של מנות שכבר בארוחה, לפי מה שנבחר עד עכשיו
+  const candidatesFor = (index: number, slot: MealSlot, upgradeIds: ReadonlySet<string>) =>
+    foods.filter(
       (f) =>
         !f.archived &&
         !chosenIds.has(f.id) &&
@@ -237,30 +239,170 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
         !(input.noOven && usesOven(f)) &&
         fits(index, slot, f.categories, f),
     )
+  const weightOf = (f: FoodWithId, upgradeIds: ReadonlySet<string>) =>
+    scoreFood(f, date, usage) *
+    (goesWithSauce(f) ? SAUCE_BOOST : 1) *
+    (upgradeIds.has(f.id) ? UPGRADE_BOOST : 1)
+  const inTime = (f: FoodWithId) => input.maxMinutes === undefined || isQuick(f, input.maxMinutes)
+
+  /** v2.24.0: כל הארוחה, עם המאכלים האלה, מוכנה בזמן שיש לה (DESIGN §5.18) */
+  const mealInTime = (extra: FoodWithId[]) => {
+    if (input.maxMinutes === undefined) return true
+    const cooked = items().flatMap((i) => {
+      const food = i.foodId && !i.leftoverFrom ? byId.get(i.foodId) : undefined
+      return food ? [food] : []
+    })
+    const schedule = planSchedule([...cooked, ...extra], '12:00')
+    return !schedule || schedule.totalMinutes <= input.maxMinutes
+  }
+
+  /**
+   * v2.24.0: ממלא משבצת בכמה מאכלים, שכל אחד מהם לחלק מהסועדים. `counts`: כמה מאכלים
+   * אפשר להוסיף. שאריות מוכנות כבר, ולכן הן מועדפות ולא מוסיפות זמן
+   */
+  const split = (
+    index: number,
+    slot: MealSlot,
+    need: string[],
+    guests: number,
+    counts: readonly number[],
+  ): boolean => {
+    type Dish = { food?: FoodWithId; leftover?: Leftover }
+    const upgradeIds = freshUpgradeIds(items(), foods)
+    const ready = leftovers.filter(
+      (l) => !chosenIds.has(l.foodId) && fits(index, slot, l.categories, byId.get(l.foodId)),
+    )
+    const readyIds = new Set(ready.map((l) => l.foodId))
+    const options: SplitOption<Dish>[] = [
+      ...ready
+        // אותו מאכל פעם אחת, מההכנה החדשה ביותר
+        .filter((l, i) => ready.findIndex((o) => o.foodId === l.foodId) === i)
+        .map((leftover) => ({
+          value: { leftover },
+          likedBy: need.filter((id) => likes(byId.get(leftover.foodId), id)),
+          weight: LEFTOVER_SPLIT_BOOST,
+        })),
+      ...candidatesFor(index, slot, upgradeIds)
+        .filter((f) => !readyIds.has(f.id) && inTime(f))
+        .map((food) => ({
+          value: { food },
+          likedBy: need.filter((id) => likes(food, id)),
+          weight: weightOf(food, upgradeIds),
+        })),
+    ]
+    const found = chooseSplit(
+      options,
+      need,
+      counts,
+      (dishes) => mealInTime(dishes.flatMap((d) => (d.food ? [d.food] : []))),
+      rng,
+    )
+    if (!found) return false
+    const groups = assignSplit(
+      found.map((o) => o.likedBy),
+      need,
+      guests,
+    )
+    found.forEach(({ value: { food, leftover } }, i) => {
+      const { ids, guests: unnamed } = groups[i]
+      if (ids.length === 0) return
+      const size = ids.length + unnamed
+      const base = leftover
+        ? leftoverItem(leftover, size)
+        : {
+            foodId: food!.id,
+            name: food!.name,
+            categories: food!.categories,
+            servings: defaultServings(food, size),
+          }
+      chosenIds.add(base.foodId!)
+      chosen.push({
+        index,
+        item: { ...base, dinerIds: ids, ...(unnamed > 0 ? { guests: unnamed } : {}) },
+      })
+    })
+    // רק המשבצת הזו: סוג נוסף של מאכל כזה הוא לחלק מהסועדים, ולא ממלא משבצת אחרת
+    coveredBy.add(index)
+    return true
+  }
+
+  /** משבצות שאין להן מאכל שכולם אוהבים ושמוכן בזמן. מנסים לפצל אחרי שהשאר מלאות */
+  const pending: number[] = []
+  const pick = (index: number, slot: MealSlot, last: boolean) => {
+    const upgradeIds = freshUpgradeIds(items(), foods)
+    const leftover = leftovers.find(
+      (l) =>
+        !chosenIds.has(l.foodId) &&
+        likedByAll(byId.get(l.foodId), eaters) &&
+        fits(index, slot, l.categories, byId.get(l.foodId)),
+    )
+    if (leftover) {
+      chosenIds.add(leftover.foodId)
+      cover(index, slot, leftover.categories)
+      chosen.push({ index, item: leftoverItem(leftover, input.diners ?? 2) })
+      return
+    }
+    const all = candidatesFor(index, slot, upgradeIds).filter((f) => likedByAll(f, eaters))
     // רק מאכלים שמספיקים להכין בזמן שיש, אלא אם אין כאלה למשבצת
-    const max = input.maxMinutes
-    const quick = max === undefined ? all : all.filter((f) => isQuick(f, max))
+    const quick = all.filter(inTime)
+    if (quick.length === 0 && !last && eaters.length > 1) {
+      pending.push(index)
+      return
+    }
     const candidates = quick.length > 0 ? quick : all
     const food = weightedPick(
       candidates.map((f) => ({
         value: f,
-        weight:
-          scoreFood(f, date, usage) *
-          (goesWithSauce(f) ? SAUCE_BOOST : 1) *
-          (upgradeIds.has(f.id) ? UPGRADE_BOOST : 1),
+        weight: weightOf(f, upgradeIds),
       })),
       rng,
     )
     if (!food) return
     chosenIds.add(food.id)
     cover(index, slot, food.categories)
-    picked.push({
-      foodId: food.id,
-      name: food.name,
-      categories: food.categories,
-      ...(input.diners ? { servings: defaultServings(food, input.diners) } : {}),
+    chosen.push({
+      index,
+      item: {
+        foodId: food.id,
+        name: food.name,
+        categories: food.categories,
+        ...(input.diners ? { servings: defaultServings(food, input.diners) } : {}),
+      },
     })
+  }
+  template.forEach((slot, index) => {
+    if (!coveredBy.has(index)) pick(index, slot, false)
   })
+
+  // v2.24.0: מפצלים מנה אחת בארוחה (DESIGN §5.18). קודם כזו שכבר מפוצלת ויש סועדים שנשארו
+  // בלי מאכל, למשל בגלל בקשה שרק חלק מהם אוהבים
+  let splitDone = false
+  for (const item of locked) {
+    if (!item.dinerIds) continue
+    const index = template.findIndex((s) =>
+      fitsSlot(s, item.categories, byId.get(item.foodId ?? '')),
+    )
+    if (index < 0) continue
+    splitDone = true
+    const same = [...locked, ...chosen.map((c) => c.item)].filter((o) =>
+      template[index].categories.some((c) => o.categories.includes(c)),
+    )
+    if (same.some((o) => !o.dinerIds)) continue
+    const rest = eaters.filter((id) => !same.some((o) => o.dinerIds!.includes(id)))
+    if (rest.length > 0 && split(index, template[index], rest, 0, [1, 2])) break
+  }
+  for (const index of pending) {
+    if (coveredBy.has(index)) continue
+    if (!splitDone) {
+      const guests = Math.max(0, (input.diners ?? 0) - eaters.length)
+      splitDone = split(index, template[index], eaters, guests, [2, 3])
+      if (splitDone) continue
+    }
+    pick(index, template[index], true)
+  }
+  // לפי סדר המשבצות, גם מה שנבחר בסוף
+  const picked = chosen.sort((a, b) => a.index - b.index).map((c) => c.item)
+
   // רוטב אחד לארוחה: שאריות של רוטב שהולך עם אחד המאכלים, אם עוד אין בה רוטב
   const meal = [...locked, ...picked]
   const dishes = meal.flatMap((i) => {
@@ -274,6 +416,7 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
         (s) =>
           !chosenIds.has(s.sauce.id) &&
           s.sauce.mealTypes.includes(mealType) &&
+          likedByAll(s.sauce, eaters) &&
           dishes.some((d) => goesWith(s.sauce, d)),
       )
   if (sauce) picked.push(leftoverItem(sauce.leftover, input.diners ?? 2))
@@ -290,13 +433,15 @@ export function recommendMany(
   targets: PlanTarget[],
   base: Omit<
     RecommendInput,
-    'mealType' | 'date' | 'template' | 'locked' | 'leftovers' | 'weekMaxReached'
+    'mealType' | 'date' | 'template' | 'locked' | 'leftovers' | 'dinerIds' | 'weekMaxReached'
   > & {
     templates: MealTemplates | undefined
     /** השאריות שזמינות לכל ארוחה, לפי מה ששמור */
     leftoversFor?: (target: PlanTarget) => Leftover[]
     /** v1.2.0: מספר הסועדים בכל ארוחה. ברירת מחדל: base.diners */
     dinersFor?: (target: PlanTarget) => number
+    /** v2.24.0: הסועדים בשמות בכל ארוחה (DESIGN §5.17) */
+    dinerIdsFor?: (target: PlanTarget) => string[]
     /** עד כמה דקות מכינים מאכל בארוחה (v2.22.0: לפי רמת הזמן שלה), או undefined */
     maxMinutesFor?: (target: PlanTarget) => number | undefined
     /** v1.10.0: מי מבשל בכל ארוחה */
@@ -343,19 +488,29 @@ export function recommendMany(
       .filter((l) => l.servings > 0)
     const diners = base.dinersFor?.({ date, mealType }) ?? base.diners ?? 0
     // v2.13.0: מאכל מבוקש נכנס לפני ההגרלה, ומכסה משבצת שמתאימה לו (DESIGN §5.12)
-    const requested = (base.requestedFor?.({ date, mealType }) ?? []).flatMap((id) => {
+    const dinerIds = base.dinerIdsFor?.({ date, mealType }) ?? []
+    const requested: MealItem[] = []
+    for (const id of base.requestedFor?.({ date, mealType }) ?? []) {
       const food = byId.get(id)
-      return food
-        ? [
-            {
-              foodId: food.id,
-              name: food.name,
-              categories: food.categories,
-              ...(diners > 0 ? { servings: defaultServings(food, diners) } : {}),
-            },
-          ]
-        : []
-    })
+      if (!food) continue
+      const item = { foodId: food.id, name: food.name, categories: food.categories }
+      // v2.24.0: מאכל שרק חלק מהסועדים אוהבים הוא רק בשבילם, וההמלצה משלימה לאחרים (§5.18)
+      const same = requested.filter(
+        (o) => o.dinerIds && o.categories.some((c) => food.categories.includes(c)),
+      )
+      const fans = dinerIds.filter(
+        (d) => likes(food, d) && !same.some((o) => o.dinerIds!.includes(d)),
+      )
+      const partial = fans.length > 0 && !likedByAll(food, dinerIds)
+      // סועדים בלי שם אוכלים את המאכל המבוקש הראשון מהסוג
+      const guests = partial && same.length === 0 ? Math.max(0, diners - dinerIds.length) : 0
+      const size = partial ? fans.length + guests : diners
+      requested.push({
+        ...item,
+        ...(size > 0 ? { servings: defaultServings(food, size) } : {}),
+        ...(partial ? { dinerIds: fans, ...(guests > 0 ? { guests } : {}) } : {}),
+      })
+    }
     const items = recommendMeal({
       ...base,
       locked: requested,
@@ -365,6 +520,7 @@ export function recommendMany(
       template: templateFor(base.templates, mealType),
       leftovers,
       diners: base.dinersFor?.({ date, mealType }) ?? base.diners,
+      dinerIds,
       maxMinutes: base.maxMinutesFor?.({ date, mealType }),
       cook: base.cookFor?.({ date, mealType }),
       noOven: base.noOvenFor?.({ date, mealType }),
@@ -378,7 +534,7 @@ export function recommendMany(
       } else if (item.foodId) {
         addUsage(usage, item.foodId, date)
         if (week) addServed(week.served, item.foodId, { date, mealType })
-        const extra = (item.servings ?? 0) - diners
+        const extra = (item.servings ?? 0) - groupSize(item, diners)
         if (extra > 0) {
           planned.push({
             foodId: item.foodId,

@@ -43,7 +43,8 @@ export function keepTimes(source: Day['meals'], target: Day['meals'] = {}): Day[
       const { time: _old, ...entry } = from
       out[mealType] = { ...entry, ...time }
     } else if (at?.time) {
-      out[mealType] = { items: [], diners: at.diners, source: 'manual', ...time }
+      const who = at.dinerIds ? { dinerIds: at.dinerIds } : {}
+      out[mealType] = { items: [], diners: at.diners, ...who, source: 'manual', ...time }
     }
   }
   return out

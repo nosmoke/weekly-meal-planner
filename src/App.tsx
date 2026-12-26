@@ -16,6 +16,7 @@ import { ConnectionBanner } from './components/ConnectionBanner'
 import { InstallCard } from './components/InstallCard'
 import { SessionErrorScreen } from './components/SessionErrorScreen'
 import { SettingsScreen } from './components/SettingsScreen'
+import { DinersSettings } from './components/DinersSettings'
 import { WeekLimitsSettings } from './components/WeekLimitsSettings'
 import { GuestCooksSettings } from './components/GuestCooksSettings'
 import { SharingSettings } from './components/SharingSettings'
@@ -411,6 +412,11 @@ function SignedInApp({ user, theme, style, background, signOut }: SignedInProps)
                   <p className="muted small">{he.settingsGroups.boardHint}</p>
                   <SettingsScreen
                     key={session.planner.id}
+                    planner={session.planner}
+                    role={session.role}
+                  />
+                  <DinersSettings
+                    key={`diners-${session.planner.id}`}
                     planner={session.planner}
                     role={session.role}
                   />

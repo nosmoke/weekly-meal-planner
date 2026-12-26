@@ -45,12 +45,12 @@ export function SettingsScreen({ planner, role }: Props) {
   )
   // v1.4.0: אין יותר מספר סועדים כללי. כל ארוחה מקבלת מספר משלה, וארוחה שעוד
   // אין לה מתחילה מהמספר הכללי הישן (dinersFor)
-  const [mealDiners, setMealDiners] = useState<Record<MealType, string>>(
-    () =>
-      Object.fromEntries(
-        MEAL_TYPES.map((m) => [m, String(dinersFor(planner.settings, m))]),
-      ) as Record<MealType, string>,
-  )
+  // v2.24.0: בלוח עם רשימת סועדים זה נקבע בכרטיס "סועדים" (DESIGN §5.17)
+  const named = Boolean(planner.settings.diners?.length)
+  const [dinersEdits, setDinersEdits] = useState<Partial<Record<MealType, string>>>({})
+  const mealDiners = Object.fromEntries(
+    MEAL_TYPES.map((m) => [m, dinersEdits[m] ?? String(dinersFor(planner.settings, m))]),
+  ) as Record<MealType, string>
   // v2.22.0: כמה זמן יש לכל ארוחה, בכל יום בשבוע (DESIGN §5.5). לוח ששמר ימים שלמים
   // עם מעט זמן (v1.7.0) מתחיל מ"מעט" בכל הארוחות של אותם ימים. נשמר רק מה שלא רגיל
   const [mealTimes, setMealTimes] = useState<MealTimes>(() =>
@@ -102,7 +102,7 @@ export function SettingsScreen({ planner, role }: Props) {
     const n = Number(text)
     return Number.isInteger(n) && n >= LIMITS.dinersMin && n <= LIMITS.dinersMax
   }
-  const mealDinersValid = MEAL_TYPES.every((m) => validCount(mealDiners[m]))
+  const mealDinersValid = named || MEAL_TYPES.every((m) => validCount(mealDiners[m]))
   const quickMaxNumber = Number(quickMax)
   const normalMaxNumber = Number(normalMax)
   const validMinutes = (n: number) =>
@@ -136,7 +136,11 @@ export function SettingsScreen({ planner, role }: Props) {
           ...(Object.keys(chosenCooks).length > 0 ? { mealCooks: chosenCooks } : {}),
           ...(Object.keys(mealTimes).length > 0 ? { mealTimes } : {}),
           weekStartDay,
-          mealDiners: Object.fromEntries(MEAL_TYPES.map((m) => [m, Number(mealDiners[m])])),
+          ...(named
+            ? {}
+            : {
+                mealDiners: Object.fromEntries(MEAL_TYPES.map((m) => [m, Number(mealDiners[m])])),
+              }),
           shownMeals,
           // גרסאות ישנות מציגות ארוחות ביניים לפי השדה הזה
           snacksEnabled: shownMeals.some((m) => SNACK_MEAL_TYPES.includes(m)),
@@ -144,6 +148,7 @@ export function SettingsScreen({ planner, role }: Props) {
           normalMaxMinutes: normalMaxNumber,
         },
       })
+      setDinersEdits({})
       setStatus('saved')
     } catch (error) {
       console.error(error)
@@ -208,7 +213,8 @@ export function SettingsScreen({ planner, role }: Props) {
             {!shownMealsValid && <small className="error">{he.settings.pickShownMeal}</small>}
           </div>
 
-          <fieldset className="field meal-diners">
+          {named && <p className="muted small">{he.diners.inSettings}</p>}
+          <fieldset className="field meal-diners" hidden={named}>
             <legend>{he.settings.mealDiners}</legend>
             <div className="meal-diners-row">
               {shownMeals.map((m) => (
@@ -219,10 +225,10 @@ export function SettingsScreen({ planner, role }: Props) {
                     inputMode="numeric"
                     min={LIMITS.dinersMin}
                     max={LIMITS.dinersMax}
-                    required
+                    required={!named}
                     value={mealDiners[m]}
                     onChange={(e) => {
-                      setMealDiners((d) => ({ ...d, [m]: e.target.value }))
+                      setDinersEdits((d) => ({ ...d, [m]: e.target.value }))
                       setStatus('idle')
                     }}
                     aria-invalid={!validCount(mealDiners[m])}

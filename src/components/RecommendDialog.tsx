@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { saveMeals } from '../data/days'
 import type { FoodWithId } from '../data/foods'
 import {
@@ -33,6 +33,16 @@ import { pushUndo, snapshotOf } from '../shortcuts/undo'
 import { leftoversFor } from '../week/leftovers'
 import { inheritedTime, maxMinutesOf, mealTime } from '../prep/prep'
 import { cookFor, type CookOption } from '../cooks/cooks'
+import {
+  defaultEaters,
+  eatersFields,
+  eatersOf,
+  eatersTotal,
+  sameEaters,
+  type Eaters,
+} from '../diners/diners'
+import { eatersLabel, itemForLabel, leftOutNames } from '../diners/labels'
+import { EatersPicker } from './EatersPicker'
 import { neededCategories } from '../search/foodSearch'
 import {
   fulfilledAt,
@@ -124,8 +134,30 @@ export function RecommendDialog({
   /** נשמר בארוחה רק כשהוא שונה מברירת המחדל שלה */
   const timeEntry = (t: PlanTarget) =>
     timeOf(t) === inheritedTime(t.date, t.mealType, dayOf(t), settings) ? {} : { time: timeOf(t) }
+  // v2.24.0: בלוח עם רשימת סועדים: מי אוכל בכל ארוחה. מתחיל ממה שכבר נקבע בה, או מברירת
+  // המחדל של הלוח (DESIGN §5.17)
+  const dinersList = settings.diners ?? []
+  const named = dinersList.length > 0
+  const savedEaters = (t: PlanTarget) =>
+    entryOf(t)?.dinerIds
+      ? eatersOf(entryOf(t), settings, t.mealType)
+      : defaultEaters(settings, t.mealType)
+  const [eaters, setEaters] = useState<Record<string, Eaters>>(() =>
+    Object.fromEntries(targets.map((t) => [targetKey(t), savedEaters(t)])),
+  )
+  const [openCell, setOpenCell] = useState<string>()
+  const eatersAt = (t: PlanTarget) => eaters[targetKey(t)] ?? savedEaters(t)
+  const setEatersAt = (t: PlanTarget, value: Eaters) =>
+    setEaters((all) => ({ ...all, [targetKey(t)]: value }))
+  const usualDiners = (t: PlanTarget) =>
+    named
+      ? sameEaters(eatersAt(t), defaultEaters(settings, t.mealType))
+      : dinersOf(t) === dinersFor(settings, t.mealType)
+  const dinersEntry = (t: PlanTarget) =>
+    named ? eatersFields(eatersAt(t), settings) : { diners: dinersOf(t)! }
   const nameOf = (id: string) => cooks.find((c) => c.id === id)?.name ?? '?'
-  const dinersOf = (t: PlanTarget) => dinersCount(diners[targetKey(t)])
+  const dinersOf = (t: PlanTarget) =>
+    named ? eatersTotal(eatersAt(t)) : dinersCount(diners[targetKey(t)])
   const dinersValid = targets.every((t) => dinersOf(t) !== undefined)
   const active = targets.filter((t) => (dinersOf(t) ?? 0) > 0)
   const skipped = targets.filter((t) => dinersOf(t) === 0)
@@ -146,6 +178,7 @@ export function RecommendDialog({
       return next
     })
 
+  const dinerIdsOf = (t: PlanTarget) => (named ? eatersAt(t).ids : [])
   const roll = (history: Usage) => {
     // v2.23.0: מה כבר בתפריט, למספר הפעמים שמותר בשבוע (DESIGN §5.16)
     const week = {
@@ -156,6 +189,7 @@ export function RecommendDialog({
     const placement = placeRequests(active, usedRequests, foods, {
       cookFor: cookOf,
       noOvenFor: noOvenOf,
+      dinerIdsFor: dinerIdsOf,
       rng: Math.random,
       availableMeat,
       week,
@@ -170,6 +204,7 @@ export function RecommendDialog({
         templates: settings.mealTemplates,
         diners: settings.defaultDiners,
         dinersFor: (t) => dinersOf(t) ?? dinersFor(settings, t.mealType),
+        dinerIdsFor: dinerIdsOf,
         leftoversFor: (t) => leftoversFor(t, days, foods),
         maxMinutesFor: (t) => maxMinutesOf(timeOf(t), settings),
         cookFor: cookOf,
@@ -217,32 +252,34 @@ export function RecommendDialog({
           ...t,
           entry: {
             items: plan.get(targetKey(t))!,
-            diners: dinersOf(t)!,
+            ...dinersEntry(t),
             source: 'recommended' as const,
             ...(entryOf(t)?.cook ? { cook: entryOf(t)!.cook } : {}),
             ...(entryOf(t)?.noOven !== undefined ? { noOven: entryOf(t)!.noOven } : {}),
             ...timeEntry(t),
           },
         })),
-        // v2.22.0: ארוחה שהזמן שלה השתנה ולא נמצא לה מאכל: שומרים רק את הזמן
+        // v2.22.0: ארוחה שהזמן שלה השתנה ולא נמצא לה מאכל: שומרים רק את הזמן. v2.24.0: ומי אוכל
         ...active
           .filter(
             (t) =>
-              !filled.includes(t) && timeOf(t) !== mealTime(t.date, t.mealType, dayOf(t), settings),
+              !filled.includes(t) &&
+              (timeOf(t) !== mealTime(t.date, t.mealType, dayOf(t), settings) ||
+                (named && !sameEaters(eatersAt(t), savedEaters(t)))),
           )
           .map((t) => {
             const { time: _old, ...entry } = entryOf(t) ?? {
               items: [],
               source: 'manual' as const,
             }
-            return { ...t, entry: { ...entry, diners: dinersOf(t)!, ...timeEntry(t) } }
+            return { ...t, entry: { ...entry, ...dinersEntry(t), ...timeEntry(t) } }
           }),
         // ארוחות שסומנו כלא רלוונטיות נשמרות ככאלה
         ...skipped.map((t) => ({
           ...t,
           entry: {
             items: [],
-            diners: dinersFor(settings, t.mealType),
+            ...eatersFields(defaultEaters(settings, t.mealType), settings),
             source: 'manual' as const,
             skipped: true as const,
           },
@@ -263,7 +300,16 @@ export function RecommendDialog({
 
   const setCell = (t: PlanTarget, value: string) =>
     setDiners((d) => ({ ...d, [targetKey(t)]: value }))
-  const toggleSkip = (t: PlanTarget) =>
+  const toggleSkip = (t: PlanTarget) => {
+    if (!named) return toggleCount(t)
+    setOpenCell(undefined)
+    const usual = defaultEaters(settings, t.mealType)
+    if ((dinersOf(t) ?? 0) > 0) setEatersAt(t, { ids: [], guests: 0 })
+    // ארוחה שאף אחד לא אוכל בה בדרך כלל: מתחילים מכולם
+    else if (eatersTotal(usual) > 0) setEatersAt(t, usual)
+    else setEatersAt(t, { ids: dinersList.map((d) => d.id), guests: 0 })
+  }
+  const toggleCount = (t: PlanTarget) =>
     setCell(t, dinersOf(t) === 0 ? String(dinersFor(settings, t.mealType)) : '0')
 
   const dayDates = dates.filter((date) => targets.some((t) => t.date === date))
@@ -329,7 +375,9 @@ export function RecommendDialog({
         <p>{he.recommend.nothingEmpty}</p>
       ) : step === 'setup' ? (
         <>
-          <p className="muted small">{he.recommend.setupIntro}</p>
+          <p className="muted small">
+            {named ? he.recommend.setupIntroNamed : he.recommend.setupIntro}
+          </p>
           <div className="diners-plan-wrap">
             <table className="diners-plan">
               <thead>
@@ -346,67 +394,108 @@ export function RecommendDialog({
               </thead>
               <tbody>
                 {dayDates.map((date) => (
-                  <tr key={date}>
-                    <th scope="row">
-                      {weekdayName(date)}
-                      <span className="muted small"> {formatShort(date)}</span>
-                    </th>
-                    {columns.map((m) => {
-                      const t = targets.find((x) => x.date === date && x.mealType === m)
-                      if (!t) {
+                  <Fragment key={date}>
+                    <tr>
+                      <th scope="row">
+                        {weekdayName(date)}
+                        <span className="muted small"> {formatShort(date)}</span>
+                      </th>
+                      {columns.map((m) => {
+                        const t = targets.find((x) => x.date === date && x.mealType === m)
+                        if (!t) {
+                          return (
+                            <td key={m} className="muted" title={he.recommend.planned}>
+                              —
+                            </td>
+                          )
+                        }
+                        const n = dinersOf(t)
+                        const label = he.recommend.dinersCell(he.mealTypes[m], formatDayTitle(date))
                         return (
-                          <td key={m} className="muted" title={he.recommend.planned}>
-                            —
+                          <td key={m} className={n === 0 ? 'skipped' : undefined}>
+                            <div className="diners-cell">
+                              {named ? (
+                                <button
+                                  type="button"
+                                  className="eaters-cell"
+                                  aria-expanded={openCell === targetKey(t)}
+                                  aria-label={he.diners.change(
+                                    label,
+                                    eatersLabel(eatersAt(t), dinersList),
+                                  )}
+                                  onClick={() =>
+                                    setOpenCell(
+                                      openCell === targetKey(t) ? undefined : targetKey(t),
+                                    )
+                                  }
+                                >
+                                  {eatersLabel(eatersAt(t), dinersList)}
+                                </button>
+                              ) : (
+                                <input
+                                  type="number"
+                                  inputMode="numeric"
+                                  min={0}
+                                  max={LIMITS.dinersMax}
+                                  aria-label={label}
+                                  value={diners[targetKey(t)] ?? ''}
+                                  aria-invalid={n === undefined}
+                                  onChange={(e) => setCell(t, e.target.value)}
+                                />
+                              )}
+                              <button
+                                type="button"
+                                className="icon-button"
+                                aria-label={he.recommend.skip(label)}
+                                aria-pressed={n === 0}
+                                title={he.recommend.skipHint}
+                                onClick={() => toggleSkip(t)}
+                              >
+                                ✕
+                              </button>
+                            </div>
+                            <select
+                              className="time-select"
+                              data-time={timeOf(t)}
+                              aria-label={he.time.cell(he.mealTypes[m], formatDayTitle(date))}
+                              value={timeOf(t)}
+                              disabled={n === 0}
+                              onChange={(e) => {
+                                const time = e.target.value as TimeLevel
+                                setTimes((all) => ({ ...all, [targetKey(t)]: time }))
+                              }}
+                            >
+                              {TIME_LEVELS.map((level) => (
+                                <option key={level} value={level}>
+                                  {he.time.levels[level]}
+                                </option>
+                              ))}
+                            </select>
                           </td>
                         )
-                      }
-                      const n = dinersOf(t)
-                      const label = he.recommend.dinersCell(he.mealTypes[m], formatDayTitle(date))
-                      return (
-                        <td key={m} className={n === 0 ? 'skipped' : undefined}>
-                          <div className="diners-cell">
-                            <input
-                              type="number"
-                              inputMode="numeric"
-                              min={0}
-                              max={LIMITS.dinersMax}
-                              aria-label={label}
-                              value={diners[targetKey(t)] ?? ''}
-                              aria-invalid={n === undefined}
-                              onChange={(e) => setCell(t, e.target.value)}
+                      })}
+                    </tr>
+                    {targets
+                      .filter((t) => t.date === date && targetKey(t) === openCell)
+                      .map((t) => (
+                        <tr key="eaters" className="eaters-row">
+                          <td colSpan={columns.length + 1}>
+                            <strong className="small">
+                              {he.mealTypes[t.mealType]}, {weekdayName(date)}
+                            </strong>
+                            <EatersPicker
+                              label={he.recommend.dinersCell(
+                                he.mealTypes[t.mealType],
+                                formatDayTitle(date),
+                              )}
+                              diners={dinersList}
+                              value={eatersAt(t)}
+                              onChange={(value) => setEatersAt(t, value)}
                             />
-                            <button
-                              type="button"
-                              className="icon-button"
-                              aria-label={he.recommend.skip(label)}
-                              aria-pressed={n === 0}
-                              title={he.recommend.skipHint}
-                              onClick={() => toggleSkip(t)}
-                            >
-                              ✕
-                            </button>
-                          </div>
-                          <select
-                            className="time-select"
-                            data-time={timeOf(t)}
-                            aria-label={he.time.cell(he.mealTypes[m], formatDayTitle(date))}
-                            value={timeOf(t)}
-                            disabled={n === 0}
-                            onChange={(e) => {
-                              const time = e.target.value as TimeLevel
-                              setTimes((all) => ({ ...all, [targetKey(t)]: time }))
-                            }}
-                          >
-                            {TIME_LEVELS.map((level) => (
-                              <option key={level} value={level}>
-                                {he.time.levels[level]}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                      )
-                    })}
-                  </tr>
+                          </td>
+                        </tr>
+                      ))}
+                  </Fragment>
                 ))}
               </tbody>
             </table>
@@ -464,11 +553,19 @@ export function RecommendDialog({
                       const items = plan.get(targetKey(t)) ?? []
                       const n = dinersOf(t) ?? 0
                       const cook = cookOf(t)
-                      const gap =
+                      const missing =
                         n > 0 &&
-                        cook !== undefined &&
                         neededCategories(templateFor(settings.mealTemplates, t.mealType), items)
                           .length > 0
+                      const gap = missing && cook !== undefined
+                      // v2.24.0: משבצת ריקה, או סועדים בלי מאכל במנה שפוצלה (DESIGN §5.18)
+                      const waiting = named ? leftOutNames(items, eatersAt(t), dinersList) : []
+                      const dinersGap =
+                        missing &&
+                        !gap &&
+                        items.length > 0 &&
+                        dinerIdsOf(t).length > 0 &&
+                        foods.some((f) => f.likedBy?.length)
                       return (
                         <div key={t.mealType} style={{ display: 'contents' }}>
                           <dt>{he.mealTypes[t.mealType]}</dt>
@@ -485,6 +582,12 @@ export function RecommendDialog({
                                     <span key={index}>
                                       {index > 0 && ' · '}
                                       {i.leftoverFrom ? `${i.name} (${he.week.leftover})` : i.name}
+                                      {i.dinerIds && (
+                                        <span className="muted small item-for">
+                                          {' '}
+                                          ({itemForLabel(i, dinersList)})
+                                        </span>
+                                      )}
                                       {by.length > 0 && (
                                         <span
                                           className="tag request-tag"
@@ -514,8 +617,12 @@ export function RecommendDialog({
                                 })}
                                 <TimeBadge level={timeOf(t)} className="tag" />
                                 {noOvenOf(t) && <span className="tag">{he.limits.noOven}</span>}
-                                {n !== dinersFor(settings, t.mealType) && (
-                                  <span className="tag">{he.week.dinersBadge(n)}</span>
+                                {!usualDiners(t) && (
+                                  <span className="tag diners-badge">
+                                    {named
+                                      ? eatersLabel(eatersAt(t), dinersList)
+                                      : he.week.dinersBadge(n)}
+                                  </span>
                                 )}
                               </>
                             ) : cook ? null : (
@@ -524,6 +631,13 @@ export function RecommendDialog({
                             {gap && (
                               <span className="muted small block">
                                 {he.cooks.gap(nameOf(cook))}
+                              </span>
+                            )}
+                            {(waiting.length > 0 || dinersGap) && (
+                              <span className="muted small block">
+                                {waiting.length > 0
+                                  ? he.diners.leftOut(waiting.join(', '))
+                                  : he.diners.gap}
                               </span>
                             )}
                           </dd>

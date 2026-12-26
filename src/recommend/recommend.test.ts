@@ -664,6 +664,124 @@ describe('dishes prepared only for some of their meals (v2.20.0)', () => {
   })
 })
 
+describe('named diners (v2.24.0)', () => {
+  const likes = (id: string, likedBy?: string[], extra: Partial<Food> = {}) =>
+    food(id, id, { ...(likedBy ? { likedBy } : {}), ...extra })
+  const protein = [{ categories: ['protein' as const] }]
+  const run = (foods: FoodWithId[], extra: Partial<RecommendInput> = {}, seed = 1) =>
+    recommendMeal(
+      input({
+        foods,
+        template: protein,
+        diners: 2,
+        dinerIds: ['a', 'b'],
+        rng: seededRng(seed),
+        ...extra,
+      }),
+    )
+  const seeds = Array.from({ length: 30 }, (_, i) => i + 1)
+
+  it('picks only dishes that everyone at the meal likes', () => {
+    const foods = [likes('onlyA', ['a']), likes('onlyB', ['b']), likes('both', ['a', 'b'])]
+    for (const s of seeds) {
+      expect(ids(run(foods, {}, s))).toEqual(['both'])
+      expect(ids(run(foods, { diners: 1, dinerIds: ['a'] }, s))).not.toContain('onlyB')
+    }
+    // מאכל שלא סומן בו אף אחד מתאים לכולם
+    expect(ids(run([likes('onlyA', ['a']), likes('plain')]))).toEqual(['plain'])
+  })
+
+  it('splits one dish when no single one suits everyone', () => {
+    const items = run([likes('onlyA', ['a']), likes('onlyB', ['b'])], { diners: 3 })
+    expect(items.map((i) => i.dinerIds).sort()).toEqual([['a'], ['b']])
+    // האורח אוכל אחד מהם, והמנות לפי מי שאוכל
+    expect(items.reduce((n, i) => n + (i.servings ?? 0), 0)).toBe(3)
+  })
+
+  it('splits only one component of the meal', () => {
+    const foods = [
+      likes('p1', ['a']),
+      likes('p2', ['b']),
+      likes('c1', ['a'], { categories: ['carb'] }),
+      likes('c2', ['b'], { categories: ['carb'] }),
+    ]
+    const items = run(foods, {
+      template: [{ categories: ['protein'] }, { categories: ['carb'] }],
+    })
+    expect(ids(items).sort()).toEqual(['p1', 'p2'])
+  })
+
+  it('splits only when the whole meal is ready in time', () => {
+    const minutes = (n: number) => ({ prep: { activeMinutes: n } })
+    const foods = [likes('onlyA', ['a'], minutes(20)), likes('onlyB', ['b'], minutes(20))]
+    expect(run(foods, { maxMinutes: 30 })).toEqual([])
+    expect(run(foods, { maxMinutes: 40 })).toHaveLength(2)
+    expect(run(foods)).toHaveLength(2)
+    // פיצול בזמן עדיף על מאכל לכולם שלוקח יותר מהזמן, ובלי פיצול אפשרי הוא נבחר
+    const slow = likes('slow', undefined, minutes(120))
+    expect(run([...foods, slow], { maxMinutes: 40 })).toHaveLength(2)
+    expect(ids(run([...foods, slow], { maxMinutes: 30 }))).toEqual(['slow'])
+  })
+
+  it('uses leftovers for part of the diners without adding preparation', () => {
+    const foods = [
+      likes('left', ['a'], { prep: { activeMinutes: 60 } }),
+      likes('onlyB', ['b'], { prep: { activeMinutes: 20 } }),
+    ]
+    const leftovers = [
+      {
+        foodId: 'left',
+        name: 'left',
+        categories: ['protein' as const],
+        from: '2026-12-07',
+        servings: 3,
+      },
+    ]
+    const items = run(foods, { maxMinutes: 30, leftovers })
+    expect(items.find((i) => i.foodId === 'left')).toMatchObject({
+      leftoverFrom: '2026-12-07',
+      servings: 1,
+      dinerIds: ['a'],
+    })
+    expect(ids(items)).toContain('onlyB')
+  })
+
+  it('completes a requested dish for the diners who do not like it', () => {
+    const target = { date: '2026-12-08', mealType: 'dinner' as const }
+    const plan = recommendMany([target], {
+      foods: [likes('kid', ['b']), likes('onlyA', ['a']), likes('both', ['a', 'b'])],
+      templates: { dinner: protein },
+      usage: new Map(),
+      rng: seededRng(1),
+      diners: 3,
+      dinerIdsFor: () => ['a', 'b'],
+      requestedFor: () => ['kid'],
+    }).get(targetKey(target))!
+    expect(plan[0]).toMatchObject({ foodId: 'kid', dinerIds: ['b'], guests: 1, servings: 2 })
+    expect(plan).toHaveLength(2)
+    expect(plan[1]).toMatchObject({ dinerIds: ['a'], servings: 1 })
+  })
+
+  it('keeps the extra servings of a split dish as leftovers', () => {
+    const plan = recommendMany(
+      [
+        { date: '2026-12-08', mealType: 'dinner' },
+        { date: '2026-12-09', mealType: 'dinner' },
+      ],
+      {
+        foods: [likes('onlyA', ['a'], { yieldServings: 2 }), likes('onlyB', ['b'])],
+        templates: { dinner: protein },
+        usage: new Map(),
+        rng: seededRng(3),
+        dinersFor: () => 2,
+        dinerIdsFor: () => ['a', 'b'],
+      },
+    )
+    const second = plan.get('2026-12-09:dinner')!
+    expect(second.find((i) => i.foodId === 'onlyA')?.leftoverFrom).toBe('2026-12-08')
+  })
+})
+
 describe('dishes with a weekly maximum (v2.23.0)', () => {
   const slot = [{ categories: ['protein' as const] }]
   // ראשון 13 עד שבת 19, ועוד ראשון ושני של השבוע הבא

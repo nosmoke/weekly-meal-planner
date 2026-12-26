@@ -1,4 +1,5 @@
 import type { CookOption } from '../cooks/cooks'
+import type { Diner } from '../data/types'
 import { useState, type FormEvent } from 'react'
 import {
   addFood,
@@ -41,6 +42,8 @@ type Props = {
   shownMeals: MealType[]
   /** v1.10.0: חברי הלוח, לבחירת מי יודע להכין */
   cooks?: CookOption[]
+  /** v2.24.0: רשימת הסועדים, לסימון מי אוהב לאכול (DESIGN §5.17) */
+  diners?: Diner[]
   /** v2.23.0: המגבלות המשותפות, להצגה בלבד (DESIGN §5.16) */
   weekLimits?: readonly WeekLimitWithId[]
   onClose: () => void
@@ -69,6 +72,7 @@ export function FoodEditor({
   allFoods,
   shownMeals,
   cooks = [],
+  diners = [],
   weekLimits = [],
   onClose,
 }: Props) {
@@ -90,6 +94,7 @@ export function FoodEditor({
   const [ovenMinutes, setOvenMinutes] = useState(str(food?.prep?.oven?.minutes))
   const [advanceKind, setAdvanceKind] = useState<AdvanceKind | ''>(food?.prep?.advance?.kind ?? '')
   const [advanceHours, setAdvanceHours] = useState(str(food?.prep?.advance?.hoursBefore))
+  const [likedBy, setLikedBy] = useState<string[]>(food?.likedBy ?? [])
   const [foodCooks, setFoodCooks] = useState<string[]>(food?.cooks ?? [])
   // v2.8.0: כמה ימים השאריות טובות, ועם מה רוטב הולך (DESIGN §5.11)
   const [keepText, setKeepText] = useState(str(food?.keepsDays))
@@ -239,6 +244,9 @@ export function FoodEditor({
       .filter((id) => id !== food?.id && foodsWithNew.some((f) => f.id === id))
       .slice(0, UPGRADES_MAX)
     if (knownUpgrades.length > 0) fields.upgrades = knownUpgrades
+    // רק סועדים שעדיין ברשימה. אף אחד: מתאים לכולם
+    const fans = diners.map((d) => d.id).filter((id) => likedBy.includes(id))
+    if (fans.length > 0) fields.likedBy = fans
     // רק חברים שעדיין בלוח. אף אחד: כל אחד יכול. בלי בחירה מוצגת: בלי שינוי
     const known =
       cooks.length > 1 ? foodCooks.filter((c) => cooks.some((m) => m.id === c)) : foodCooks
@@ -383,6 +391,18 @@ export function FoodEditor({
             />
             <small className="muted">{he.limits.foodDaysHint}</small>
           </div>
+
+          {diners.length > 0 && (
+            <div className="field">
+              <ChipGroup
+                label={he.diners.foodTitle}
+                options={diners.map((d) => ({ value: d.id, label: d.name }))}
+                selected={likedBy}
+                onChange={setLikedBy}
+              />
+              <small className="muted">{he.diners.foodHint}</small>
+            </div>
+          )}
 
           <label className="field">
             <span>{he.limits.foodWeekMax}</span>

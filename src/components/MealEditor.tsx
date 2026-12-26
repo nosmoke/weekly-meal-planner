@@ -18,6 +18,8 @@ import {
   type Day,
   type MealType,
   type Category,
+  type PlannerSettings,
+  dinersFor,
   type WeekDay,
 } from '../data/types'
 import { allowedOn, daysLabel, preparedFor, prepMealsLabel, usesOven } from '../foods/limits'
@@ -43,6 +45,23 @@ import {
 import { weekdayName } from '../week/format'
 import { CATEGORY_ICONS, neededCategories, recentFoods, searchFoods } from '../search/foodSearch'
 import { DEFAULT_SERVE_TIMES, advanceFor, formatTime, planSchedule } from '../prep/prep'
+import {
+  defaultEaters,
+  eatersFields,
+  eatersOf,
+  eatersTotal,
+  groupSize,
+  guestsLeftOut,
+  leftOut,
+  likedByAll,
+  likes,
+  reassignSplits,
+  sameEaters,
+  setItemEaters,
+  type Eaters,
+} from '../diners/diners'
+import { dinerNames, itemForLabel, leftOutNames } from '../diners/labels'
+import { EatersPicker } from './EatersPicker'
 import { ANY_COOK, type CookOption } from '../cooks/cooks'
 import { pairingSuggestions } from '../sauces/sauces'
 import { upgradeSuggestions } from '../upgrades/upgrades'
@@ -55,7 +74,8 @@ type Props = {
   mealType: MealType
   entry?: MealEntry
   foods: FoodWithId[]
-  defaultDiners: number
+  /** הגדרות הלוח, למי אוכל בארוחה (DESIGN §5.17) */
+  settings: PlannerSettings
   templates?: MealTemplates
   /** הימים הטעונים סביב התאריך, לחישוב שאריות (DESIGN §5.4) */
   days: Day[]
@@ -89,7 +109,7 @@ export function MealEditor({
   mealType,
   entry,
   foods,
-  defaultDiners,
+  settings,
   templates,
   days,
   maxMinutesFor,
@@ -104,7 +124,16 @@ export function MealEditor({
   onClose,
 }: Props) {
   const [items, setItems] = useState<MealItem[]>(() => withCurrentFood(entry?.items ?? [], foods))
+  const defaultDiners = Math.max(LIMITS.dinersMin, dinersFor(settings, mealType))
   const [diners, setDiners] = useState(String(entry?.diners ?? defaultDiners))
+  // v2.24.0: מי אוכל, בלוח עם רשימת סועדים (DESIGN §5.17). בלי רשימה: רק המספר למעלה
+  const dinersList = useMemo(() => settings.diners ?? [], [settings.diners])
+  const named = dinersList.length > 0
+  const [eaters, setEaters] = useState<Eaters>(() => eatersOf(entry, settings, mealType))
+  // ארוחה ששמור בה רק מספר: כל שם שמסמנים מחליף סועד אחד בלי שם
+  const countOnly = named && entry !== undefined && !entry.dinerIds
+  const eaterIds = useMemo(() => (named ? eaters.ids : []), [named, eaters.ids])
+  const [whoItem, setWhoItem] = useState<number>()
   const [skipped, setSkipped] = useState(Boolean(entry?.skipped))
   const [note, setNote] = useState(entry?.note ?? '')
   // שעת הגשה ולוח זמנים (DESIGN §5.5, v1.7.0)
@@ -144,8 +173,9 @@ export function MealEditor({
       preparedFor(food, mealType) &&
       !(noOven && usesOven(food)) &&
       isAvailable(food, availableMeat) &&
+      likedByAll(food, eaterIds) &&
       !weekReached(food),
-    [date, mealType, noOven, availableMeat, weekReached],
+    [date, mealType, noOven, availableMeat, eaterIds, weekReached],
   )
 
   // חיפוש חכם (DESIGN §5.7, v1.9.0)
@@ -221,7 +251,7 @@ export function MealEditor({
     return prep ? [{ name: item.name, prep }] : []
   })
 
-  const dinersNumber = Number(diners)
+  const dinersNumber = named ? eatersTotal(eaters) : Number(diners)
   const dinersValid =
     Number.isInteger(dinersNumber) &&
     dinersNumber >= LIMITS.dinersMin &&
@@ -245,13 +275,27 @@ export function MealEditor({
 
   // v1.2.0: מנות הן תמיד מספר. ברירת המחדל: כמה שיוצא מהמאכל, אחרת כמה שחסר מהסוג
   // שלו (v2.17.0), אחרת כמספר הסועדים
-  const addFood = (food: FoodWithId) =>
+  /** מי נשאר בלי מאכל במנה שפוצלה */
+  const withoutDish = named ? leftOutNames(items, eaters, dinersList) : []
+
+  const addFood = (food: FoodWithId) => {
+    // v2.24.0: במנה שפוצלה ויש סועדים בלי מאכל, המאכל החדש הוא בשבילם (DESIGN §5.18)
+    const same = items.filter((i) => i.categories.some((c) => food.categories.includes(c)))
+    const waiting = leftOut(same, eaterIds)
+    const guests = named ? guestsLeftOut(same, eaters.guests) : 0
     addItem({
       foodId: food.id,
       name: food.name,
       categories: food.categories,
-      servings: defaultServings(food, currentDiners, missingOf(food.categories)),
+      ...(waiting.length + guests > 0
+        ? {
+            servings: defaultServings(food, waiting.length + guests),
+            dinerIds: waiting,
+            ...(guests > 0 && { guests }),
+          }
+        : { servings: defaultServings(food, currentDiners, missingOf(food.categories)) }),
     })
+  }
 
   const addFree = () => {
     if (!trimmedSearch || trimmedSearch.length > 100) return
@@ -276,18 +320,32 @@ export function MealEditor({
   }
 
   // שינוי מספר הסועדים מעדכן פריטים שהמנות שלהם היו כמספר הסועדים הקודם
-  const changeDiners = (value: string) => {
-    const next = Number(value)
-    const prev = currentDiners
-    setDiners(value)
+  const updateServings = (prev: number, next: number) => {
     if (!Number.isInteger(next) || next < LIMITS.dinersMin || next > LIMITS.dinersMax) return
     setItems((list) =>
       list.map((item) =>
-        !item.leftoverFrom && plannedServings(item, foodById.get(item.foodId ?? ''), prev) === prev
+        !item.leftoverFrom &&
+        !item.dinerIds &&
+        plannedServings(item, foodById.get(item.foodId ?? ''), prev) === prev
           ? { ...item, servings: next }
           : item,
       ),
     )
+  }
+  const changeDiners = (value: string) => {
+    setDiners(value)
+    updateServings(currentDiners, Number(value))
+  }
+  const changeEaters = (chosen: Eaters) => {
+    const next =
+      countOnly && chosen.ids.length > eaters.ids.length
+        ? { ...chosen, guests: Math.max(0, chosen.guests - 1) }
+        : chosen
+    setEaters(next)
+    setWhoItem(undefined)
+    if (eatersTotal(next) === 0) return
+    setItems((list) => reassignSplits(list, eaters, next, foodById))
+    updateServings(currentDiners, eatersTotal(next))
   }
 
   const handleSearchKey = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -311,8 +369,8 @@ export function MealEditor({
   const servingsOf = (item: MealItem) =>
     item.servings ??
     (item.leftoverFrom
-      ? currentDiners
-      : plannedServings(item, foodById.get(item.foodId ?? ''), currentDiners))
+      ? groupSize(item, currentDiners)
+      : plannedServings(item, foodById.get(item.foodId ?? ''), groupSize(item, currentDiners)))
 
   /**
    * עודף שיישאר, או מחסור שצריך להשלים במאכל אחר. v2.6.0: המחסור נספר לפי סוג המאכל
@@ -338,14 +396,20 @@ export function MealEditor({
       : true
     if (total < currentDiners)
       return last ? he.mealEditor.servingsShort(currentDiners - total) : undefined
-    if (n > currentDiners && item.foodId && !item.leftoverFrom)
-      return he.mealEditor.servingsExtra(n - currentDiners)
+    const eating = groupSize(item, currentDiners)
+    if (n > eating && item.foodId && !item.leftoverFrom)
+      return he.mealEditor.servingsExtra(n - eating)
     return undefined
   }
 
   /** v2.20.0: למה המאכל לא מתאים לארוחה הזו. רק הערה: מה שמוסיפים ידנית נשאר */
-  const limitNote = (food: FoodWithId | undefined): string | undefined => {
+  const limitNote = (
+    food: FoodWithId | undefined,
+    ids: readonly string[] = eaterIds,
+  ): string | undefined => {
     if (!food) return undefined
+    const dislikes = ids.filter((id) => !likes(food, id))
+    if (dislikes.length > 0) return he.diners.notFor(dinerNames(dislikes, dinersList).join(', '))
     if (!isAvailable(food, availableMeat)) return he.meat.unavailable
     if (!allowedOn(food, date)) return daysLabel(food)
     if (!preparedFor(food, mealType)) return prepMealsLabel(food)
@@ -353,6 +417,9 @@ export function MealEditor({
     const reached = weekReached(food)
     return reached && reachedLabel(reached)
   }
+
+  const itemNote = (item: MealItem): string | undefined =>
+    item.leftoverFrom ? undefined : limitNote(foodById.get(item.foodId ?? ''), item.dinerIds)
 
   const itemKey = (item: MealItem) => item.foodId ?? `free:${item.name}`
 
@@ -381,6 +448,7 @@ export function MealEditor({
         locked: keep,
         leftovers: leftoversFor({ date, mealType }, days, foods, keep),
         diners: dinersValid ? dinersNumber : defaultDiners,
+        dinerIds: eaterIds,
         maxMinutes: maxMinutesFor(time),
         cook: activeCook,
         availableMeat,
@@ -424,7 +492,7 @@ export function MealEditor({
       // ארוחה לא רלוונטית: בלי פריטים, ולא מקבלת המלצה
       void persist({
         items: [],
-        diners: currentDiners,
+        ...(named ? eatersFields(eaters, settings) : { diners: currentDiners }),
         source: 'manual',
         skipped: true,
         ...(trimmedNote ? { note: trimmedNote } : {}),
@@ -437,7 +505,8 @@ export function MealEditor({
       !trimmedNote &&
       !cook &&
       noOven === defaultNoOven &&
-      time === defaultTime
+      time === defaultTime &&
+      (!named || sameEaters(eaters, defaultEaters(settings, mealType)))
     ) {
       // ארוחה ריקה: מוחקים אם הייתה, אחרת אין מה לשמור
       if (entry) void persist(null)
@@ -452,11 +521,15 @@ export function MealEditor({
           : {
               ...item,
               servings: item.leftoverFrom
-                ? dinersNumber
-                : plannedServings(item, foodById.get(item.foodId ?? ''), dinersNumber),
+                ? groupSize(item, dinersNumber)
+                : plannedServings(
+                    item,
+                    foodById.get(item.foodId ?? ''),
+                    groupSize(item, dinersNumber),
+                  ),
             },
       ),
-      diners: dinersNumber,
+      ...(named ? eatersFields(eaters, settings) : { diners: dinersNumber }),
       source: recommended ? 'recommended' : (entry?.source ?? 'manual'),
       ...(trimmedNote ? { note: trimmedNote } : {}),
       ...(serveTime && serveTime !== DEFAULT_SERVE_TIMES[mealType] ? { serveTime } : {}),
@@ -562,10 +635,24 @@ export function MealEditor({
                               : undefined
                             return recipe ? <RecipeLink recipe={recipe} /> : null
                           })()}
-                          {!item.leftoverFrom && limitNote(foodById.get(item.foodId ?? '')) && (
-                            <span className="tag limit-tag">
-                              {limitNote(foodById.get(item.foodId ?? ''))}
-                            </span>
+                          {itemNote(item) && (
+                            <span className="tag limit-tag">{itemNote(item)}</span>
+                          )}
+                          {/* v2.24.0: בשביל מי המאכל, במנה שמפוצלת בין סועדים (DESIGN §5.18) */}
+                          {named && eatersTotal(eaters) > 1 && !readOnly ? (
+                            <button
+                              type="button"
+                              className="link-button small item-who"
+                              aria-expanded={whoItem === index}
+                              aria-label={`${he.diners.itemWho(item.name)}: ${itemForLabel(item, dinersList) ?? he.diners.forAll}`}
+                              onClick={() => setWhoItem(whoItem === index ? undefined : index)}
+                            >
+                              {itemForLabel(item, dinersList) ?? he.diners.forAll} ▾
+                            </button>
+                          ) : (
+                            item.dinerIds && (
+                              <small className="muted">{itemForLabel(item, dinersList)}</small>
+                            )
                           )}
                           {/* v2.6.0: ההערה מתחת לשם, כדי שכפתורי המנות לא יזוזו כשהיא משתנה */}
                           {servingsNote(item, index) && (
@@ -582,16 +669,7 @@ export function MealEditor({
                             min={1}
                             max={99}
                             title={he.mealEditor.servingsHint}
-                            value={
-                              item.servings ??
-                              (item.leftoverFrom
-                                ? currentDiners
-                                : plannedServings(
-                                    item,
-                                    foodById.get(item.foodId ?? ''),
-                                    currentDiners,
-                                  ))
-                            }
+                            value={servingsOf(item)}
                             onChange={(e) => setServings(index, e.target.value)}
                           />
                         </label>
@@ -615,15 +693,43 @@ export function MealEditor({
                               type="button"
                               className="icon-button"
                               aria-label={he.mealEditor.remove(item.name)}
-                              onClick={() => setItems((list) => list.filter((_, i) => i !== index))}
+                              onClick={() => {
+                                setWhoItem(undefined)
+                                setItems((list) => list.filter((_, i) => i !== index))
+                              }}
                             >
                               ✕
                             </button>
                           </>
                         )}
+                        {named && !readOnly && whoItem === index && (
+                          <EatersPicker
+                            label={he.diners.itemWho(item.name)}
+                            diners={dinersList.filter((d) => eaters.ids.includes(d.id))}
+                            guestsMax={eaters.guests}
+                            value={
+                              item.dinerIds
+                                ? { ids: item.dinerIds, guests: item.guests ?? 0 }
+                                : eaters
+                            }
+                            onChange={(chosen) => {
+                              if (eatersTotal(chosen) === 0) return
+                              setItems((list) =>
+                                list.map((it, i) =>
+                                  i === index ? setItemEaters(it, chosen, eaters) : it,
+                                ),
+                              )
+                            }}
+                          />
+                        )}
                       </li>
                     ))}
                   </ul>
+                )}
+                {withoutDish.length > 0 && (
+                  <p className="muted small" role="status">
+                    {he.diners.leftOut(withoutDish.join(', '))}
+                  </p>
                 )}
                 {!readOnly && <p className="muted small">{he.mealEditor.servingsHint}</p>}
               </div>
@@ -792,7 +898,19 @@ export function MealEditor({
                 </div>
               )}
 
-              <label className="field">
+              {named && (
+                <div className="field">
+                  <span>{he.diners.who}</span>
+                  <EatersPicker
+                    label={he.diners.who}
+                    diners={dinersList}
+                    value={eaters}
+                    onChange={changeEaters}
+                  />
+                  {!dinersValid && <small className="error">{he.diners.pickOne}</small>}
+                </div>
+              )}
+              <label className="field" hidden={named}>
                 <span>{he.mealEditor.diners}</span>
                 <input
                   type="number"
@@ -803,7 +921,7 @@ export function MealEditor({
                   onChange={(e) => changeDiners(e.target.value)}
                   aria-invalid={!dinersValid}
                 />
-                {!dinersValid && (
+                {!named && !dinersValid && (
                   <small className="error">
                     {he.settings.invalidDiners(LIMITS.dinersMin, LIMITS.dinersMax)}
                   </small>
