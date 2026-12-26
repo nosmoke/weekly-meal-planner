@@ -635,3 +635,29 @@ test(
     }
   },
 )
+
+// באג: מאכל שנוצר הרגע עדיין בלי createdAt מהשרת, והשמירה של עריכה שלו נדחתה בכללים
+test(
+  'a dish edited before the server confirmed it can be saved',
+  { tag: '@v2.23.0' },
+  async ({ page, context }) => {
+    await signInToWeek(page, GUY.email, GUY.name)
+    await goTo(page, '#/foods')
+    const row = (name: string) =>
+      page.locator('.food-list li', { has: page.locator('.food-name', { hasText: name }) })
+    const editor = page.getByRole('dialog')
+    await row('אורז').first().getByRole('button', { name: /עריכ/ }).click()
+
+    // בלי רשת, כדי שהשרת בוודאות עוד לא אישר את המאכל כשפותחים אותו לעריכה
+    await context.setOffline(true)
+    await editor.getByLabel('הוספת שדרוג למנה').fill('בצל מטוגן')
+    await editor.getByRole('button', { name: '+ ירק' }).click()
+    await editor.getByRole('button', { name: 'ביטול' }).click()
+    await row('בצל מטוגן').getByRole('button', { name: /עריכ/ }).click()
+    await editor.getByLabel('עד כמה פעמים בשבוע').fill('2')
+    await context.setOffline(false)
+    await editor.getByRole('button', { name: 'שמירה' }).click()
+    await expect(editor).toBeHidden({ timeout: 30_000 })
+    await expect(row('בצל מטוגן')).toContainText('עד 2 פעמים בשבוע')
+  },
+)
