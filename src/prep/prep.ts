@@ -1,4 +1,12 @@
-import { MEAL_TYPES, type Day, type Food, type MealType, type PlannerSettings } from '../data/types'
+import {
+  MEAL_TYPES,
+  type Day,
+  type Food,
+  type MealType,
+  type PlannerSettings,
+  type TimeLevel,
+  type WeekDay,
+} from '../data/types'
 import { addDays, dayOfWeek, type ISODate } from '../week/dates'
 
 /**
@@ -28,8 +36,12 @@ export const DEFAULT_SERVE_TIMES: Record<MealType, string> = {
   dinner: '19:00',
 }
 
-/** ברירת מחדל ל"מאכל זריז" ביום עם מעט זמן */
+/** ברירת מחדל ל"מאכל זריז" בארוחה עם מעט זמן */
 export const DEFAULT_QUICK_MAX_MINUTES = 30
+/** v2.22.0: ברירת מחדל לארוחה עם זמן רגיל */
+export const DEFAULT_NORMAL_MAX_MINUTES = 60
+/** הגבולות שאפשר לקבוע בהגדרות, בדקות (כמו בכללים) */
+export const TIME_MINUTES = { min: 5, max: 240 } as const
 
 const isWhole = (n: unknown, min: number, max: number): n is number =>
   typeof n === 'number' && Number.isInteger(n) && n >= min && n <= max
@@ -77,17 +89,50 @@ export function isQuick(food: Pick<Food, 'prep'>, maxMinutes: number): boolean {
   return total === undefined || total <= maxMinutes
 }
 
+type TimeSettings = Pick<PlannerSettings, 'mealTimes' | 'quickDays'>
+
 /**
- * הגבול לארוחה ביום הזה, אם הוא יום עם מעט זמן: מסומן ביום עצמו, או יום קבוע
- * בהגדרות הלוח. אחרת undefined.
+ * ברירת המחדל של הלוח: כמה זמן יש לארוחה הזו ביום הזה בשבוע (v2.22.0). לוח שעוד לא
+ * שמר `mealTimes`: מעט זמן בכל הארוחות של הימים שב-`quickDays` הישן.
  */
-export function quickLimit(
+export function defaultTime(
+  settings: TimeSettings,
+  weekday: WeekDay,
+  mealType: MealType,
+): TimeLevel {
+  if (settings.mealTimes) return settings.mealTimes[`${weekday}-${mealType}`] ?? 'normal'
+  return settings.quickDays?.includes(weekday) ? 'little' : 'normal'
+}
+
+/** כמה זמן יש כשלא נקבע בארוחה עצמה: היום כולו מסומן "מעט זמן", או ברירת המחדל של הלוח */
+export function inheritedTime(
   date: ISODate,
+  mealType: MealType,
   day: Pick<Day, 'quick'> | undefined,
-  settings: Pick<PlannerSettings, 'quickDays' | 'quickMaxMinutes'>,
+  settings: TimeSettings,
+): TimeLevel {
+  return day?.quick === true ? 'little' : defaultTime(settings, dayOfWeek(date), mealType)
+}
+
+/** כמה זמן יש לארוחה: מה שנקבע בה, ואם לא, לפי היום והלוח (DESIGN §5.5, v2.22.0) */
+export function mealTime(
+  date: ISODate,
+  mealType: MealType,
+  day: Pick<Day, 'quick' | 'meals'> | undefined,
+  settings: TimeSettings,
+): TimeLevel {
+  return day?.meals[mealType]?.time ?? inheritedTime(date, mealType, day, settings)
+}
+
+/** עד כמה דקות מכינים מאכל בכל רמה. undefined: בלי הגבלה */
+export function maxMinutesOf(
+  level: TimeLevel,
+  settings: Pick<PlannerSettings, 'quickMaxMinutes' | 'normalMaxMinutes'>,
 ): number | undefined {
-  const quick = day?.quick === true || (settings.quickDays ?? []).includes(dayOfWeek(date))
-  return quick ? (settings.quickMaxMinutes ?? DEFAULT_QUICK_MAX_MINUTES) : undefined
+  if (level === 'lots') return undefined
+  return level === 'little'
+    ? (settings.quickMaxMinutes ?? DEFAULT_QUICK_MAX_MINUTES)
+    : (settings.normalMaxMinutes ?? DEFAULT_NORMAL_MAX_MINUTES)
 }
 
 // ---------- שעות ----------

@@ -55,6 +55,51 @@ beforeEach(async () => {
   await allow(env, alice, bob, carol)
 })
 
+/** לוח עם כל ההגדרות מלאות, לבדיקת מגבלת 1,000 הביטויים לבקשה */
+function fullSettings() {
+  const week = Object.fromEntries(
+    ['0', '1', '2', '3', '4', '5', '6'].map((d) => [
+      d,
+      {
+        breakfast: 'any',
+        morningSnack: 'alice',
+        lunch: 'alice',
+        afternoonSnack: 'bob',
+        dinner: 'bob',
+      },
+    ]),
+  )
+  return {
+    snacksEnabled: true,
+    shownMeals: ['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'],
+    mealCooks: week,
+    guestCooks: { g_kid: { name: 'ילד' } },
+    mealDiners: { breakfast: 2, morningSnack: 1, lunch: 2, afternoonSnack: 1, dinner: 3 },
+    quickDays: [1, 3],
+    quickMaxMinutes: 30,
+    // v2.22.0: וזמן לכל ארוחה
+    normalMaxMinutes: 60,
+    mealTimes: Object.fromEntries(
+      ['0', '1', '2', '3', '4', '5', '6'].flatMap((d) =>
+        ['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'].map((m) => [
+          `${d}-${m}`,
+          'little',
+        ]),
+      ),
+    ),
+    // v2.20.0: גם תבנית לכל ארוחה
+    mealTemplates: {
+      breakfast: [{ categories: ['protein'] }],
+      morningSnack: [{ categories: ['fruit'] }],
+      lunch: [{ categories: ['protein'], protein: 'meat' }],
+      afternoonSnack: [{ categories: ['fruit'] }],
+      dinner: [{ categories: ['carb'], carb: 'small' }],
+    },
+    noOvenMeals: ['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'],
+    kosherSeparation: false,
+  }
+}
+
 describe('allowedUsers', () => {
   it('lets a user read only their own entry', async () => {
     await assertSucceeds(getDoc(doc(as(env, alice), 'allowedUsers', alice.email)))
@@ -480,6 +525,32 @@ describe('planners: update and delete', () => {
     await assertFails(save({ noOvenMeals: true }))
   })
 
+  it('validates how much time each meal has (v2.22.0)', async () => {
+    const save = (extra: object) =>
+      updateDoc(doc(as(env, bob), 'planners', 'p1'), {
+        settings: { ...settings, ...extra },
+        updatedAt: serverTimestamp(),
+      })
+    await assertSucceeds(save({ mealTimes: { '0-dinner': 'little', '6-lunch': 'lots' } }))
+    await assertSucceeds(save({ quickMaxMinutes: 20, normalMaxMinutes: 90 }))
+    await assertFails(save({ mealTimes: { '0-brunch': 'little' } }))
+    await assertFails(save({ mealTimes: { '7-dinner': 'little' } }))
+    await assertFails(save({ mealTimes: { '0-dinner': 'none' } }))
+    await assertFails(save({ mealTimes: { '0-dinner': 5 } }))
+    await assertFails(save({ mealTimes: ['0-dinner'] }))
+    await assertFails(save({ normalMaxMinutes: 4 }))
+    await assertFails(save({ normalMaxMinutes: 241 }))
+    // הגדרות בלי שדה חובה, או שאינן מפה
+    const { weekStartDay: _start, ...noStart } = settings
+    for (const bad of [noStart, 'settings', ['weekStartDay']])
+      await assertFails(
+        updateDoc(doc(as(env, bob), 'planners', 'p1'), {
+          settings: bad,
+          updatedAt: serverTimestamp(),
+        }),
+      )
+  })
+
   // באג v2.8.1: טבלה מלאה של מבשלים עברה את מגבלת 1,000 הביטויים, והשמירה נדחתה
   it('saves a full week of cooks with every other setting (v2.8.2)', async () => {
     const save = (extra: object) =>
@@ -487,39 +558,7 @@ describe('planners: update and delete', () => {
         settings: { ...settings, ...extra },
         updatedAt: serverTimestamp(),
       })
-    const week = Object.fromEntries(
-      ['0', '1', '2', '3', '4', '5', '6'].map((d) => [
-        d,
-        {
-          breakfast: 'any',
-          morningSnack: 'alice',
-          lunch: 'alice',
-          afternoonSnack: 'bob',
-          dinner: 'bob',
-        },
-      ]),
-    )
-    await assertSucceeds(
-      save({
-        snacksEnabled: true,
-        shownMeals: ['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'],
-        mealCooks: week,
-        guestCooks: { g_kid: { name: 'ילד' } },
-        mealDiners: { breakfast: 2, morningSnack: 1, lunch: 2, afternoonSnack: 1, dinner: 3 },
-        quickDays: [1, 3],
-        quickMaxMinutes: 30,
-        // v2.20.0: גם תבנית לכל ארוחה
-        mealTemplates: {
-          breakfast: [{ categories: ['protein'] }],
-          morningSnack: [{ categories: ['fruit'] }],
-          lunch: [{ categories: ['protein'], protein: 'meat' }],
-          afternoonSnack: [{ categories: ['fruit'] }],
-          dinner: [{ categories: ['carb'], carb: 'small' }],
-        },
-        noOvenMeals: ['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner'],
-        kosherSeparation: false,
-      }),
-    )
+    await assertSucceeds(save(fullSettings()))
   })
 
   it('lets the owner and editors change the name and settings', async () => {
@@ -767,9 +806,9 @@ describe('planner subcollections', () => {
     await assertFails(save({ mealTypes, prepMeals: 'dinner' }))
   })
 
-  it('accepts noOven on a meal only as a boolean, also on a full day (v2.20.0)', async () => {
+  it('accepts noOven and time on a meal, also on a full day (v2.20.0, v2.22.0)', async () => {
     const db = as(env, bob)
-    const save = (noOven: unknown) => {
+    const save = (noOven: unknown, time: unknown = 'little') => {
       const meal = {
         items: [],
         diners: 2,
@@ -778,6 +817,7 @@ describe('planner subcollections', () => {
         serveTime: '19:00',
         cook: 'any',
         noOven,
+        time,
       }
       return setDoc(doc(db, 'planners/p1/days/2026-12-10'), {
         date: '2026-12-10',
@@ -795,6 +835,28 @@ describe('planner subcollections', () => {
     await assertSucceeds(save(true))
     await assertSucceeds(save(false))
     await assertFails(save('yes'))
+    await assertSucceeds(save(true, 'lots'))
+    await assertFails(save(true, 'none'))
+    // שדות חובה וסוגים, גם בלי בדיקה נפרדת לכל אחד
+    const { source: _source, ...noSource } = { items: [], diners: 2, source: 'manual' }
+    for (const bad of [
+      noSource,
+      { items: [], source: 'manual' },
+      { diners: 2, source: 'manual' },
+      { items: [], diners: 2, source: 5 },
+      { items: [], diners: 2, source: 'manual', serveTime: 19 },
+      'dinner',
+      ['dinner'],
+    ])
+      await assertFails(
+        setDoc(doc(db, 'planners/p1/days/2026-12-10'), {
+          date: '2026-12-10',
+          meals: { dinner: bad },
+          updatedAt: serverTimestamp(),
+          updatedBy: bob.uid,
+        }),
+      )
+    await assertFails(save(true, true))
   })
 
   it('validates where the recipe is, and the Paprika id', async () => {
@@ -1405,6 +1467,24 @@ describe('sharing: invites', () => {
     await assertFails(join(dave, 'editor'))
     await assertSucceeds(join(dave, 'viewer'))
     await assertSucceeds(getDoc(doc(as(env, dave), 'planners', 'p1')))
+  })
+
+  // v2.22.0: גם כשכל ההגדרות מלאות (מגבלת 1,000 הביטויים)
+  it('lets members join, leave and be removed on a board with every setting', async () => {
+    await seed(env, (db) =>
+      updateDoc(doc(db, 'planners', 'p1'), { settings: { ...settings, ...fullSettings() } }),
+    )
+    await seedInvite(dave.email, 'editor')
+    await assertSucceeds(join(dave, 'editor'))
+    const without = (uid: string) => ({
+      [`members.${uid}`]: deleteField(),
+      memberIds: arrayRemove(uid),
+      [`memberInfo.${uid}`]: deleteField(),
+      [`settings.guestCooks.${uid}`]: { name: uid },
+      updatedAt: serverTimestamp(),
+    })
+    await assertSucceeds(updateDoc(doc(as(env, dave), 'planners', 'p1'), without('dave')))
+    await assertSucceeds(updateDoc(doc(as(env, alice), 'planners', 'p1'), without('carol')))
   })
 
   it('blocks joining without a pending invite', async () => {

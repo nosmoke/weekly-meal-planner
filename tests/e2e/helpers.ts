@@ -190,3 +190,23 @@ export async function chooseShownMeals(board: Locator, meals: string[]): Promise
     await expect(box).toBeChecked({ checked: meals.includes(meal) })
   }
 }
+
+/** v2.22.0: כותב הגדרות ללוח של המשתמש ישר בשרת (ערכי REST), כמו לוח מגרסה ישנה */
+export async function seedSettings(email: string, fields: Record<string, object>): Promise<void> {
+  const uid = await uidOf(email)
+  const plannerId = (
+    (await serverField(`users/${uid}`, ['defaultPlannerId'])) as { stringValue: string }
+  ).stringValue
+  const mask = Object.keys(fields)
+    .map((f) => `updateMask.fieldPaths=settings.${f}`)
+    .join('&')
+  const r = await fetch(
+    `${FIRESTORE}/v1/projects/${PROJECT}/databases/(default)/documents/planners/${plannerId}?${mask}`,
+    {
+      method: 'PATCH',
+      headers: ADMIN,
+      body: JSON.stringify({ fields: { settings: { mapValue: { fields } } } }),
+    },
+  )
+  if (!r.ok) throw new Error(`seedSettings failed: ${r.status} ${await r.text()}`)
+}

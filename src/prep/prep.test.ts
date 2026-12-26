@@ -3,7 +3,10 @@ import {
   advanceFor,
   advanceTasks,
   formatTime,
+  defaultTime,
   isQuick,
+  maxMinutesOf,
+  mealTime,
   parseTime,
   planSchedule,
   sanitizePrep,
@@ -54,6 +57,42 @@ describe('times', () => {
     expect(parseTime('24:00')).toBeUndefined()
     expect(formatTime(1170)).toBe('19:30')
     expect(formatTime(-60)).toBe('23:00')
+  })
+})
+
+describe('time levels of a meal (v2.22.0)', () => {
+  // 2026-12-20 הוא יום ראשון
+  const sunday = '2026-12-20'
+  const settings = { mealTimes: { '0-dinner': 'little' as const, '6-dinner': 'lots' as const } }
+  const meal = { items: [], diners: 2, source: 'manual' as const }
+
+  it('takes the meal first, then the day, then the board', () => {
+    expect(mealTime(sunday, 'dinner', undefined, settings)).toBe('little')
+    expect(mealTime(sunday, 'lunch', undefined, settings)).toBe('normal')
+    expect(mealTime('2026-12-26', 'dinner', undefined, settings)).toBe('lots')
+    expect(mealTime(sunday, 'lunch', { quick: true, meals: {} }, settings)).toBe('little')
+    expect(
+      mealTime(
+        sunday,
+        'dinner',
+        { quick: true, meals: { dinner: { ...meal, time: 'lots' } } },
+        settings,
+      ),
+    ).toBe('lots')
+  })
+
+  it('reads the old quick days as little time in every meal, until mealTimes is saved', () => {
+    expect(defaultTime({ quickDays: [0] }, 0, 'breakfast')).toBe('little')
+    expect(defaultTime({ quickDays: [0] }, 1, 'breakfast')).toBe('normal')
+    expect(defaultTime({ quickDays: [0], mealTimes: {} }, 0, 'breakfast')).toBe('normal')
+  })
+
+  it('has a limit in minutes for little and normal, and none for lots', () => {
+    expect(maxMinutesOf('little', {})).toBe(30)
+    expect(maxMinutesOf('normal', {})).toBe(60)
+    expect(maxMinutesOf('lots', { quickMaxMinutes: 5, normalMaxMinutes: 5 })).toBeUndefined()
+    expect(maxMinutesOf('little', { quickMaxMinutes: 20 })).toBe(20)
+    expect(maxMinutesOf('normal', { normalMaxMinutes: 90 })).toBe(90)
   })
 })
 

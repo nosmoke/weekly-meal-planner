@@ -63,6 +63,7 @@ export async function saveMeal(
  * מסמן יום כ"מעט זמן" או מבטל (DESIGN §5.5, v1.7.0).
  * v2.6.0: יום שכבר קיים מתעדכן בלי לגעת ב-meals. מפה ריקה במיזוג (merge) לא מתמזגת
  * אלא מחליפה את כל הארוחות, וכך נמחקו הארוחות של היום. רק יום חדש נוצר עם meals ריק.
+ * v2.22.0: הסימון חל על כל הארוחות של היום, ולכן מה שנקבע בארוחות עצמן (`overrides`) נמחק.
  */
 export async function setDayQuick(
   plannerId: string,
@@ -70,10 +71,12 @@ export async function setDayQuick(
   date: ISODate,
   quick: boolean,
   dayExists: boolean,
+  overrides: MealType[] = [],
 ): Promise<void> {
   if (dayExists) {
     await updateDoc(doc(daysCollection(plannerId), date), {
       quick: quick ? true : deleteField(),
+      ...Object.fromEntries(overrides.map((m) => [`meals.${m}.time`, deleteField()])),
       updatedAt: serverTimestamp(),
       updatedBy: uid,
     })

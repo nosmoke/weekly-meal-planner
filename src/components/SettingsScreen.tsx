@@ -10,18 +10,28 @@ import {
   type PlannerWithId,
   type Role,
   type WeekDay,
+  TIME_LEVELS,
+  type MealTimes,
+  type TimeLevel,
   canEditRole,
 } from '../data/types'
 import { he } from '../i18n/he'
 import { SettingsCard } from './SettingsCard'
 import { ChipGroup } from './ChipGroup'
-import { DEFAULT_QUICK_MAX_MINUTES } from '../prep/prep'
+import {
+  DEFAULT_NORMAL_MAX_MINUTES,
+  DEFAULT_QUICK_MAX_MINUTES,
+  TIME_MINUTES,
+  defaultTime,
+} from '../prep/prep'
 import { cookOptions } from '../cooks/cooks'
 
 type Props = {
   planner: PlannerWithId
   role: Role
 }
+
+const WEEK_DAYS: readonly WeekDay[] = [0, 1, 2, 3, 4, 5, 6]
 
 type Status = 'idle' | 'saving' | 'saved' | 'error'
 
@@ -41,12 +51,28 @@ export function SettingsScreen({ planner, role }: Props) {
         MEAL_TYPES.map((m) => [m, String(dinersFor(planner.settings, m))]),
       ) as Record<MealType, string>,
   )
-  // v1.7.0: ימים קבועים עם מעט זמן (DESIGN §5.5)
-  const [quickDays, setQuickDays] = useState<string[]>(
-    (planner.settings.quickDays ?? []).map(String),
+  // v2.22.0: כמה זמן יש לכל ארוחה, בכל יום בשבוע (DESIGN §5.5). לוח ששמר ימים שלמים
+  // עם מעט זמן (v1.7.0) מתחיל מ"מעט" בכל הארוחות של אותם ימים. נשמר רק מה שלא רגיל
+  const [mealTimes, setMealTimes] = useState<MealTimes>(() =>
+    Object.fromEntries(
+      WEEK_DAYS.flatMap((d) =>
+        MEAL_TYPES.map((m) => [`${d}-${m}`, defaultTime(planner.settings, d, m)]),
+      ).filter(([, level]) => level !== 'normal'),
+    ),
   )
+  const setMealTime = (day: WeekDay, mealType: MealType, level: TimeLevel) => {
+    setMealTimes((all) => {
+      const key = `${day}-${mealType}` as const
+      const { [key]: _old, ...others } = all
+      return level === 'normal' ? others : { ...others, [key]: level }
+    })
+    setStatus('idle')
+  }
   const [quickMax, setQuickMax] = useState(
     String(planner.settings.quickMaxMinutes ?? DEFAULT_QUICK_MAX_MINUTES),
+  )
+  const [normalMax, setNormalMax] = useState(
+    String(planner.settings.normalMaxMinutes ?? DEFAULT_NORMAL_MAX_MINUTES),
   )
   // v1.10.1: מי מבשל בכל ארוחה בכל יום (DESIGN §5.8). ריק: לא משנה.
   // לוח ששמר ב-v1.10.0 מבשל לכל יום מתחיל ממנו בכל הארוחות של אותו יום
@@ -78,19 +104,25 @@ export function SettingsScreen({ planner, role }: Props) {
   }
   const mealDinersValid = MEAL_TYPES.every((m) => validCount(mealDiners[m]))
   const quickMaxNumber = Number(quickMax)
-  const quickMaxValid =
-    Number.isInteger(quickMaxNumber) && quickMaxNumber >= 5 && quickMaxNumber <= 240
+  const normalMaxNumber = Number(normalMax)
+  const validMinutes = (n: number) =>
+    Number.isInteger(n) && n >= TIME_MINUTES.min && n <= TIME_MINUTES.max
+  const quickMaxValid = validMinutes(quickMaxNumber)
+  const normalMaxValid = validMinutes(normalMaxNumber) && normalMaxNumber >= quickMaxNumber
+  const timesValid = quickMaxValid && normalMaxValid
   const shownMeals = MEAL_TYPES.filter((m) => chosenMeals.includes(m))
   const shownMealsValid = shownMeals.length > 0
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
-    if (readOnly || !nameValid || !mealDinersValid || !quickMaxValid || !shownMealsValid) return
+    if (readOnly || !nameValid || !mealDinersValid || !timesValid || !shownMealsValid) return
     setStatus('saving')
     try {
       const {
         dayCooks: _legacy,
         mealCooks: _old,
+        quickDays: _oldQuickDays,
+        mealTimes: _oldTimes,
         kosherSeparation: _removed,
         ...rest
       } = planner.settings
@@ -102,13 +134,14 @@ export function SettingsScreen({ planner, role }: Props) {
         settings: {
           ...rest,
           ...(Object.keys(chosenCooks).length > 0 ? { mealCooks: chosenCooks } : {}),
+          ...(Object.keys(mealTimes).length > 0 ? { mealTimes } : {}),
           weekStartDay,
           mealDiners: Object.fromEntries(MEAL_TYPES.map((m) => [m, Number(mealDiners[m])])),
           shownMeals,
           // גרסאות ישנות מציגות ארוחות ביניים לפי השדה הזה
           snacksEnabled: shownMeals.some((m) => SNACK_MEAL_TYPES.includes(m)),
-          quickDays: quickDays.map(Number).sort() as WeekDay[],
           quickMaxMinutes: quickMaxNumber,
+          normalMaxMinutes: normalMaxNumber,
         },
       })
       setStatus('saved')
@@ -206,23 +239,57 @@ export function SettingsScreen({ planner, role }: Props) {
           </fieldset>
 
           <div className="field quick-settings">
-            <ChipGroup
-              label={he.quick.settingsTitle}
-              options={he.weekDays.map((d, i) => ({ value: String(i), label: d }))}
-              selected={quickDays}
-              onChange={(next) => {
-                setQuickDays(next)
-                setStatus('idle')
-              }}
-            />
-            <small className="muted">{he.quick.settingsHint}</small>
+            <fieldset className="field meal-cooks">
+              <legend>{he.time.settingsTitle}</legend>
+              <small className="muted">{he.time.settingsHint}</small>
+              <div className="meal-cooks-wrap">
+                <table className="meal-cooks-table time-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">
+                        <span className="visually-hidden">{he.recommend.dayColumn}</span>
+                      </th>
+                      {shownMeals.map((m) => (
+                        <th key={m} scope="col">
+                          {he.mealTypes[m]}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {WEEK_DAYS.map((day) => (
+                      <tr key={day}>
+                        <th scope="row">{he.weekDays[day]}</th>
+                        {shownMeals.map((m) => (
+                          <td key={m}>
+                            <select
+                              className="time-select"
+                              data-time={mealTimes[`${day}-${m}`] ?? 'normal'}
+                              aria-label={he.time.settingsCell(he.mealTypes[m], he.weekDays[day])}
+                              value={mealTimes[`${day}-${m}`] ?? 'normal'}
+                              onChange={(e) => setMealTime(day, m, e.target.value as TimeLevel)}
+                            >
+                              {TIME_LEVELS.map((level) => (
+                                <option key={level} value={level}>
+                                  {he.time.levels[level]}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </fieldset>
             <label className="field">
-              <span>{he.quick.maxMinutes}</span>
+              <span>{he.time.littleMax}</span>
               <input
                 type="number"
                 inputMode="numeric"
-                min={5}
-                max={240}
+                min={TIME_MINUTES.min}
+                max={TIME_MINUTES.max}
                 value={quickMax}
                 onChange={(e) => {
                   setQuickMax(e.target.value)
@@ -230,7 +297,23 @@ export function SettingsScreen({ planner, role }: Props) {
                 }}
                 aria-invalid={!quickMaxValid}
               />
-              {!quickMaxValid && <small className="error">{he.quick.invalidMax}</small>}
+              {!quickMaxValid && <small className="error">{he.time.invalidMax}</small>}
+            </label>
+            <label className="field">
+              <span>{he.time.normalMax}</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={TIME_MINUTES.min}
+                max={TIME_MINUTES.max}
+                value={normalMax}
+                onChange={(e) => {
+                  setNormalMax(e.target.value)
+                  setStatus('idle')
+                }}
+                aria-invalid={!normalMaxValid}
+              />
+              {!normalMaxValid && <small className="error">{he.time.invalidNormalMax}</small>}
             </label>
           </div>
 
@@ -285,7 +368,7 @@ export function SettingsScreen({ planner, role }: Props) {
               <button
                 type="submit"
                 className="button-primary"
-                disabled={!nameValid || !mealDinersValid || !quickMaxValid || !shownMealsValid}
+                disabled={!nameValid || !mealDinersValid || !timesValid || !shownMealsValid}
               >
                 {status === 'saving' ? he.settings.saving : he.settings.save}
               </button>

@@ -10,6 +10,8 @@ import { saveMeal } from '../data/days'
 import { createFood, type FoodWithId } from '../data/foods'
 import {
   LIMITS,
+  TIME_LEVELS,
+  type TimeLevel,
   type MealEntry,
   type MealItem,
   type MealTemplates,
@@ -55,8 +57,10 @@ type Props = {
   templates?: MealTemplates
   /** הימים הטעונים סביב התאריך, לחישוב שאריות (DESIGN §5.4) */
   days: Day[]
-  /** v1.7.0: יום עם מעט זמן: ההמלצה בוחרת מאכלים עד כמה דקות */
-  quickMinutes?: number
+  /** v2.22.0: עד כמה דקות מכינים מאכל בכל רמת זמן. undefined: בלי הגבלה */
+  maxMinutesFor: (level: TimeLevel) => number | undefined
+  /** v2.22.0: כמה זמן יש כשלא נקבע אחרת בארוחה: לפי היום והגדרות הלוח */
+  defaultTime?: TimeLevel
   /** v1.10.0: חברי הלוח, לבחירת מבשל, והמבשל הקבוע של הארוחה ביום הזה (DESIGN §5.8) */
   cooks?: CookOption[]
   defaultCook?: string
@@ -82,7 +86,8 @@ export function MealEditor({
   defaultDiners,
   templates,
   days,
-  quickMinutes,
+  maxMinutesFor,
+  defaultTime = 'normal',
   cooks = [],
   defaultCook,
   availableMeat = null,
@@ -114,6 +119,8 @@ export function MealEditor({
   // v2.20.0: בלי תנור, ומאכלים שמכינים רק בחלק מהימים (DESIGN §5.14). v2.21.0: ובשר שזמין
   // השבוע (§5.15)
   const [noOven, setNoOven] = useState(entry?.noOven ?? defaultNoOven)
+  // v2.22.0: כמה זמן יש לארוחה הזו (DESIGN §5.5)
+  const [time, setTime] = useState<TimeLevel>(entry?.time ?? defaultTime)
   const suits = useCallback(
     (food: FoodWithId) =>
       allowedOn(food, date) &&
@@ -354,7 +361,7 @@ export function MealEditor({
         locked: keep,
         leftovers: leftoversFor({ date, mealType }, days, foods, keep),
         diners: dinersValid ? dinersNumber : defaultDiners,
-        maxMinutes: quickMinutes,
+        maxMinutes: maxMinutesFor(time),
         cook: activeCook,
         availableMeat,
         noOven,
@@ -404,7 +411,13 @@ export function MealEditor({
       return
     }
     if (!dinersValid) return
-    if (items.length === 0 && !trimmedNote && !cook && noOven === defaultNoOven) {
+    if (
+      items.length === 0 &&
+      !trimmedNote &&
+      !cook &&
+      noOven === defaultNoOven &&
+      time === defaultTime
+    ) {
       // ארוחה ריקה: מוחקים אם הייתה, אחרת אין מה לשמור
       if (entry) void persist(null)
       else onClose()
@@ -428,6 +441,7 @@ export function MealEditor({
       ...(serveTime && serveTime !== DEFAULT_SERVE_TIMES[mealType] ? { serveTime } : {}),
       ...(cook ? { cook } : {}),
       ...(noOven !== defaultNoOven ? { noOven } : {}),
+      ...(time !== defaultTime ? { time } : {}),
     })
   }
 
@@ -775,6 +789,20 @@ export function MealEditor({
                 )}
               </label>
             </>
+          )}
+
+          {!skipped && (
+            <label className="field">
+              <span>{he.time.meal}</span>
+              <select value={time} onChange={(e) => setTime(e.target.value as TimeLevel)}>
+                {TIME_LEVELS.map((level) => (
+                  <option key={level} value={level}>
+                    {he.time.levels[level]}
+                  </option>
+                ))}
+              </select>
+              <small className="muted">{he.time.mealHint(maxMinutesFor(time))}</small>
+            </label>
           )}
 
           {!skipped && (

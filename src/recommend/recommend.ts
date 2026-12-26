@@ -131,7 +131,7 @@ export type RecommendInput = {
   leftovers?: Leftover[]
   /** מספר הסועדים, לכמות השאריות שנלקחת */
   diners?: number
-  /** v1.7.0: יום עם מעט זמן. מעדיפים מאכלים שמוכנים עד כמה דקות (DESIGN §5.5) */
+  /** לפי הזמן שיש לארוחה: מעדיפים מאכלים שמוכנים עד כמה דקות. חסר: בלי הגבלה (DESIGN §5.5) */
   maxMinutes?: number
   /** v1.10.0: מי מבשל. רק מאכלים שהוא יודע להכין (DESIGN §5.8) */
   cook?: string
@@ -233,7 +233,7 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
         !(input.noOven && usesOven(f)) &&
         fits(index, slot, f.categories, f),
     )
-    // ביום עם מעט זמן רק מאכלים זריזים, אלא אם אין כאלה למשבצת
+    // רק מאכלים שמספיקים להכין בזמן שיש, אלא אם אין כאלה למשבצת
     const max = input.maxMinutes
     const quick = max === undefined ? all : all.filter((f) => isQuick(f, max))
     const candidates = quick.length > 0 ? quick : all
@@ -290,7 +290,7 @@ export function recommendMany(
     leftoversFor?: (target: PlanTarget) => Leftover[]
     /** v1.2.0: מספר הסועדים בכל ארוחה. ברירת מחדל: base.diners */
     dinersFor?: (target: PlanTarget) => number
-    /** v1.7.0: הגבול לארוחה ביום עם מעט זמן, או undefined */
+    /** עד כמה דקות מכינים מאכל בארוחה (v2.22.0: לפי רמת הזמן שלה), או undefined */
     maxMinutesFor?: (target: PlanTarget) => number | undefined
     /** v1.10.0: מי מבשל בכל ארוחה */
     cookFor?: (target: PlanTarget) => string | undefined
