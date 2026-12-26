@@ -2053,6 +2053,49 @@ ul.chip-row {
   font-weight: bold;
 }
 
+/* v2.22.0: כמה זמן יש לכל ארוחה (DESIGN §5.5) */
+.diners-plan .time-select {
+  display: block;
+  inline-size: 4.9rem;
+  margin: 0.25rem auto 0;
+  padding-block: 0.2rem;
+  font-size: 0.8125rem;
+}
+
+.time-select {
+  padding-inline: 0.5rem 1.4rem;
+  background-position: left 0.45rem center;
+}
+
+.meal-cooks-table .time-select {
+  min-inline-size: 4.9rem;
+}
+
+/* בטלפון כל שלוש הארוחות נכנסות לרוחב: התאריך מתחת ליום */
+@media (max-width: 30rem) {
+  .diners-plan th,
+  .diners-plan td {
+    padding-inline: 0.1rem;
+  }
+
+  .diners-plan tbody th .muted {
+    display: block;
+  }
+}
+
+.time-select[data-time='little'] {
+  background-color: color-mix(in srgb, #ffb020 25%, var(--color-surface));
+}
+
+.time-select[data-time='lots'],
+.lots-badge {
+  background-color: color-mix(in srgb, #4a90d9 22%, var(--color-surface));
+}
+
+.lots-badge {
+  color: var(--color-text);
+}
+
 /* בחירת סגנון בהגדרות */
 .style-options {
   border: 0;
@@ -2857,7 +2900,9 @@ a.recipe-link {
     color: inherit;
   }
 
-  :root[data-layout='pop'] .day.today .badge:not(.quick-badge):not(.cook-badge):not(.lock-badge) {
+  :root[data-layout='pop']
+    .day.today
+    .badge:not(.quick-badge):not(.lots-badge):not(.cook-badge):not(.lock-badge) {
     position: absolute;
     inset-block-start: -0.75rem;
     inset-inline-end: 0.375rem;
@@ -3065,7 +3110,7 @@ a.recipe-link {
   :root[data-layout='night']
     .days
     > .day.today
-    .badge:not(.quick-badge):not(.cook-badge):not(.lock-badge) {
+    .badge:not(.quick-badge):not(.lots-badge):not(.cook-badge):not(.lock-badge) {
     order: -1;
     flex-basis: auto;
   }
@@ -4001,7 +4046,9 @@ kbd {
   gap: 0.5rem;
 }
 
-:root[data-layout='night'] .day-header .badge:not(.quick-badge):not(.cook-badge):not(.lock-badge) {
+:root[data-layout='night']
+  .day-header
+  .badge:not(.quick-badge):not(.lots-badge):not(.cook-badge):not(.lock-badge) {
   order: -1;
 }
 

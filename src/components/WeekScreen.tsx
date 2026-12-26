@@ -9,7 +9,9 @@ import {
   type MealType,
   type PlannerWithId,
   type ReminderPreferences,
+  MEAL_TYPES,
   type Role,
+  type TimeLevel,
   canEditRole,
 } from '../data/types'
 import { isNoOven } from '../foods/limits'
@@ -40,7 +42,15 @@ import type { PlanTarget } from '../recommend/recommend'
 import { writeOrQueue } from '../net/offline'
 import { leftoverRange, maxKeepDays } from '../week/leftovers'
 import { arrangeMeal } from '../upgrades/upgrades'
-import { advanceTasks, formatTime, quickLimit, type AdvanceTask } from '../prep/prep'
+import {
+  advanceTasks,
+  defaultTime,
+  formatTime,
+  inheritedTime,
+  maxMinutesOf,
+  mealTime,
+  type AdvanceTask,
+} from '../prep/prep'
 import { DayMenu, type DayAction } from './DayMenu'
 import { setDayQuick, setDaysLocked } from '../data/days'
 import { downloadWeekIcs } from '../calendar/download'
@@ -48,6 +58,7 @@ import type { StylePreference } from '../theme/styles'
 import { onShortcut, takePending } from '../shortcuts/shortcuts'
 import { onUndone, pushUndo } from '../shortcuts/undo'
 import { canonicalCook, cookFor, cookOptions, defaultCook } from '../cooks/cooks'
+import { TimeBadge } from './TimeBadge'
 import { MealIcon } from './MealIcon'
 import { PrintWeek } from './PrintWeek'
 import { WeekRequests } from './WeekRequests'
@@ -128,22 +139,42 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
     </>
   )
 
+  // v2.22.0: כמה זמן יש לכל ארוחה. כשכל הארוחות באותה רמה, הסטיקר על היום ולא על כל ארוחה
+  const timeOf = (date: ISODate, mealType: MealType) =>
+    mealTime(date, mealType, days?.[date], planner.settings)
+  const dayTime = (date: ISODate): TimeLevel | undefined => {
+    const level = timeOf(date, mealTypes[0])
+    return mealTypes.every((m) => timeOf(date, m) === level) ? level : undefined
+  }
+  const mealBadge = (date: ISODate, mealType: MealType): TimeLevel | undefined =>
+    dayTime(date) || days?.[date]?.meals[mealType]?.skipped ? undefined : timeOf(date, mealType)
+
   /** v2.6.0: הפעולות של יום, לתפריט שנפתח מכותרת היום (DayMenu) */
   const dayActions = (date: ISODate): DayAction[] => {
     const day = days?.[date]
     const hasMeals = Boolean(day && Object.keys(day.meals).length > 0)
-    const fixedQuick = (planner.settings.quickDays ?? []).includes(dayOfWeek(date))
+    const fixedQuick = mealTypes.every(
+      (m) => defaultTime(planner.settings, dayOfWeek(date), m) === 'little',
+    )
     const locked = isLocked(date)
     return [
       {
         key: 'quick',
-        label: he.quick.toggle,
-        checked: fixedQuick || day?.quick === true,
+        label: he.time.dayToggle,
+        checked: dayTime(date) === 'little',
         disabled: !days || fixedQuick,
-        hint: fixedQuick ? he.quick.fixedHint : undefined,
+        hint: fixedQuick ? he.time.fixedHint : undefined,
         onSelect: () =>
           void writeOrQueue(
-            setDayQuick(planner.id, uid, date, day?.quick !== true, day !== undefined),
+            setDayQuick(
+              planner.id,
+              uid,
+              date,
+              dayTime(date) !== 'little',
+              day !== undefined,
+              // ביום נעול אי אפשר לשנות ארוחות
+              locked ? [] : MEAL_TYPES.filter((m) => day?.meals[m]?.time !== undefined),
+            ),
           ).catch(console.error),
       },
       // v2.7.0: ביום נעול אין המלצה ואין ניקוי. העתקה ממנו מותרת
@@ -600,9 +631,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                     )}
                   </h3>
                   {isToday && <span className="badge">{he.week.today}</span>}
-                  {quickLimit(date, day, planner.settings) !== undefined && (
-                    <span className="badge quick-badge">{he.quick.badge}</span>
-                  )}
+                  <TimeBadge level={dayTime(date)} className="badge" />
                   {locked && <span className="badge lock-badge">{he.lock.badge}</span>}
                   {(tasksByDate.get(date) ?? []).length > 0 && (
                     <ul className="advance-tasks" aria-label={he.schedule.aheadTitle}>
@@ -675,6 +704,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                           entry.diners !== dinersFor(planner.settings, mealType) && (
                             <span className="tag">{he.week.dinersBadge(entry.diners)}</span>
                           )}
+                        <TimeBadge level={mealBadge(date, mealType)} className="tag" />
                         {cooks.length > 1 && !entry?.skipped && cookOf(date, mealType, entry) && (
                           <span className="tag cook-tag">
                             {he.cooks.badge(nameOf(cookOf(date, mealType, entry)!))}
@@ -722,9 +752,7 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                 <>
                   <span className="lane-day-name">{weekdayName(date)}</span>
                   <span className="lane-day-date">{Number(date.slice(8))}</span>
-                  {quickLimit(date, days[date], planner.settings) !== undefined && (
-                    <span className="badge quick-badge lane-quick">{he.quick.badge}</span>
-                  )}
+                  <TimeBadge level={dayTime(date)} className="badge lane-quick" />
                   {isLocked(date) && (
                     <span className="badge lock-badge lane-lock">{he.lock.badge}</span>
                   )}
@@ -786,6 +814,9 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                     </span>
                   </>
                 )
+                const timeSticker = (
+                  <TimeBadge level={mealBadge(date, mealType)} className="badge lane-quick" />
+                )
                 const className = [
                   'lane-cell',
                   filled ? 'filled' : 'empty',
@@ -801,10 +832,12 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
                     onClick={() => setEditing({ date, mealType })}
                   >
                     {body}
+                    {timeSticker}
                   </button>
                 ) : (
                   <div key={date} className={className}>
                     {body}
+                    {timeSticker}
                   </div>
                 )
               })}
@@ -861,7 +894,13 @@ export function WeekScreen({ uid, planner, role, layout = 'classic', reminders }
           defaultDiners={dinersFor(planner.settings, editing.mealType)}
           templates={planner.settings.mealTemplates}
           days={Object.values(days ?? {})}
-          quickMinutes={quickLimit(editing.date, days?.[editing.date], planner.settings)}
+          maxMinutesFor={(level) => maxMinutesOf(level, planner.settings)}
+          defaultTime={inheritedTime(
+            editing.date,
+            editing.mealType,
+            days?.[editing.date],
+            planner.settings,
+          )}
           cooks={cooks}
           defaultCook={canonicalOrUndefined(
             defaultCook(planner.settings, dayOfWeek(editing.date), editing.mealType),

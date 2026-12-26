@@ -122,15 +122,16 @@ test(
       await dialog.getByRole('button', { name: 'ביטול' }).click()
     }
 
-    // יום קבוע בהגדרות: מסומן בשבוע, והכפתור שלו נעול
+    // v2.22.0: יום שכל הארוחות שלו קבועות בהגדרות: מסומן בשבוע, והכפתור שלו נעול
     await goTo(page, '#/settings')
-    const days = page.getByRole('group', { name: 'ימים עם מעט זמן' })
-    await days.getByText('שלישי', { exact: true }).click()
+    for (const meal of ['בוקר', 'צהריים', 'ערב']) {
+      await page.getByLabel(`כמה זמן יש ל${meal} של יום שלישי`).selectOption({ label: 'מעט' })
+    }
     await page.getByRole('button', { name: 'שמירה' }).first().click()
     await expect(page.getByText('נשמר')).toBeVisible()
     await goTo(page, '#/')
     const tuesday = page.locator('.day', { has: page.locator('h3', { hasText: 'שלישי' }) })
-    await expect(tuesday.locator('.quick-badge')).toBeVisible()
+    await expect(tuesday.locator('.day-header .quick-badge')).toBeVisible()
     await expect(await dayMenuItem(tuesday, 'מעט זמן')).toBeDisabled()
   },
 )
