@@ -194,7 +194,7 @@ export function leftOut(items: readonly MealItem[], ids: readonly string[]): str
 
 // ---------- ניהול הרשימה בהגדרות ----------
 
-type DinersChange = Required<Pick<PlannerSettings, 'diners' | 'mealDiners'>>
+export type DinersChange = Required<Pick<PlannerSettings, 'diners' | 'mealDiners'>>
 
 /** מספר הסועדים הכולל של כל ארוחה, אחרי שינוי ברשימה. 0 לא נשמר (הכללים: 1 עד 30) */
 function withTotals(diners: Diner[], guests: (mealType: MealType) => number): DinersChange {

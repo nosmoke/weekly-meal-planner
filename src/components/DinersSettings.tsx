@@ -6,6 +6,7 @@ import {
   canEditRole,
   dinersFor,
   visibleMealTypes,
+  type PlannerSettings,
   type PlannerWithId,
   type Role,
 } from '../data/types'
@@ -17,6 +18,7 @@ import {
   renameDiner,
   setDefaultGuests,
   toggleDinerMeal,
+  type DinersChange,
 } from '../diners/diners'
 import { he } from '../i18n/he'
 import { writeOrQueue } from '../net/offline'
@@ -31,7 +33,10 @@ type Props = {
 /** v2.24.0: רשימת הסועדים, ומי אוכל בדרך כלל בכל ארוחה (DESIGN §5.17) */
 export function DinersSettings({ planner, role }: Props) {
   const readOnly = !canEditRole(role)
-  const { settings } = planner
+  // מה שנלחץ מוצג מיד, עד שהלוח המעודכן מגיע מ-Firestore. כך גם לחיצות מהירות מצטברות
+  const [draft, setDraft] = useState<{ base: PlannerSettings; change: DinersChange }>()
+  const settings =
+    draft?.base === planner.settings ? { ...planner.settings, ...draft.change } : planner.settings
   const diners = settings.diners ?? []
   const shownMeals = visibleMealTypes(settings)
   const [name, setName] = useState('')
@@ -50,10 +55,12 @@ export function DinersSettings({ planner, role }: Props) {
   // חברי הלוח והמבשלים שעוד לא ברשימה, להוספה בלחיצה
   const known = cookOptions(planner).filter((c) => c.name !== '?' && problem(c.name) === undefined)
 
-  const save = (change: Parameters<typeof saveDiners>[1]) => {
+  const save = (change: DinersChange) => {
     setFailed(false)
+    setDraft({ base: planner.settings, change })
     writeOrQueue(saveDiners(planner.id, change)).catch((error: unknown) => {
       console.error(error)
+      setDraft(undefined)
       setFailed(true)
     })
   }
