@@ -18,6 +18,7 @@ import { isQuick, planSchedule } from '../prep/prep'
 import { groupSize, likedByAll, likes } from '../diners/diners'
 import { assignSplit, chooseSplit, type SplitOption } from '../diners/split'
 import { addServed, reachedWeekLimit, type WeekContext } from '../foods/weekLimits'
+import { addEaten, copyEaten, eatenSameDay, type Eaten } from '../foods/sameDay'
 import { freshUpgradeIds } from '../upgrades/upgrades'
 import { canCook } from '../cooks/cooks'
 import { isAvailable, type AvailableMeat } from '../meat/meat'
@@ -148,6 +149,8 @@ export type RecommendInput = {
   availableMeat?: AvailableMeat
   /** v2.23.0: המאכל כבר בתפריט כמספר הפעמים שמותר בשבוע. שאריות שלו כן נכנסות (DESIGN §5.16) */
   weekMaxReached?: (food: FoodWithId) => boolean
+  /** v2.26.0: המאכל בארוחה אחרת באותו יום. לא נבחר, גם לא כשאריות (DESIGN §5.19) */
+  sameDay?: (foodId: string) => boolean
   /** v2.20.0: ארוחה בלי תנור: לא מאכלים שנכנסים לתנור. שאריות כן (DESIGN §5.14) */
   noOven?: boolean
 }
@@ -172,7 +175,10 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
   const { foods, mealType, date, template, usage, rng } = input
   const locked = input.locked ?? []
   // v2.12.1: שאריות רק מיום קודם, לא מארוחה מוקדמת יותר באותו יום (DESIGN §5.4)
-  const leftovers = (input.leftovers ?? []).filter((l) => l.from < date)
+  // v2.26.0: ולא של מאכל שכבר בארוחה אחרת היום (§5.19)
+  const leftovers = (input.leftovers ?? []).filter(
+    (l) => l.from < date && !input.sameDay?.(l.foodId),
+  )
   const chosenIds = new Set(locked.flatMap((i) => (i.foodId ? [i.foodId] : [])))
   // v2.8.0: שאריות של רוטב (DESIGN §5.11): מעדיפים מאכל שהולך איתן, ומצרפים אותן אליו
   const byId = new Map(foods.map((f) => [f.id, f]))
@@ -234,6 +240,7 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
         canCook(f, input.cook) &&
         isAvailable(f, input.availableMeat) &&
         !input.weekMaxReached?.(f) &&
+        !input.sameDay?.(f.id) &&
         allowedOn(f, date) &&
         preparedFor(f, mealType) &&
         !(input.noOven && usesOven(f)) &&
@@ -433,7 +440,14 @@ export function recommendMany(
   targets: PlanTarget[],
   base: Omit<
     RecommendInput,
-    'mealType' | 'date' | 'template' | 'locked' | 'leftovers' | 'dinerIds' | 'weekMaxReached'
+    | 'mealType'
+    | 'date'
+    | 'template'
+    | 'locked'
+    | 'leftovers'
+    | 'dinerIds'
+    | 'weekMaxReached'
+    | 'sameDay'
   > & {
     templates: MealTemplates | undefined
     /** השאריות שזמינות לכל ארוחה, לפי מה ששמור */
@@ -452,6 +466,8 @@ export function recommendMany(
     requestedFor?: (target: PlanTarget) => string[]
     /** v2.23.0: התפריט והמגבלות, לספירת הפעמים בשבוע (DESIGN §5.16) */
     week?: WeekContext
+    /** v2.26.0: מה שכבר בתפריט, כדי שמאכל לא יחזור באותו יום (DESIGN §5.19) */
+    eaten?: Eaten
   },
 ): Map<string, MealItem[]> {
   const usage: Usage = new Map([...base.usage].map(([k, v]) => [k, [...v]]))
@@ -461,8 +477,13 @@ export function recommendMany(
     ...base.week,
     served: new Map(base.week.served),
   }
-  for (const t of week ? targets : []) {
-    for (const id of base.requestedFor?.(t) ?? []) addServed(week!.served, id, t)
+  // v2.26.0: וגם כדי שארוחה מוקדמת לא תיקח מאכל שביקשו לארוחה אחרת באותו יום
+  const eaten = copyEaten(base.eaten)
+  for (const t of targets) {
+    for (const id of base.requestedFor?.(t) ?? []) {
+      if (week) addServed(week.served, id, t)
+      addEaten(eaten, id, t)
+    }
   }
   // שאריות שכבר שובצו בהמלצה הזו לא מוצעות שוב
   const used = new Map<string, number>()
@@ -526,8 +547,10 @@ export function recommendMany(
       noOven: base.noOvenFor?.({ date, mealType }),
       weekMaxReached: (f) =>
         week !== undefined && reachedWeekLimit(f, { date, mealType }, week) !== undefined,
+      sameDay: (id) => eatenSameDay(eaten, id, { date, mealType }),
     })
     for (const item of items) {
+      if (item.foodId) addEaten(eaten, item.foodId, { date, mealType })
       if (item.foodId && item.leftoverFrom) {
         const k = usedKey(item.foodId, item.leftoverFrom)
         used.set(k, (used.get(k) ?? 0) + (item.servings ?? 0))

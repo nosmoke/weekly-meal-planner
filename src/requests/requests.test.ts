@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FoodWithId } from '../data/foods'
 import type { Day, Food, FoodRequestWithId } from '../data/types'
+import { eatenIn } from '../foods/sameDay'
 import { recommendMany, seededRng, targetKey, type PlanTarget } from '../recommend/recommend'
 import { fulfilledAt, placeRequests, requestedFoodIds, requestsOfWeek } from './requests'
 
@@ -239,5 +240,42 @@ describe('requests for a dish with a weekly maximum (v2.23.0)', () => {
       ['omelette', '2026-12-16'],
     )
     expect(unplaced.map((u) => [u.request.id, u.reason])).toEqual([['r2', 'weekMax']])
+  })
+})
+
+describe('requests for a dish that is already on that day (v2.26.0)', () => {
+  const targets = TARGETS.filter((t) => t.date <= '2026-12-14')
+  const eaten = eatenIn([
+    {
+      date: '2026-12-13',
+      meals: {
+        breakfast: {
+          items: [
+            { foodId: 'fish', name: 'fish', categories: ['protein'], leftoverFrom: '2026-12-12' },
+          ],
+        },
+      },
+    } as unknown as Day,
+  ])
+
+  it('moves the request to another day, and says why when there is none', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const options = { rng: seededRng(seed), eaten }
+      const p = placeRequests(targets, [req('a', 'fish')], FOODS, options)
+      expect([...p.placed.keys()][0]).toMatch(/^2026-12-14/)
+    }
+    const fixed = [req('a', 'fish', { date: '2026-12-13' })]
+    const p = placeRequests(targets, fixed, FOODS, { rng: seededRng(1), eaten })
+    expect(p.unplaced.map((u) => u.reason)).toEqual(['sameDay'])
+  })
+
+  it('places only one of two requests for different meals of the same day', () => {
+    const both = [
+      req('a', 'fish', { date: '2026-12-14', mealType: 'lunch' }),
+      req('b', 'fish', { date: '2026-12-14', mealType: 'dinner' }),
+    ]
+    const p = placeRequests(targets, both, FOODS, { rng: seededRng(1) })
+    expect([...p.placed.keys()]).toEqual(['2026-12-14:lunch'])
+    expect(p.unplaced.map((u) => [u.request.id, u.reason])).toEqual([['b', 'sameDay']])
   })
 })

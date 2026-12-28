@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FoodWithId } from '../data/foods'
 import type { Day, Food, MealItem } from '../data/types'
+import { eatenIn, eatenSameDay } from '../foods/sameDay'
 import type { Served } from '../foods/weekLimits'
 import {
   DEFAULT_MEAL_TEMPLATES,
@@ -305,7 +306,8 @@ describe('leftovers and quick days in a weekly plan (v1.7.0)', () => {
       { date: '2026-12-06', mealType: 'dinner' as const },
       { date: '2026-12-07', mealType: 'lunch' as const },
       { date: '2026-12-07', mealType: 'dinner' as const },
-      { date: '2026-12-10', mealType: 'dinner' as const },
+      { date: '2026-12-08', mealType: 'lunch' as const },
+      { date: '2026-12-11', mealType: 'dinner' as const },
     ]
     // בסדר הפוך, כדי לוודא שהחישוב לפי הזמן
     const plan = recommendMany([...targets].reverse(), only(foods))
@@ -313,9 +315,11 @@ describe('leftovers and quick days in a weekly plan (v1.7.0)', () => {
     expect(at(0)).toMatchObject({ foodId: 'stew', servings: 6 })
     expect(at(0).leftoverFrom).toBeUndefined()
     expect(at(1)).toMatchObject({ foodId: 'stew', leftoverFrom: '2026-12-06', servings: 2 })
-    expect(at(2)).toMatchObject({ foodId: 'stew', leftoverFrom: '2026-12-06', servings: 2 })
+    // v2.26.0: לא שוב באותו יום, אלא למחרת
+    expect(at(2)).toBeUndefined()
+    expect(at(3)).toMatchObject({ foodId: 'stew', leftoverFrom: '2026-12-06', servings: 2 })
     // אחרי יותר מיומיים: הכנה חדשה
-    expect(at(3).leftoverFrom).toBeUndefined()
+    expect(at(4).leftoverFrom).toBeUndefined()
   })
 
   it('never plans leftovers on the day the dish is cooked (v2.12.1)', () => {
@@ -348,7 +352,8 @@ describe('leftovers and quick days in a weekly plan (v1.7.0)', () => {
       ],
       only(foods),
     )
-    expect(plan.get('2026-12-06:dinner')![0].leftoverFrom).toBeUndefined()
+    expect(plan.get('2026-12-06:lunch')).toHaveLength(1)
+    expect(plan.get('2026-12-06:dinner')).toEqual([])
   })
 
   it('offers leftovers only to meals the food fits', () => {
@@ -858,5 +863,87 @@ describe('dishes with a weekly maximum (v2.23.0)', () => {
     expect(recommendMeal(input(full))).toEqual([])
     const item: MealItem = { foodId: 'egg', name: 'ביצה', categories: ['protein'] }
     expect(recommendMeal(input({ ...full, locked: [item] }))).toEqual([item])
+  })
+})
+
+describe('the same dish twice in one day (v2.26.0)', () => {
+  const DAY = '2026-12-08'
+  const NEXT = '2026-12-09'
+  const templates = {
+    breakfast: [{ categories: ['protein' as const] }],
+    lunch: [{ categories: ['protein' as const] }],
+    dinner: [{ categories: ['protein' as const] }],
+  }
+  const plan = (
+    targets: Parameters<typeof recommendMany>[0],
+    foods: FoodWithId[],
+    extra: Partial<Parameters<typeof recommendMany>[1]> = {},
+    seed = 1,
+  ) =>
+    recommendMany(targets, {
+      foods,
+      usage: new Map(),
+      rng: seededRng(seed),
+      templates,
+      diners: 2,
+      ...extra,
+    })
+  const lunchAndDinner = (date: string) => [
+    { date, mealType: 'lunch' as const },
+    { date, mealType: 'dinner' as const },
+  ]
+  const saved = (mealType: 'lunch' | 'dinner', item: Partial<MealItem>) =>
+    eatenIn([
+      {
+        date: DAY,
+        meals: { [mealType]: { items: [{ name: 'x', categories: ['protein'], ...item }] } },
+      } as unknown as Day,
+    ])
+
+  it('leaves a slot empty rather than repeat a dish, and uses it again the next day', () => {
+    const result = plan([...lunchAndDinner(DAY), ...lunchAndDinner(NEXT)], [food('egg', 'ביצה')])
+    expect([...result.values()].map(ids)).toEqual([['egg'], [], ['egg'], []])
+  })
+
+  it('serves the same leftovers in only one meal of a day', () => {
+    const foods = [food('stew', 'תבשיל', { yieldServings: 6 }), food('fish', 'דג')]
+    for (let seed = 1; seed <= 30; seed++) {
+      const result = plan([...lunchAndDinner(DAY), ...lunchAndDinner(NEXT)], foods, {}, seed)
+      for (const date of [DAY, NEXT]) {
+        const day = lunchAndDinner(date).flatMap((t) => ids(result.get(targetKey(t))!))
+        expect(new Set(day).size).toBe(2)
+      }
+    }
+  })
+
+  it('counts saved meals of the day, also later ones and leftovers', () => {
+    const foods = [food('egg', 'ביצה'), food('fish', 'דג')]
+    for (let seed = 1; seed <= 20; seed++) {
+      for (const leftoverFrom of [undefined, '2026-12-07']) {
+        const eaten = saved('dinner', { foodId: 'egg', leftoverFrom })
+        const result = plan([{ date: DAY, mealType: 'lunch' }], foods, { eaten }, seed)
+        expect(ids(result.get(`${DAY}:lunch`)!)).toEqual(['fish'])
+      }
+    }
+  })
+
+  it('does not take a dish that was requested for a later meal of the day', () => {
+    const foods = [food('egg', 'ביצה'), food('fish', 'דג')]
+    for (let seed = 1; seed <= 20; seed++) {
+      const requestedFor = (t: { mealType: string }) => (t.mealType === 'dinner' ? ['egg'] : [])
+      const result = plan(lunchAndDinner(DAY), foods, { requestedFor }, seed)
+      expect([...result.values()].map(ids)).toEqual([['fish'], ['egg']])
+    }
+  })
+
+  it('ignores a meal that is not shown on the board', () => {
+    const day = {
+      date: DAY,
+      meals: { lunch: { items: [{ foodId: 'egg', name: 'ביצה', categories: ['protein'] }] } },
+    } as unknown as Day
+    const dinner = { date: DAY, mealType: 'dinner' as const }
+    expect(eatenSameDay(eatenIn([day]), 'egg', dinner)).toBe(true)
+    expect(eatenSameDay(eatenIn([day], ['dinner']), 'egg', dinner)).toBe(false)
+    expect(eatenSameDay(eatenIn([day]), 'egg', { date: DAY, mealType: 'lunch' })).toBe(false)
   })
 })

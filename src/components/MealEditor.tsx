@@ -20,9 +20,11 @@ import {
   type Category,
   type PlannerSettings,
   dinersFor,
+  visibleMealTypes,
   type WeekDay,
 } from '../data/types'
 import { allowedOn, daysLabel, preparedFor, prepMealsLabel, usesOven } from '../foods/limits'
+import { eatenIn, eatenSameDay } from '../foods/sameDay'
 import { reachedLabel, reachedWeekLimit, servedIn, type WeekLimitWithId } from '../foods/weekLimits'
 import { he } from '../i18n/he'
 import { RecipeLink } from './RecipeLink'
@@ -165,6 +167,12 @@ export function MealEditor({
     (food: FoodWithId) => reachedWeekLimit(food, { date, mealType }, week),
     [date, mealType, week],
   )
+  // v2.26.0: מאכל שכבר בארוחה אחרת באותו יום (DESIGN §5.19)
+  const eaten = useMemo(() => eatenIn(days, visibleMealTypes(settings)), [days, settings])
+  const sameDay = useCallback(
+    (foodId: string) => eatenSameDay(eaten, foodId, { date, mealType }),
+    [eaten, date, mealType],
+  )
   // v2.22.0: כמה זמן יש לארוחה הזו (DESIGN §5.5)
   const [time, setTime] = useState<TimeLevel>(entry?.time ?? defaultTime)
   const suits = useCallback(
@@ -174,8 +182,9 @@ export function MealEditor({
       !(noOven && usesOven(food)) &&
       isAvailable(food, availableMeat) &&
       likedByAll(food, eaterIds) &&
-      !weekReached(food),
-    [date, mealType, noOven, availableMeat, eaterIds, weekReached],
+      !weekReached(food) &&
+      !sameDay(food.id),
+    [date, mealType, noOven, availableMeat, eaterIds, weekReached, sameDay],
   )
 
   // חיפוש חכם (DESIGN §5.7, v1.9.0)
@@ -415,7 +424,8 @@ export function MealEditor({
     if (!preparedFor(food, mealType)) return prepMealsLabel(food)
     if (noOven && usesOven(food)) return he.limits.needsOven
     const reached = weekReached(food)
-    return reached && reachedLabel(reached)
+    if (reached) return reachedLabel(reached)
+    return sameDay(food.id) ? he.limits.sameDay : undefined
   }
 
   const itemNote = (item: MealItem): string | undefined =>
@@ -453,6 +463,7 @@ export function MealEditor({
         cook: activeCook,
         availableMeat,
         weekMaxReached: (food) => weekReached(food) !== undefined,
+        sameDay,
         noOven,
       })
       setItems(next)
