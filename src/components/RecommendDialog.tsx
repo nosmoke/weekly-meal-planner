@@ -6,6 +6,7 @@ import {
   LIMITS,
   MEAL_TYPES,
   TIME_LEVELS,
+  visibleMealTypes,
   type Day,
   type FoodRequestWithId,
   type MealEntry,
@@ -15,6 +16,7 @@ import {
 } from '../data/types'
 import { defaultNoOven, isNoOven, usesOven } from '../foods/limits'
 import { servedIn, weekLimitsOf } from '../foods/weekLimits'
+import { eatenIn } from '../foods/sameDay'
 import { he } from '../i18n/he'
 import { loadUsage } from '../recommend/history'
 import {
@@ -197,6 +199,8 @@ export function RecommendDialog({
       weekStartDay: settings.weekStartDay,
       limits: weekLimitsOf(settings),
     }
+    // v2.26.0: ומה אוכלים בכל יום, כדי שמנה לא תחזור באותו יום (DESIGN §5.19)
+    const eaten = eatenIn(days, visibleMealTypes(settings))
     const placement = placeRequests(active, usedRequests, foods, {
       cookFor: cookOf,
       noOvenFor: noOvenOf,
@@ -204,6 +208,7 @@ export function RecommendDialog({
       rng: Math.random,
       availableMeat,
       week,
+      eaten,
     })
     setDraft({
       key: targetsKey,
@@ -221,6 +226,7 @@ export function RecommendDialog({
         cookFor: cookOf,
         availableMeat,
         week,
+        eaten,
         noOvenFor: noOvenOf,
         requestedFor: (t) => requestedFoodIds(placement, t),
       }),

@@ -6,6 +6,7 @@ import { likedByAll, likes } from '../diners/diners'
 import { isAvailable, type AvailableMeat } from '../meat/meat'
 import { allowedOn, preparedFor, usesOven } from '../foods/limits'
 import { addServed, reachedWeekLimit, type WeekContext } from '../foods/weekLimits'
+import { addEaten, copyEaten, eatenSameDay, type Eaten } from '../foods/sameDay'
 import { targetKey, type PlanTarget, type Rng } from '../recommend/recommend'
 import { addDays, type ISODate } from '../week/dates'
 
@@ -66,7 +67,16 @@ export function fulfilledAt(
 
 /** למה בקשה לא נכנסה להמלצה */
 export type UnplacedReason =
-  'missing' | 'noMeal' | 'prepMeal' | 'day' | 'oven' | 'cook' | 'meat' | 'weekMax' | 'diners'
+  | 'missing'
+  | 'noMeal'
+  | 'prepMeal'
+  | 'day'
+  | 'oven'
+  | 'cook'
+  | 'meat'
+  | 'weekMax'
+  | 'sameDay'
+  | 'diners'
 
 export type RequestPlacement = {
   /** targetKey -> הבקשות שנכנסו לארוחה הזו */
@@ -82,7 +92,7 @@ function specificity(r: FoodRequestWithId): number {
 /**
  * משבץ את הבקשות בארוחות שממליצים עליהן, לפני ההגרלה הרגילה. כל בקשה נכנסת לארוחה
  * שמתאימה ליום ולארוחה שביקשו (אם ביקשו), שהמאכל מתאים לה (אם לא ביקשו ארוחה),
- * שמכינים אותו לארוחה הזו ובאותו יום, שלא חסר בה תנור (v2.20.0), ושהמבשל יודע להכין. מבין המתאימות: זו שיש בה הכי מעט בקשות, ואז היום שיש בו
+ * שהוא לא בארוחה אחרת באותו יום (v2.26.0), שמכינים אותו לארוחה הזו ובאותו יום, שלא חסר בה תנור (v2.20.0), ושהמבשל יודע להכין. מבין המתאימות: זו שיש בה הכי מעט בקשות, ואז היום שיש בו
  * הכי מעט, ובהגרלה. שתי בקשות לאותו מאכל נכנסות פעם אחת, אם המקום מתאים לשתיהן.
  */
 export function placeRequests(
@@ -95,6 +105,8 @@ export function placeRequests(
     availableMeat?: AvailableMeat
     /** v2.23.0: התפריט והמגבלות, למספר הפעמים בשבוע (DESIGN §5.16) */
     week?: WeekContext
+    /** v2.26.0: מה שכבר בתפריט, כדי שמאכל לא יחזור באותו יום (DESIGN §5.19) */
+    eaten?: Eaten
     noOvenFor?: (target: PlanTarget) => boolean
     /** v2.24.0: הסועדים בשמות בכל ארוחה (DESIGN §5.17) */
     dinerIdsFor?: (target: PlanTarget) => string[]
@@ -109,6 +121,7 @@ export function placeRequests(
 
   // מה שכבר בתפריט, ובהמשך גם הבקשות שכבר שובצו
   const week = options.week && { ...options.week, served: new Map(options.week.served) }
+  const eaten = copyEaten(options.eaten)
 
   const ordered = [...requests].sort((a, b) => specificity(b) - specificity(a))
   for (const request of ordered) {
@@ -143,7 +156,12 @@ export function placeRequests(
       unplaced.push({ request, reason: 'weekMax' })
       continue
     }
-    const prepared = inWeek.filter((t) => preparedFor(food, t.mealType))
+    const once = inWeek.filter((t) => !eatenSameDay(eaten, food.id, t))
+    if (once.length === 0) {
+      unplaced.push({ request, reason: 'sameDay' })
+      continue
+    }
+    const prepared = once.filter((t) => preparedFor(food, t.mealType))
     if (prepared.length === 0) {
       unplaced.push({ request, reason: 'prepMeal' })
       continue
@@ -187,6 +205,7 @@ export function placeRequests(
     const key = targetKey(target)
     placed.set(key, [...(placed.get(key) ?? []), request])
     if (week) addServed(week.served, food.id, target)
+    addEaten(eaten, food.id, target)
     perDay.set(target.date, (perDay.get(target.date) ?? 0) + 1)
     where.set(food.id, [...(where.get(food.id) ?? []), target])
   }
