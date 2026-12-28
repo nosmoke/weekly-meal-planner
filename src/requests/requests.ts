@@ -6,7 +6,7 @@ import { likedByAll, likes } from '../diners/diners'
 import { isAvailable, type AvailableMeat } from '../meat/meat'
 import { allowedOn, preparedFor, usesOven } from '../foods/limits'
 import { addServed, reachedWeekLimit, type WeekContext } from '../foods/weekLimits'
-import { addEaten, copyEaten, eatenSameDay, type Eaten } from '../foods/sameDay'
+import { addEaten, copyEaten, eatenNextTo, eatenSameDay, type Eaten } from '../foods/sameDay'
 import { targetKey, type PlanTarget, type Rng } from '../recommend/recommend'
 import { addDays, type ISODate } from '../week/dates'
 
@@ -197,6 +197,8 @@ export function placeRequests(
     }
     const load = (t: PlanTarget) =>
       (likedByAll(food, options.dinerIdsFor?.(t)) ? 0 : 100_000) +
+      // v2.27.0: עדיף לא ביום שלפני או אחרי יום שאוכלים בו את המאכל (DESIGN §5.19)
+      (eatenNextTo(eaten, food.id, t.date) ? 10_000 : 0) +
       (placed.get(targetKey(t))?.length ?? 0) * 100 +
       (perDay.get(t.date) ?? 0)
     const least = Math.min(...eatable.map(load))

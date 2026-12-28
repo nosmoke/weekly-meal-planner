@@ -279,3 +279,24 @@ describe('requests for a dish that is already on that day (v2.26.0)', () => {
     expect(p.unplaced.map((u) => [u.request.id, u.reason])).toEqual([['b', 'sameDay']])
   })
 })
+
+describe('requests next to a day with the same dish (v2.27.0)', () => {
+  it('prefers a day that is not adjacent, but does not refuse', () => {
+    const eaten = eatenIn([
+      {
+        date: '2026-12-14',
+        meals: { lunch: { items: [{ foodId: 'fish', name: 'fish', categories: ['protein'] }] } },
+      } as unknown as Day,
+    ])
+    const targets = TARGETS.filter(
+      (t) => t.date <= '2026-12-16' && targetKey(t) !== '2026-12-14:lunch',
+    )
+    for (let seed = 1; seed <= 20; seed++) {
+      const p = placeRequests(targets, [req('a', 'fish')], FOODS, { rng: seededRng(seed), eaten })
+      expect([...p.placed.keys()][0]).toMatch(/^2026-12-16/)
+    }
+    const next = [req('a', 'fish', { date: '2026-12-15' })]
+    const p = placeRequests(targets, next, FOODS, { rng: seededRng(1), eaten })
+    expect(p.unplaced).toEqual([])
+  })
+})

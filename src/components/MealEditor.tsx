@@ -24,7 +24,7 @@ import {
   type WeekDay,
 } from '../data/types'
 import { allowedOn, daysLabel, preparedFor, prepMealsLabel, usesOven } from '../foods/limits'
-import { eatenIn, eatenSameDay } from '../foods/sameDay'
+import { eatenIn, eatenNextTo, eatenSameDay } from '../foods/sameDay'
 import { reachedLabel, reachedWeekLimit, servedIn, type WeekLimitWithId } from '../foods/weekLimits'
 import { he } from '../i18n/he'
 import { RecipeLink } from './RecipeLink'
@@ -464,6 +464,7 @@ export function MealEditor({
         availableMeat,
         weekMaxReached: (food) => weekReached(food) !== undefined,
         sameDay,
+        nextDay: (id) => eatenNextTo(eaten, id, date),
         noOven,
       })
       setItems(next)
