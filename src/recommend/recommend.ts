@@ -18,7 +18,7 @@ import { isQuick, planSchedule } from '../prep/prep'
 import { groupSize, likedByAll, likes } from '../diners/diners'
 import { assignSplit, chooseSplit, type SplitOption } from '../diners/split'
 import { addServed, reachedWeekLimit, type WeekContext } from '../foods/weekLimits'
-import { addEaten, copyEaten, eatenSameDay, type Eaten } from '../foods/sameDay'
+import { addEaten, copyEaten, eatenNextTo, eatenSameDay, type Eaten } from '../foods/sameDay'
 import { freshUpgradeIds } from '../upgrades/upgrades'
 import { canCook } from '../cooks/cooks'
 import { isAvailable, type AvailableMeat } from '../meat/meat'
@@ -151,6 +151,8 @@ export type RecommendInput = {
   weekMaxReached?: (food: FoodWithId) => boolean
   /** v2.26.0: המאכל בארוחה אחרת באותו יום. לא נבחר, גם לא כשאריות (DESIGN §5.19) */
   sameDay?: (foodId: string) => boolean
+  /** v2.27.0: אוכלים את המאכל אתמול או מחר. מכינים אותו רק כשאין מאכל אחר (DESIGN §5.19) */
+  nextDay?: (foodId: string) => boolean
   /** v2.20.0: ארוחה בלי תנור: לא מאכלים שנכנסים לתנור. שאריות כן (DESIGN §5.14) */
   noOven?: boolean
 }
@@ -169,6 +171,9 @@ export const UPGRADE_BOOST = 4
 
 /** v2.24.0: כמה פעמים שאריות מועדפות על הכנה חדשה כשמפצלים מנה (DESIGN §5.18) */
 const LEFTOVER_SPLIT_BOOST = 10
+
+/** v2.27.0: משקל של מאכל שאוכלים אתמול או מחר, כשמפצלים מנה: כמעט אף פעם, אם יש אחר */
+const NEXT_DAY_SPLIT_WEIGHT = 0.001
 
 /** המלצה לארוחה אחת. מחזירה את הפריטים הנעולים ואחריהם את מה שנבחר. */
 export function recommendMeal(input: RecommendInput): MealItem[] {
@@ -294,7 +299,8 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
         .map((food) => ({
           value: { food },
           likedBy: need.filter((id) => likes(food, id)),
-          weight: weightOf(food, upgradeIds),
+          weight:
+            weightOf(food, upgradeIds) * (input.nextDay?.(food.id) ? NEXT_DAY_SPLIT_WEIGHT : 1),
         })),
     ]
     const found = chooseSplit(
@@ -356,7 +362,10 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
       pending.push(index)
       return
     }
-    const candidates = quick.length > 0 ? quick : all
+    const fitting = quick.length > 0 ? quick : all
+    // v2.27.0: לא אותה מנה יום אחרי יום, אלא אם אין אחרת
+    const varied = fitting.filter((f) => !input.nextDay?.(f.id))
+    const candidates = varied.length > 0 ? varied : fitting
     const food = weightedPick(
       candidates.map((f) => ({
         value: f,
@@ -448,6 +457,7 @@ export function recommendMany(
     | 'dinerIds'
     | 'weekMaxReached'
     | 'sameDay'
+    | 'nextDay'
   > & {
     templates: MealTemplates | undefined
     /** השאריות שזמינות לכל ארוחה, לפי מה ששמור */
@@ -548,9 +558,10 @@ export function recommendMany(
       weekMaxReached: (f) =>
         week !== undefined && reachedWeekLimit(f, { date, mealType }, week) !== undefined,
       sameDay: (id) => eatenSameDay(eaten, id, { date, mealType }),
+      nextDay: (id) => eatenNextTo(eaten, id, date),
     })
     for (const item of items) {
-      if (item.foodId) addEaten(eaten, item.foodId, { date, mealType })
+      if (item.foodId) addEaten(eaten, item.foodId, { date, mealType }, item.leftoverFrom)
       if (item.foodId && item.leftoverFrom) {
         const k = usedKey(item.foodId, item.leftoverFrom)
         used.set(k, (used.get(k) ?? 0) + (item.servings ?? 0))

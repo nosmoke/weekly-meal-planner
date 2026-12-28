@@ -102,3 +102,59 @@ test(
     await expect(page.locator('.day .meal-row', { hasText: DISH })).toHaveCount(2)
   },
 )
+
+test(
+  'a dish is not cooked on consecutive days, also across weeks',
+  { tag: '@v2.27.0' },
+  async ({ page }) => {
+    // תבשיל בדיקה ועוד מאכל, בלי שאריות. שניהם רק לערב
+    await signInToWeek(page, GUY.email, GUY.name)
+    await goTo(page, '#/settings')
+    const dinner = page.locator('.template-meal[data-meal="dinner"]')
+    await dinner.getByRole('button', { name: 'הסרת משבצת 3 מערב' }).click()
+    await dinner.getByRole('button', { name: 'הסרת משבצת 2 מערב' }).click()
+    const slot = dinner.getByRole('group', { name: 'משבצת 1' })
+    await slot.getByText('חלבון', { exact: true }).click()
+    await slot.getByText('אחר', { exact: true }).click()
+    const templates = page.locator('section.templates')
+    await templates.getByRole('button', { name: 'שמירה' }).click()
+    await expect(templates.getByText('נשמר')).toBeVisible()
+
+    const dialog = page.getByRole('dialog')
+    await goTo(page, '#/foods')
+    for (const name of [DISH, 'מאפה בדיקה']) {
+      await page.getByRole('button', { name: 'הוספת מאכל' }).click()
+      await dialog.getByLabel('שם').fill(name)
+      const categories = dialog.getByRole('group', { name: 'קטגוריות' })
+      await categories.getByText('אחר', { exact: true }).click()
+      const meals = dialog.getByRole('group', { name: 'מתאים לארוחות' })
+      await meals.getByText('ערב', { exact: true }).click()
+      await dialog.getByRole('button', { name: 'שמירה' }).click()
+      await expect(dialog).toBeHidden()
+    }
+
+    // ביום האחרון של השבוע הבא, ואז המלצה לשבוע שאחריו
+    await goTo(page, '#/')
+    await page.getByRole('button', { name: 'השבוע הבא' }).click()
+    const dinnerOf = (day: number) =>
+      page.locator('.day').nth(day).locator('.meal-row').filter({ hasText: 'ערב' })
+    await dinnerOf(6).click()
+    await dialog.getByLabel('חיפוש במאגר או שם חופשי').fill(DISH)
+    await dialog.locator('.suggestions button', { hasText: DISH }).first().click()
+    await dialog.getByRole('button', { name: 'שמירה' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(dinnerOf(6)).toContainText(DISH)
+
+    await page.getByRole('button', { name: 'השבוע הבא' }).click()
+    await expect(dinnerOf(6)).toContainText('הוספה')
+    await page.getByRole('button', { name: 'המלצה לשבוע' }).click()
+    await dialog.getByRole('button', { name: 'להמלצה' }).click()
+    const days = dialog.locator('.plan-preview > li')
+    for (let roll = 0; roll < 3; roll++) {
+      for (let i = 0; i < 7; i++) {
+        await expect(days.nth(i)).toContainText(i % 2 ? DISH : 'מאפה בדיקה')
+      }
+      await dialog.getByRole('button', { name: 'הגרלה מחדש' }).click()
+    }
+  },
+)

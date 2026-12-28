@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FoodWithId } from '../data/foods'
 import type { Day, Food, MealItem } from '../data/types'
-import { eatenIn, eatenSameDay } from '../foods/sameDay'
+import { eatenIn, eatenNextTo, eatenSameDay } from '../foods/sameDay'
 import type { Served } from '../foods/weekLimits'
 import {
   DEFAULT_MEAL_TEMPLATES,
@@ -945,5 +945,91 @@ describe('the same dish twice in one day (v2.26.0)', () => {
     expect(eatenSameDay(eatenIn([day]), 'egg', dinner)).toBe(true)
     expect(eatenSameDay(eatenIn([day], ['dinner']), 'egg', dinner)).toBe(false)
     expect(eatenSameDay(eatenIn([day]), 'egg', { date: DAY, mealType: 'lunch' })).toBe(false)
+  })
+})
+
+describe('the same dish on consecutive days (v2.27.0)', () => {
+  const templates = { dinner: [{ categories: ['protein' as const] }] }
+  const dinners = (...dates: string[]) =>
+    dates.map((date) => ({ date, mealType: 'dinner' as const }))
+  const plan = (
+    dates: string[],
+    foods: FoodWithId[],
+    seed: number,
+    extra: Partial<Parameters<typeof recommendMany>[1]> = {},
+  ) =>
+    [
+      ...recommendMany(dinners(...dates), {
+        foods,
+        usage: new Map(),
+        rng: seededRng(seed),
+        templates,
+        diners: 2,
+        ...extra,
+      }).values(),
+    ].flat()
+  const saved = (date: string, leftoverFrom?: string) =>
+    ({
+      date,
+      meals: {
+        lunch: { items: [{ foodId: 'egg', name: 'ביצה', categories: ['protein'], leftoverFrom }] },
+      },
+    }) as unknown as Day
+  const TWO = [food('egg', 'ביצה', { favorite: true }), food('fish', 'דג')]
+
+  it('alternates even between two dishes', () => {
+    for (let seed = 1; seed <= 50; seed++) {
+      const week = ids(
+        plan(
+          ['06', '07', '08', '09', '10'].map((d) => `2026-12-${d}`),
+          TWO,
+          seed,
+        ),
+      )
+      expect(week).toHaveLength(5)
+      week.slice(1).forEach((id, i) => expect(id).not.toBe(week[i]))
+    }
+  })
+
+  it('looks at saved days on both sides, also when they are leftovers', () => {
+    for (const day of [
+      saved('2026-12-07'),
+      saved('2026-12-09'),
+      saved('2026-12-07', '2026-12-06'),
+    ]) {
+      for (let seed = 1; seed <= 30; seed++) {
+        expect(ids(plan(['2026-12-08'], TWO, seed, { eaten: eatenIn([day]) }))).toEqual(['fish'])
+      }
+    }
+  })
+
+  it('repeats the dish when nothing else fits', () => {
+    expect(ids(plan(['2026-12-06', '2026-12-07'], [TWO[0]], 1))).toEqual(['egg', 'egg'])
+  })
+
+  it('still serves leftovers on the next day', () => {
+    const items = plan(
+      ['2026-12-06', '2026-12-07'],
+      [food('stew', 'תבשיל', { yieldServings: 4 })],
+      1,
+    )
+    expect(items[1]).toMatchObject({ foodId: 'stew', leftoverFrom: '2026-12-06' })
+    // שאריות מחר של מה שמכינים היום הן אותה הכנה
+    const tomorrow = eatenIn([saved('2026-12-07', '2026-12-06')])
+    expect(eatenNextTo(tomorrow, 'egg', '2026-12-06')).toBe(false)
+    expect(eatenNextTo(tomorrow, 'egg', '2026-12-08')).toBe(true)
+  })
+
+  it('avoids a split with a dish of the day before when another one suits', () => {
+    const foods = [
+      food('egg', 'ביצה', { likedBy: ['a'] }),
+      food('fish', 'דג', { likedBy: ['a'] }),
+      food('tofu', 'טופו', { likedBy: ['b'] }),
+    ]
+    const eaten = eatenIn([saved('2026-12-07')])
+    for (let seed = 1; seed <= 30; seed++) {
+      const items = plan(['2026-12-08'], foods, seed, { eaten, dinerIdsFor: () => ['a', 'b'] })
+      expect(ids(items).sort()).toEqual(['fish', 'tofu'])
+    }
   })
 })
