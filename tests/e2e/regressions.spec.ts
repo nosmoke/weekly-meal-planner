@@ -15,6 +15,7 @@ import {
   ALL_MEALS,
   chooseShownMeals,
 } from './helpers'
+import { manifest } from '../../src/config/manifest'
 
 /**
  * בדיקות לבאגים שתוקנו. כל באג שמתוקן מקבל כאן בדיקה שנכשלת בלי התיקון,
@@ -661,3 +662,9 @@ test(
     await expect(row('בצל מטוגן')).toContainText('עד 2 פעמים בשבוע')
   },
 )
+
+// באג: בלי id בשם פשוט, מסך הנעילה באייפון פתח את האפליקציה הזו במקום את זו שמנגנת
+// (WebKit bug 267810). id עם לוכסן לא עוזר
+test('the home screen app has its own plain id', { tag: ['@v2.27.2', '@bug'] }, () => {
+  expect(manifest.id).toMatch(/^[a-z-]+$/)
+})
