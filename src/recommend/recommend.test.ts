@@ -232,6 +232,115 @@ describe('leftovers in recommendations', () => {
     }
   })
 
+  describe('completes leftovers that are not enough for everyone (v2.27.1)', () => {
+    const one = { ...stew, servings: 1 }
+    const protein = [{ categories: ['protein' as const] }]
+    const run = (extra: Partial<RecommendInput>, seed = 1) =>
+      recommendMeal(
+        input({ rng: seededRng(seed), leftovers: [one], diners: 3, template: protein, ...extra }),
+      )
+
+    it('adds another dish of the same kind for the missing servings', () => {
+      for (let seed = 0; seed < 20; seed++) {
+        const items = run({ template: DEFAULT_MEAL_TEMPLATES.dinner }, seed)
+        expect(items.map((i) => [i.categories[0], i.servings])).toEqual([
+          ['protein', 1],
+          ['protein', 2],
+          ['carb', 3],
+          ['vegetable', 3],
+        ])
+        expect(items[0].leftoverFrom).toBe('2026-12-07')
+        expect(items[1].leftoverFrom).toBeUndefined()
+        expect(items[1].foodId).not.toBe('beef')
+      }
+    })
+
+    it('adds nothing when the leftovers are enough', () => {
+      expect(run({ diners: 1 })).toHaveLength(1)
+    })
+
+    it('completes locked leftovers, and counts other locked dishes', () => {
+      const locked: MealItem[] = [
+        {
+          foodId: 'beef',
+          name: 'בקר',
+          categories: ['protein'],
+          servings: 1,
+          leftoverFrom: '2026-12-07',
+        },
+      ]
+      expect(run({ leftovers: [], locked }).map((i) => i.servings)).toEqual([1, 2])
+      const tuna: MealItem = { name: 'טונה', categories: ['protein'], servings: 2 }
+      expect(run({ leftovers: [], locked: [...locked, tuna] })).toHaveLength(2)
+    })
+
+    it('uses other leftovers first, and cooks only what is still missing', () => {
+      const fish = { ...one, foodId: 'fish', name: 'דג' }
+      const items = run({ leftovers: [one, fish] })
+      expect(items.map((i) => [i.foodId, i.servings])).toEqual([
+        ['beef', 1],
+        ['fish', 1],
+        ['chicken', 1],
+      ])
+    })
+
+    it('keeps the limits of the meal', () => {
+      expect(ids(run({ sameDay: (id) => id === 'chicken' }))).toEqual(['beef', 'fish'])
+      expect(ids(run({ weekMaxReached: () => true }))).toEqual(['beef'])
+      const other = [{ categories: ['protein' as const], protein: 'meat' as const }]
+      const foods = [
+        food('beef', 'בקר', { meat: true }),
+        food('steak', 'סטייק', { meat: true }),
+        food('tofu', 'טופו'),
+      ]
+      for (let seed = 0; seed < 10; seed++)
+        expect(ids(run({ foods, template: other }, seed))).toEqual(['beef', 'steak'])
+    })
+
+    it('completes every kind that a mixed dish is short of', () => {
+      const foods = [
+        food('pie', 'פשטידה', { categories: ['protein', 'carb'] }),
+        food('tofu', 'טופו'),
+        food('rice', 'אורז', { categories: ['carb'] }),
+      ]
+      const pie = { ...one, foodId: 'pie', categories: ['protein' as const, 'carb' as const] }
+      const template = [...protein, { categories: ['carb' as const] }]
+      const items = run({ foods, leftovers: [pie], template })
+      expect(items.map((i) => [i.foodId, i.servings])).toEqual([
+        ['pie', 1],
+        ['tofu', 2],
+        ['rice', 2],
+      ])
+    })
+
+    it('cooks a dish only some diners like for them, when no dish suits everyone', () => {
+      const foods = [food('beef', 'בקר'), food('tofu', 'טופו', { likedBy: ['a', 'b'] })]
+      const dinerIds = ['c', 'a', 'b']
+      expect(run({ foods, dinerIds })[1]).toMatchObject({
+        foodId: 'tofu',
+        servings: 2,
+        dinerIds: ['a', 'b'],
+      })
+      // מתאים רק לאחד, וחסרות שתי מנות
+      const few = [food('beef', 'בקר'), food('tofu', 'טופו', { likedBy: ['a'] })]
+      expect(run({ foods: few, dinerIds })).toHaveLength(1)
+    })
+
+    it('completes the leftovers of one side of a split dish', () => {
+      const foods = [
+        food('beef', 'בקר', { likedBy: ['a', 'b'] }),
+        food('steak', 'סטייק', { likedBy: ['a', 'b'] }),
+        food('tofu', 'טופו', { likedBy: ['c'] }),
+      ]
+      for (let seed = 0; seed < 10; seed++) {
+        const items = run({ foods, dinerIds: ['a', 'b', 'c'] }, seed)
+        const of = (id: string) => items.find((i) => i.foodId === id)
+        expect(of('tofu')).toMatchObject({ servings: 1, dinerIds: ['c'] })
+        if (of('beef')) expect(of('steak')).toMatchObject({ servings: 1, dinerIds: ['a', 'b'] })
+      }
+    })
+  })
+
   it('ignores leftovers cooked earlier the same day (v2.12.1)', () => {
     for (const seed of [1, 2, 3, 4, 5]) {
       const items = recommendMeal(

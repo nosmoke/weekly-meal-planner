@@ -11,7 +11,13 @@ import {
   type MealType,
 } from '../data/types'
 import { addDays, daysBetween, type ISODate } from '../week/dates'
-import { defaultServings, keepDays, leftoverItem, type Leftover } from '../week/leftovers'
+import {
+  defaultServings,
+  keepDays,
+  leftoverItem,
+  missingServings,
+  type Leftover,
+} from '../week/leftovers'
 import { goesWith, isSauce } from '../sauces/sauces'
 import { allowedOn, preparedFor, usesOven } from '../foods/limits'
 import { isQuick, planSchedule } from '../prep/prep'
@@ -416,6 +422,90 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
     }
     pick(index, template[index], true)
   }
+
+  /**
+   * v2.27.1: שאריות שלא מספיקות למי שאוכל אותן (DESIGN §5.4): משלימים את המנות שחסרות
+   * במאכל אחר מאותו סוג, קודם משאריות אחרות ואז בהכנה חדשה של מאכל אחד
+   */
+  const complete = (index: number, slot: MealSlot, item: MealItem) => {
+    const categories = item.categories.filter((c) => c !== 'sauce' && slot.categories.includes(c))
+    const group = item.dinerIds ?? eaters
+    const size = groupSize(item, input.diners ?? 2)
+    // המחסור נספר כמו בעורך הארוחה. במנה שפוצלה: רק מה שאוכלים הסועדים של השאריות
+    const missing = () =>
+      missingServings(
+        categories,
+        items()
+          .filter(
+            (o) => !item.dinerIds || !o.dinerIds || o.dinerIds.some((id) => group.includes(id)),
+          )
+          .map((o) => ({ categories: o.categories, servings: o.servings ?? groupSize(o, size) })),
+        size,
+      )
+    const sameKind = (other: readonly Category[]) => categories.some((c) => other.includes(c))
+    const forGroup = item.dinerIds
+      ? { dinerIds: group, ...(item.guests ? { guests: item.guests } : {}) }
+      : {}
+
+    for (const l of leftovers) {
+      const short = missing()
+      if (short === undefined) return
+      const food = byId.get(l.foodId)
+      if (chosenIds.has(l.foodId) || !sameKind(l.categories) || !likedByAll(food, group)) continue
+      if (!fits(index, slot, l.categories, food)) continue
+      chosenIds.add(l.foodId)
+      chosen.push({ index, item: { ...leftoverItem(l, short), ...forGroup } })
+    }
+
+    const short = missing()
+    if (short === undefined) return
+    const upgradeIds = freshUpgradeIds(items(), foods)
+    const all = candidatesFor(index, slot, upgradeIds).filter((f) => sameKind(f.categories))
+    // את השאריות כולם אוהבים, ולכן מספיק שהמאכל הנוסף מתאים לכמה סועדים שחסרות להם מנות
+    const guests = size - group.length
+    const fansOf = (f: FoodWithId) => group.filter((id) => likes(f, id))
+    const forAll = all.filter((f) => likedByAll(f, group))
+    const forSome = all.filter((f) => {
+      const fans = fansOf(f).length
+      return fans > 0 && fans < group.length && fans + guests >= short
+    })
+    const fitting = [forAll.filter(inTime), forSome.filter(inTime), forAll, forSome].find(
+      (list) => list.length > 0,
+    )
+    if (!fitting) return
+    const varied = fitting.filter((f) => !input.nextDay?.(f.id))
+    const food = weightedPick(
+      (varied.length > 0 ? varied : fitting).map((f) => ({
+        value: f,
+        weight: weightOf(f, upgradeIds),
+      })),
+      rng,
+    )
+    if (!food) return
+    const fans = fansOf(food).slice(0, short)
+    chosenIds.add(food.id)
+    chosen.push({
+      index,
+      item: {
+        foodId: food.id,
+        name: food.name,
+        categories: food.categories,
+        servings: Math.max(defaultServings(food, short), short),
+        ...(likedByAll(food, group)
+          ? forGroup
+          : {
+              dinerIds: fans,
+              ...(fans.length < short ? { guests: short - fans.length } : {}),
+            }),
+      },
+    })
+  }
+  for (const item of items().filter((i) => i.leftoverFrom)) {
+    template.forEach((slot, index) => {
+      if (fitsSlot(slot, item.categories, byId.get(item.foodId ?? ''))) complete(index, slot, item)
+    })
+  }
+
   // לפי סדר המשבצות, גם מה שנבחר בסוף
   const picked = chosen.sort((a, b) => a.index - b.index).map((c) => c.item)
 

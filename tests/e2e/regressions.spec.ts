@@ -661,3 +661,38 @@ test(
     await expect(row('בצל מטוגן')).toContainText('עד 2 פעמים בשבוע')
   },
 )
+
+// באג: שאריות למנה אחת נכנסו בהגרלה כחלבון של כל הארוחה, והמנות שחסרו לא הושלמו
+test(
+  'a redraw completes leftovers that are not enough for everyone',
+  { tag: ['@v2.27.1', '@bug'] },
+  async ({ page }) => {
+    await signInToWeek(page, GUY.email, GUY.name)
+    const dinner = (day: number) =>
+      page.locator('.day').nth(day).locator('.meal-row').filter({ hasText: 'ערב' })
+    const dialog = page.getByRole('dialog')
+
+    // 2 סועדים ו-3 מנות: נשארת מנה אחת למחר
+    await dinner(0).click()
+    await dialog.locator('.combobox input').fill('חזה עוף')
+    await dialog.locator('.suggestions button', { hasText: 'חזה עוף' }).first().click()
+    await dialog.locator('.meal-items input[type="number"]').first().fill('3')
+    await dialog.getByRole('button', { name: 'שמירה' }).click()
+    await expect(dialog).toBeHidden()
+
+    await dinner(1).click()
+    await dialog.getByRole('button', { name: 'המלצה', exact: true }).click()
+    const servings = dialog.locator('.meal-items input[type="number"]')
+    // שאריות, השלמה, פחמימה וירק
+    for (let i = 0; i < 5; i++) {
+      await expect(servings).toHaveCount(4)
+      await expect(dialog.locator('.meal-items li').first()).toContainText('חזה עוף')
+      await expect(servings.nth(0)).toHaveValue('1')
+      await expect(servings.nth(1)).toHaveValue('1')
+      await expect(dialog.locator('.meal-items')).not.toContainText('חסרה מנה')
+      // בשני הסיבובים האחרונים השאריות נעולות
+      if (i === 2) await dialog.getByRole('button', { name: 'נעילת חזה עוף' }).click()
+      await dialog.getByRole('button', { name: 'הגרלה מחדש' }).click()
+    }
+  },
+)
