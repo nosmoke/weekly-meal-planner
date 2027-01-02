@@ -232,7 +232,7 @@ describe('leftovers in recommendations', () => {
     }
   })
 
-  describe('completes leftovers that are not enough for everyone (v2.27.1)', () => {
+  describe('completes leftovers that are not enough for everyone (v2.27.3)', () => {
     const one = { ...stew, servings: 1 }
     const protein = [{ categories: ['protein' as const] }]
     const run = (extra: Partial<RecommendInput>, seed = 1) =>

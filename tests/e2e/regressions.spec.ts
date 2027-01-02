@@ -15,6 +15,7 @@ import {
   ALL_MEALS,
   chooseShownMeals,
 } from './helpers'
+import { manifest } from '../../src/config/manifest'
 
 /**
  * בדיקות לבאגים שתוקנו. כל באג שמתוקן מקבל כאן בדיקה שנכשלת בלי התיקון,
@@ -662,10 +663,16 @@ test(
   },
 )
 
+// באג: בלי id בשם פשוט, מסך הנעילה באייפון פתח את האפליקציה הזו במקום את זו שמנגנת
+// (WebKit bug 267810). id עם לוכסן לא עוזר
+test('the home screen app has its own plain id', { tag: ['@v2.27.2', '@bug'] }, () => {
+  expect(manifest.id).toMatch(/^[a-z-]+$/)
+})
+
 // באג: שאריות למנה אחת נכנסו בהגרלה כחלבון של כל הארוחה, והמנות שחסרו לא הושלמו
 test(
   'a redraw completes leftovers that are not enough for everyone',
-  { tag: ['@v2.27.1', '@bug'] },
+  { tag: ['@v2.27.3', '@bug'] },
   async ({ page }) => {
     await signInToWeek(page, GUY.email, GUY.name)
     const dinner = (day: number) =>

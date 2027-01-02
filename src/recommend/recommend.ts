@@ -424,7 +424,7 @@ export function recommendMeal(input: RecommendInput): MealItem[] {
   }
 
   /**
-   * v2.27.1: שאריות שלא מספיקות למי שאוכל אותן (DESIGN §5.4): משלימים את המנות שחסרות
+   * v2.27.3: שאריות שלא מספיקות למי שאוכל אותן (DESIGN §5.4): משלימים את המנות שחסרות
    * במאכל אחר מאותו סוג, קודם משאריות אחרות ואז בהכנה חדשה של מאכל אחד
    */
   const complete = (index: number, slot: MealSlot, item: MealItem) => {
