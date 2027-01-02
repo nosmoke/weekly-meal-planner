@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { manifest } from './src/config/manifest.ts'
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
   version: string
@@ -32,28 +33,7 @@ export default defineConfig(({ command }) => ({
       registerType: 'prompt',
       injectRegister: false,
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
-      manifest: {
-        name: 'מתכנן ארוחות שבועי',
-        short_name: 'ארוחות',
-        description: 'בונים תפריט לשבוע ממאגר מאכלים, שומרים היסטוריה ומשתפים עם בני הבית.',
-        lang: 'he',
-        dir: 'rtl',
-        start_url: '/weekly-meal-planner/',
-        scope: '/weekly-meal-planner/',
-        display: 'standalone',
-        background_color: '#f7f5f0',
-        theme_color: '#2f7d4f',
-        icons: [
-          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-          {
-            src: 'icons/icon-maskable-512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'maskable',
-          },
-        ],
-      },
+      manifest,
       workbox: {
         // v2.0.0: הצגת התראות בטלפון (DESIGN §5.9)
         importScripts: ['push-sw.js'],
